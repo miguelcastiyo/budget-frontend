@@ -25,16 +25,11 @@ import type { SetupTask } from "@/lib/api/types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { FundsCta } from "@/components/funds/funds-cta"
 import { ArrowUpRight, ListChecks } from "lucide-react"
-import { useV2Add } from "@/components/budget/v2-add-provider"
-import { useInterfacePreference } from "@/components/layout/interface-preference"
-import { V2Overview } from "@/components/budget/v2-overview"
 
 const FIRST_MONTH_PROGRESS_DISMISSED_KEY = "budget-first-month-progress-dismissed"
 
 export default function DashboardPage() {
   const router = useRouter()
-  const { version } = useInterfacePreference()
-  const { openAdd } = useV2Add()
   const { setupStatus, refreshProfile } = useAuth()
   const authority = useFinancialAuthority()
   const reviewEnabled = authority.pendingCaptureEnabled || (authority.isUnlocked && authority.pendingGlobalCount > 0)
@@ -121,13 +116,7 @@ export default function DashboardPage() {
     void loadDashboardData()
   }, [loadDashboardData])
 
-  useEffect(() => {
-    const refresh = () => void loadDashboardData()
-    window.addEventListener("budget:v2-transaction-created", refresh)
-    return () => window.removeEventListener("budget:v2-transaction-created", refresh)
-  }, [loadDashboardData])
-
-  const openCreate = () => { if (version === "v2") openAdd("full"); else setShowAddTransaction(true) }
+  const openCreate = () => setShowAddTransaction(true)
   const categories = overview?.categories ?? []
   const tags = overview?.tags ?? []
   const recentTransactions = overview?.recent_transactions ?? []
@@ -242,21 +231,6 @@ export default function DashboardPage() {
           </Card>
         )}
 
-        {version === "v2" ? <V2Overview
-          month={currentMonth}
-          onMonthChange={setCurrentMonth}
-          overview={overview}
-          closeout={closeout}
-          closeoutLoading={isCloseoutLoading}
-          loading={isLoading}
-          pending={pendingMonth}
-          onClose={() => openCloseoutTray("close")}
-          onViewCloseout={() => openCloseoutTray("view")}
-          onReviewCloseout={() => openCloseoutTray("review")}
-          onSetBudget={() => router.push(`/settings/budget?${new URLSearchParams({ month: currentMonth, edit: "1" })}`)}
-          onTransaction={setEditingTransaction}
-          onViewAll={() => router.push(`/transactions?${new URLSearchParams({ month: currentMonth })}`)}
-        /> : <>
         <div className="mb-4 lg:mb-3">
           <MonthSelector
             currentMonth={currentMonth}
@@ -400,7 +374,6 @@ export default function DashboardPage() {
             </TabsContent>
           </Tabs>}
         </div>
-        </>}
       </main>
 
       <FloatingAddButton

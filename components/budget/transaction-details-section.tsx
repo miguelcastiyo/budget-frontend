@@ -5,7 +5,6 @@ import type { RecurringEditScope } from "./transaction-editor-types"
 import { TransactionRecurringControls } from "./transaction-recurring-controls"
 
 interface TransactionDetailsSectionProps {
-  compact?: boolean
   isSplit: boolean
   onSplitChange: (value: boolean) => void
   notes: string
@@ -28,7 +27,7 @@ interface TransactionDetailsSectionProps {
 }
 
 export function TransactionDetailsSection({
-  compact = false, isSplit, onSplitChange, notes, notesError, onNotesChange,
+  isSplit, onSplitChange, notes, notesError, onNotesChange,
   ...recurringProps
 }: TransactionDetailsSectionProps) {
   return (
@@ -38,11 +37,11 @@ export function TransactionDetailsSection({
           <Checkbox checked={isSplit} onCheckedChange={(checked) => onSplitChange(Boolean(checked))} />
           <div>
             <p className="text-sm font-medium">Split expense</p>
-            {!compact && <p className="text-xs text-muted-foreground">Marks this transaction as your portion of a shared expense.</p>}
+            <p className="text-xs text-muted-foreground">Marks this transaction as your portion of a shared expense.</p>
           </div>
         </label>
       </div>
-      <TransactionRecurringControls {...recurringProps} compact={compact} />
+      <TransactionRecurringControls {...recurringProps} />
       <div className="space-y-2">
         <TransactionNotesField value={notes} onChange={onNotesChange} error={notesError} />
       </div>

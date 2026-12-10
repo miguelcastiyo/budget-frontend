@@ -7,10 +7,7 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { FinancialAuthorityProvider } from '@/components/privacy/financial-authority-provider'
 import { EncryptedVaultBoundary } from '@/components/privacy/encrypted-vault-boundary'
 import { ClientUpdateNotice } from '@/components/common/client-update-notice'
-import { InterfacePreferenceProvider } from '@/components/layout/interface-preference'
-import { V2AddProvider } from '@/components/budget/v2-add-provider'
 import './globals.css'
-import './v2-design-system.css'
 
 export const metadata: Metadata = {
   title: 'Budget',
@@ -65,7 +62,7 @@ export default function RootLayout({
           <GoogleOauthProvider>
             <AuthProvider>
               <GlobalErrorProvider>
-                <AuthGate><FinancialAuthorityProvider><InterfacePreferenceProvider><EncryptedVaultBoundary><V2AddProvider>{children}</V2AddProvider></EncryptedVaultBoundary></InterfacePreferenceProvider></FinancialAuthorityProvider></AuthGate>
+                <AuthGate><FinancialAuthorityProvider><EncryptedVaultBoundary>{children}</EncryptedVaultBoundary></FinancialAuthorityProvider></AuthGate>
               </GlobalErrorProvider>
             </AuthProvider>
           </GoogleOauthProvider>

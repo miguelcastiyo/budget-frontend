@@ -3,15 +3,11 @@
 import { useEffect, useState, type ComponentType } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { LayoutDashboard, LineChart, Plus, Receipt, Settings, House, ListFilter, Layers, Ellipsis } from "lucide-react"
+import { LayoutDashboard, LineChart, Plus, Receipt, Settings } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { getCurrentMonthKey } from "@/lib/date-filters"
 import { useAuth } from "@/components/auth/auth-provider"
-import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { hasTransactionViewState } from "@/lib/transaction-view-state"
-import { useInterfacePreference } from "./interface-preference"
-import styles from "./v2-navigation.module.css"
-import { useV2Add } from "@/components/budget/v2-add-provider"
 
 type MobileNavRouteItem = {
   type: "route"
@@ -91,11 +87,7 @@ export function BottomNav({
   addLabel = "Add",
   addHref = "/transactions?add=1",
 }: BottomNavProps) {
-  const { version } = useInterfacePreference()
-  const { openAdd } = useV2Add()
   const { profile } = useAuth()
-  const authority = useFinancialAuthority()
-  const reviewEnabled = authority.pendingCaptureEnabled || (authority.isUnlocked && authority.pendingGlobalCount > 0)
   const pathname = usePathname()
   const router = useRouter()
   const [transactionsHref, setTransactionsHref] = useState("/transactions")
@@ -107,42 +99,11 @@ export function BottomNav({
   }, [profile?.id])
 
   const handleAddClick = () => {
-    if (version === "v2") { openAdd(); return }
     if (onAddClick) {
       onAddClick()
       return
     }
     router.push(addHref)
-  }
-
-  if (version === "v2") {
-    // The prototype uses Home, Activity, Add, Review and More in this order.
-    // More currently routes to the production Settings screen until its own pass.
-    const items: MobileNavItem[] = [
-      { type: "route", href: "/", icon: House, label: "Home" },
-      { type: "route", href: "/transactions", icon: ListFilter, label: "Activity" },
-      { type: "action", action: "log-transaction", icon: Plus, label: "Add" },
-      ...(reviewEnabled ? [{ type: "route" as const, href: "/review", icon: Layers, label: "Review" }] : []),
-      { type: "route", href: "/settings", icon: Ellipsis, label: "More" },
-    ]
-    const renderRoutes = (includeAction: boolean) => items.map((item) => {
-      if (item.type === "action") return includeAction ? <button key={item.action} type="button" className={styles.item} onClick={handleAddClick} aria-label="Log transaction"><span className={styles.action}><Plus className={styles.icon} aria-hidden="true" /></span></button> : null
-      const Icon = item.icon
-      const active = isRouteActive(pathname, item.href)
-      const badge = item.href === "/review" && authority.isUnlocked && !authority.isLoading ? authority.pendingGlobalCount : 0
-      return <Link key={item.href} href={item.href === "/transactions" ? transactionsHref : item.href} className={styles.item} aria-current={active ? "page" : undefined}>
-        <Icon className={styles.icon} aria-hidden="true" />{item.label}
-        {badge > 0 && <span className={styles.badge} aria-label={`${badge} pending`}>{badge}</span>}
-      </Link>
-    })
-    return <>
-      <aside className={cn(styles.nav, styles.sidebar)} aria-label="Desktop navigation">
-        <span className={styles.brand}>Budget</span>
-        <button type="button" className={styles.action} onClick={handleAddClick}><Plus className={styles.icon} aria-hidden="true" />{addLabel}</button>
-        <nav aria-label="Primary desktop" className={styles.items}>{renderRoutes(false)}</nav>
-      </aside>
-      <nav className={cn(styles.nav, styles.mobile)} aria-label="Primary" data-v2-mobile-nav="true"><div className={styles.items}>{renderRoutes(true)}</div></nav>
-    </>
   }
 
   return (
@@ -175,10 +136,6 @@ export function FloatingAddButton({
   onClick,
   label = "Add Transaction",
 }: FloatingAddButtonProps) {
-  const { version } = useInterfacePreference()
-
-  if (version === "v2") return null
-
   return (
     <div className="fixed bottom-8 right-6 z-50 hidden lg:block">
       <button

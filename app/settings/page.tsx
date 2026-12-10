@@ -30,8 +30,6 @@ import { Switch } from "@/components/ui/switch"
 import { useAuth } from "@/components/auth/auth-provider"
 import { ApiError, apiClient } from "@/lib/api/client"
 import { cn } from "@/lib/utils"
-import { useInterfacePreference } from "@/components/layout/interface-preference"
-import styles from "./v2-settings.module.css"
 
 interface SettingsItemProps {
   icon: React.ReactNode
@@ -133,7 +131,6 @@ function SettingsSection({
 }
 
 export default function SettingsPage() {
-  const interfacePreference = useInterfacePreference()
   const router = useRouter()
   const { profile, setProfile, signOut } = useAuth()
   const { resolvedTheme } = useTheme()
@@ -220,7 +217,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className={cn("min-h-screen bg-background pb-mobile-nav", interfacePreference.version === "v2" && styles.settings)}>
+    <div className="min-h-screen bg-background pb-mobile-nav">
       <Header />
 
       <main className="mx-auto max-w-lg space-y-6 px-5 pt-standalone-safe-top lg:max-w-6xl lg:px-8 lg:pt-8">
@@ -257,20 +254,14 @@ export default function SettingsPage() {
             </div>
 
             <SettingsSection title="Planning">
-              {interfacePreference.version === "v2" && <>
-                <SettingsItem icon={<LineChart className="w-5 h-5 text-muted-foreground" />} label="Insights" href="/insights" />
-                <SettingsItem icon={<PiggyBank className="w-5 h-5 text-muted-foreground" />} label="Funds" href="/insights/funds" />
-              </>}
               <SettingsItem
                 icon={<Wallet className="w-5 h-5 text-muted-foreground" />}
                 label="Budget"
-                description={interfacePreference.version === "v2" ? "Monthly plan and limits" : undefined}
                 href="/settings/budget"
               />
               <SettingsItem
                 icon={<Repeat className="w-5 h-5 text-muted-foreground" />}
                 label="Recurring"
-                description={interfacePreference.version === "v2" ? "Bills and repeating expenses" : undefined}
                 href="/settings/recurring"
               />
             </SettingsSection>
@@ -279,7 +270,6 @@ export default function SettingsPage() {
               <SettingsItem
                 icon={<Tag className="w-5 h-5 text-muted-foreground" />}
                 label="Tags"
-                description={interfacePreference.version === "v2" ? "Categories for your spending" : undefined}
                 href="/settings/tags"
               />
               <SettingsItem
@@ -291,7 +281,6 @@ export default function SettingsPage() {
               <SettingsItem
                 icon={<CreditCard className="w-5 h-5 text-muted-foreground" />}
                 label="Cards"
-                description={interfacePreference.version === "v2" ? "Payment methods" : undefined}
                 href="/settings/cards"
               />
             </SettingsSection>
@@ -300,7 +289,6 @@ export default function SettingsPage() {
               <SettingsItem
                 icon={<Database className="w-5 h-5 text-muted-foreground" />}
                 label="Data"
-                description={interfacePreference.version === "v2" ? "Import or export CSVs" : undefined}
                 href="/settings/data"
               />
             </SettingsSection>
@@ -357,12 +345,6 @@ export default function SettingsPage() {
 
             <div className="lg:order-2">
               <SettingsSection title="Preferences">
-                <SettingsItem
-                  icon={<Layers className="w-5 h-5 text-muted-foreground" />}
-                  label="Interface"
-                  description={interfacePreference.available ? "Choose Classic or v2 on this device" : "v2 is currently unavailable"}
-                  rightElement={<label className="flex items-center gap-2 text-sm"> <span>v2</span><Switch aria-label="Use v2 interface" checked={interfacePreference.version === "v2"} disabled={!interfacePreference.available || !interfacePreference.ready} onCheckedChange={(checked) => interfacePreference.setVersion(checked ? "v2" : "classic")} /></label>}
-                />
                 <SettingsItem
                   icon={<Moon className="w-5 h-5 text-muted-foreground" />}
                   label="Appearance"

@@ -1,13 +1,10 @@
 import { expect, test } from "@playwright/test"
 import { setupEncryptedFixture } from "./encrypted-fixture"
 
-test.skip(process.env.NEXT_PUBLIC_BUDGET_V2_ENABLED !== "true", "Requires interface switching")
-
 test("Classic Home and editor stay clear and usable at narrow mobile sizes", async ({ page }) => {
   test.setTimeout(90000)
   await setupEncryptedFixture(page, true)
-  await page.getByRole("navigation", { name: "Primary desktop" }).getByRole("link", { name: "More" }).click()
-  await page.getByRole("switch", { name: "Use v2 interface" }).click()
+  await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first().click()
   await page.setViewportSize({ width: 375, height: 520 })
   await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("link", { name: "Overview" }).click()
 
@@ -46,8 +43,7 @@ test("Classic Home and editor stay clear and usable at narrow mobile sizes", asy
 test("Classic Review and Settings use one clear heading hierarchy", async ({ page }) => {
   test.setTimeout(90000)
   await setupEncryptedFixture(page, true)
-  await page.getByRole("navigation", { name: "Primary desktop" }).getByRole("link", { name: "More" }).click()
-  await page.getByRole("switch", { name: "Use v2 interface" }).click()
+  await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first().click()
   await page.getByRole("link", { name: "Review", exact: true }).filter({ visible: true }).first().click()
   await expect(page.getByRole("heading", { name: "Review", exact: true, level: 1 })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Quick Capture", level: 2 })).toBeVisible()
@@ -68,8 +64,7 @@ test("Classic Review and Settings use one clear heading hierarchy", async ({ pag
 test("saved Classic budgets retain their totals and keyboard category navigation", async ({ page }) => {
   test.setTimeout(90000)
   await setupEncryptedFixture(page, true)
-  await page.getByRole("navigation", { name: "Primary desktop" }).getByRole("link", { name: "More" }).click()
-  await page.getByRole("switch", { name: "Use v2 interface" }).click()
+  await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first().click()
   await page.getByRole("link", { name: "Overview", exact: true }).filter({ visible: true }).first().click()
   await page.getByRole("button", { name: "Set budget" }).click()
   const dialog = page.getByRole("dialog", { name: "Edit Budget" })

@@ -74,8 +74,6 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import { useAuth } from "@/components/auth/auth-provider"
 import { eligibleSavingsTransactions, prepareLinkedSavingsContribution, prepareSavingsContribution, savingsContributionConfirmed, submitSavingsContribution, type PreparedSavingsContribution } from "@/lib/privacy/encrypted-authority/fund-operations"
 import type { EncryptedFinancialAuthority } from "@/lib/privacy/encrypted-authority/authority"
-import { useInterfacePreference } from "@/components/layout/interface-preference"
-import styles from "@/components/funds/v2-funds.module.css"
 
 type FundsFilter = "active" | "archived"
 type FundActionMode = "create" | "edit"
@@ -398,11 +396,11 @@ function getEntryFormState(entry?: FundEntry | null, intent: EntryIntent = "add"
   }
 }
 
-function renderFundShell(children: React.ReactNode, isV2: boolean) {
+function renderFundShell(children: React.ReactNode) {
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
       <Header />
-      <main data-testid={isV2 ? "v2-funds" : undefined} className={cn("mx-auto max-w-lg px-5 pt-standalone-safe-top lg:max-w-6xl lg:px-8", isV2 && styles.root)}>
+      <main className="mx-auto max-w-lg px-5 pt-standalone-safe-top lg:max-w-6xl lg:px-8">
         {children}
       </main>
       <BottomNav />
@@ -411,7 +409,6 @@ function renderFundShell(children: React.ReactNode, isV2: boolean) {
 }
 
 export function FundsOverviewPage() {
-  const { version } = useInterfacePreference()
   const financialAuthority = useFinancialAuthority()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -502,15 +499,15 @@ export function FundsOverviewPage() {
         <Link href="/insights"><ArrowLeft className="size-4" />Insights</Link>
       </Button>
 
-      <div className={cn("flex items-start justify-between gap-4", version === "v2" && styles.heading)}>
+      <div className="flex items-start justify-between gap-4">
         <div>
-          {version !== "v2" && <p className="text-xs font-medium uppercase tracking-[0.24em] text-muted-foreground">Funds</p>}
+          <p className="text-xs font-medium uppercase tracking-[0.24em] text-muted-foreground">Funds</p>
           <h1 className="mt-1.5 text-2xl font-semibold leading-tight tracking-tight text-foreground lg:mt-2 lg:text-3xl">
-            {version === "v2" ? "Funds" : "Goals, buffers, and saved progress"}
+            {"Goals, buffers, and saved progress"}
           </h1>
-          {version !== "v2" && <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground lg:mt-2">
+          <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground lg:mt-2">
             Track dedicated money without losing the monthly budget view.
-          </p>}
+          </p>
         </div>
         <Button className="hidden sm:inline-flex" onClick={() => {
           setDialogMode("create")
@@ -642,7 +639,7 @@ export function FundsOverviewPage() {
           router.replace("/insights/funds")
         }}
       />
-    </div>, version === "v2"
+    </div>
   )
 }
 
@@ -766,7 +763,6 @@ function FundListCard({
   onEdit: () => void
   onArchiveRestore: () => void
 }) {
-  const { version } = useInterfacePreference()
   const savedAmount = parseAmount(fund.current_balance)
   const goalAmount = parseAmount(fund.goal_amount)
   const hasGoal = goalAmount > 0
@@ -778,7 +774,7 @@ function FundListCard({
   const targetLabel = fund.target_month ? formatMonthLabel(fund.target_month) ?? fund.target_month : null
 
   return (
-    <Card className={cn("overflow-hidden border border-border/50 shadow-sm transition-colors hover:border-border hover:bg-muted/20", version === "v2" && styles.fundRow)}>
+    <Card className="overflow-hidden border border-border/50 shadow-sm transition-colors hover:border-border hover:bg-muted/20">
       <CardContent className="relative p-3.5 lg:p-4">
         <div className="absolute right-4 top-3 z-10 lg:right-5 lg:top-4">
           <DropdownMenu>
@@ -792,7 +788,7 @@ function FundListCard({
                 <MoreHorizontal className="size-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className={cn("rounded-xl", version === "v2" && styles.portal)}>
+            <DropdownMenuContent align="end" className="rounded-xl">
               <DropdownMenuItem onClick={onEdit}>
                 <Pencil className="size-4" />
                 Edit fund
@@ -875,7 +871,6 @@ function FundListCard({
 }
 
 export function FundDetailPage() {
-  const { version } = useInterfacePreference()
   const financialAuthority = useFinancialAuthority()
   const router = useRouter()
   const params = useParams<{ fundId: string }>()
@@ -966,7 +961,7 @@ export function FundDetailPage() {
             </Card>
           ) : null}
 
-          <Card className={cn("overflow-hidden border border-border/40 bg-card [background-image:radial-gradient(circle_at_top_left,color-mix(in_srgb,var(--primary)_18%,transparent),transparent_42%),linear-gradient(135deg,var(--card),var(--secondary))]", version === "v2" && styles.hero)}>
+          <Card className="overflow-hidden border border-border/40 bg-card [background-image:radial-gradient(circle_at_top_left,color-mix(in_srgb,var(--primary)_18%,transparent),transparent_42%),linear-gradient(135deg,var(--card),var(--secondary))]">
             <CardContent className="space-y-5 p-5 lg:space-y-6 lg:p-6">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0 space-y-2">
@@ -988,7 +983,7 @@ export function FundDetailPage() {
                       <MoreHorizontal className="size-5" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className={cn("rounded-xl", version === "v2" && styles.portal)}>
+                  <DropdownMenuContent align="end" className="rounded-xl">
                     <DropdownMenuItem onClick={() => setFundDialogOpen(true)}>
                       <Pencil className="size-4" />
                       Edit fund
@@ -1081,7 +1076,7 @@ export function FundDetailPage() {
 
           <SavingsPlanFundContext fundId={fund.id} />
 
-          <Card className={cn("border-0 bg-transparent shadow-none lg:bg-card lg:shadow-sm", version === "v2" && styles.breakdown)}>
+          <Card className="border-0 bg-transparent shadow-none lg:bg-card lg:shadow-sm">
             <CardContent className="space-y-3 px-0 pt-0 lg:p-6">
               <p className="text-xs font-medium uppercase tracking-[0.24em] text-muted-foreground">Balance breakdown</p>
               <div className="divide-y divide-border/70 rounded-3xl border border-border/60 bg-card lg:rounded-2xl">
@@ -1093,7 +1088,7 @@ export function FundDetailPage() {
             </CardContent>
           </Card>
 
-          <section className={cn("space-y-4 lg:rounded-3xl lg:bg-card lg:p-6 lg:shadow-sm", version === "v2" && styles.ledger)}>
+          <section className="space-y-4 lg:rounded-3xl lg:bg-card lg:p-6 lg:shadow-sm">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-medium uppercase tracking-[0.24em] text-muted-foreground">Ledger</p>
@@ -1141,7 +1136,7 @@ export function FundDetailPage() {
                               <MoreHorizontal className="size-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className={cn("rounded-xl", version === "v2" && styles.portal)}>
+                          <DropdownMenuContent align="end" className="rounded-xl">
                             <DropdownMenuItem
                               onClick={() => {
                                 setSelectedEntry(entry)
@@ -1198,7 +1193,6 @@ export function FundDetailPage() {
                 setDeleteTarget(null)
               }
             }}
-            contentClassName={version === "v2" ? styles.portal : undefined}
             title="Delete this entry?"
             description="This only works for manual, starting-balance, and correction entries."
             confirmLabel="Delete entry"
@@ -1211,7 +1205,7 @@ export function FundDetailPage() {
           </ResponsiveConfirmDialog>
         </>
       )}
-    </div>, version === "v2"
+    </div>
   )
 }
 
@@ -1242,7 +1236,6 @@ export function FundDialog({
   onOpenChange: (open: boolean) => void
   onSaved: () => void
 }) {
-  const { version } = useInterfacePreference()
   const financialAuthority = useFinancialAuthority()
   const [values, setValues] = useState<FundFormState>(getDefaultFundFormState())
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -1304,7 +1297,6 @@ export function FundDialog({
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      contentClassName={version === "v2" ? styles.portal : undefined}
       title={mode === "create" ? "Create fund" : "Edit fund"}
       description={mode === "create" ? "Track dedicated money without creating a new budget bucket." : fund?.name ?? "Fund details"}
       footer={
@@ -1413,7 +1405,6 @@ export function FundTargetMonthPicker({
   disabled?: boolean
   onChange: (value: string) => void
 }) {
-  const { version } = useInterfacePreference()
   const [open, setOpen] = useState(false)
   const currentMonth = getCurrentMonthKey()
   const selectedMonth = value || currentMonth
@@ -1457,7 +1448,7 @@ export function FundTargetMonthPicker({
           <span className={cn("truncate", !value && "text-muted-foreground")}>{selectedLabel}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className={cn("w-[min(calc(100svw-2rem),24rem)] rounded-2xl p-4", version === "v2" && styles.portal)} align="start" avoidCollisions>
+      <PopoverContent className="w-[min(calc(100svw-2rem),24rem)] rounded-2xl p-4" align="start" avoidCollisions>
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <Button
@@ -1544,7 +1535,6 @@ export function FundEntryDialog({
   onOpenChange: (open: boolean) => void
   onSaved: () => void
 }) {
-  const { version } = useInterfacePreference()
   const financialAuthority = useFinancialAuthority()
   const { profile } = useAuth()
   const account = profile?.id == null ? "" : String(profile.id)
@@ -1720,7 +1710,6 @@ export function FundEntryDialog({
     <ResponsiveDialog
       open={open}
       onOpenChange={(next) => { if (!isSubmitting && !unresolved) onOpenChange(next) }}
-      contentClassName={version === "v2" ? styles.portal : undefined}
       title={mode === "create" ? (intent === "add" ? "Add money" : "Use money") : "Edit fund entry"}
       description={fund.name}
       footer={
@@ -1761,7 +1750,7 @@ export function FundEntryDialog({
                 </span>
               </Button>
             </PopoverTrigger>
-            <PopoverContent className={cn("w-auto p-0", version === "v2" && styles.portal)} align="start">
+            <PopoverContent className="w-auto p-0" align="start">
               <AppCalendar
                 mode="single"
                 selected={selectedEntryDate ?? undefined}
@@ -1823,7 +1812,7 @@ export function FundEntryDialog({
                 <SelectTrigger id="fund-transaction-tag" className="h-11 w-full rounded-xl border-border/60">
                   <SelectValue placeholder="Choose a tag" />
                 </SelectTrigger>
-                <SelectContent className={version === "v2" ? styles.portal : undefined}>
+                <SelectContent>
                   {tags.map((tag) => (
                     <SelectItem key={tag.id} value={tag.id}>
                       {tag.name}
@@ -1846,7 +1835,7 @@ export function FundEntryDialog({
                 <SelectTrigger id="fund-transaction-card" className="h-11 w-full rounded-xl border-border/60">
                   <SelectValue placeholder="No card" />
                 </SelectTrigger>
-                <SelectContent className={version === "v2" ? styles.portal : undefined}>
+                <SelectContent>
                   <SelectItem value={NO_CARD_SELECT_VALUE}>No card</SelectItem>
                   {cards.map((card) => (
                     <SelectItem key={card.id} value={card.id}>
@@ -1891,7 +1880,7 @@ export function FundEntryDialog({
               <SelectTrigger id="fund-transaction-link" className="h-11 w-full rounded-xl border-border/60">
                 <SelectValue placeholder="Choose a transaction" />
               </SelectTrigger>
-              <SelectContent className={version === "v2" ? styles.portal : undefined}>
+              <SelectContent>
                 {transactions.filter((transaction) => transaction.id === values.transaction_id || `${transaction.expense} ${transaction.tag.name}`.toLocaleLowerCase().includes(transactionSearch.trim().toLocaleLowerCase())).map((transaction) => (
                   <SelectItem key={transaction.id} value={transaction.id}>
                     {`${transaction.expense} • ${formatCurrency(transaction.amount)} • ${transaction.date} • ${transaction.tag.name || "No tag"}`}
