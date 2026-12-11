@@ -78,6 +78,14 @@ export function TransactionEditorForm({
     canCreateRecurringRule,
   } = editor
   const [captureMode, setCaptureMode] = useState(initialCapture)
+  // Each open starts on Full Entry, or on Quick Add when opened from Review's Capture. The mode is
+  // set while rendering the opening frame, so the sheet never shows the other form while it
+  // slides in or out.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open && classicQuickAdd) setCaptureMode(initialCapture)
+  }
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   const [captureBusy, setCaptureBusy] = useState(false)
   const [captureError, setCaptureError] = useState("")
@@ -218,7 +226,6 @@ export function TransactionEditorForm({
     if (!open) {
       setContextPickerOpen(false)
       setDatePickerOpen(false)
-      if (classicQuickAdd) setCaptureMode(false)
     }
   }, [open, classicQuickAdd])
 

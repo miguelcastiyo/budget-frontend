@@ -13,6 +13,7 @@ const checks = [
   ["Recurring commands", "test:recurring-commands"],
   ["Pending rollout", "test:pending-rollout"],
   ["Review swipe", "test:review-swipe"],
+  ["Review flow", "test:review-flow"],
   ["Pending development gate", "test:pending-development"],
   ["Pending financial integration", "test:pending-financial"],
   ["Pending lifecycle", "test:pending-lifecycle"],

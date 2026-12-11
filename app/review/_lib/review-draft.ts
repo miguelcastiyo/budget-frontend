@@ -1,0 +1,154 @@
+import type { Category, TransactionSuggestion } from "@/lib/api/types"
+import type { PendingTransaction, PendingTransactionInput } from "@/lib/domain/financial/pending-transactions"
+import { formatMoneyCents, tryParseMoneyCents } from "@/lib/domain/financial/money"
+
+/**
+ * The Review card's working copy of one pending capture. Edits live here until the item is
+ * finalized; they are not written back to the pending record, so they last for this visit.
+ */
+export interface ReviewDraft {
+  amount: string
+  description: string
+  date: string
+  category: Category | ""
+  tagId: string
+  cardId: string
+  contextId: string
+  isSplit: boolean
+  notes: string
+  /** Fields the person set themselves. A suggestion never overwrites these. */
+  touched: SuggestibleField[]
+  /** How many recent entries back the applied suggestion (at most 5), or null when none was applied. */
+  suggestedFrom: number | null
+}
+
+export type SuggestibleField = "category" | "tagId" | "cardId" | "isSplit"
+const SUGGESTIBLE: SuggestibleField[] = ["category", "tagId", "cardId", "isSplit"]
+
+export function draftFromPending(pending: PendingTransaction): ReviewDraft {
+  return {
+    amount: pending.amountCents === null ? "" : formatMoneyCents(pending.amountCents),
+    description: pending.description ?? "",
+    date: pending.date,
+    category: pending.category ?? "",
+    tagId: pending.tagId ?? "",
+    cardId: pending.cardId ?? "",
+    contextId: pending.contextId ?? "",
+    isSplit: pending.isSplit ?? false,
+    notes: pending.notes ?? "",
+    // What was saved with the capture counts as chosen.
+    touched: [
+      ...(pending.category ? ["category" as const] : []),
+      ...(pending.tagId ? ["tagId" as const] : []),
+      ...(pending.cardId ? ["cardId" as const] : []),
+      ...(pending.isSplit !== null ? ["isSplit" as const] : []),
+    ],
+    suggestedFrom: null,
+  }
+}
+
+type DraftPatch = Partial<Omit<ReviewDraft, "touched" | "suggestedFrom">>
+
+/** An edit by the person. Suggestible fields it sets are marked as chosen. */
+export function editDraft(draft: ReviewDraft, patch: DraftPatch): ReviewDraft {
+  const touched = new Set(draft.touched)
+  for (const key of SUGGESTIBLE) if (key in patch) touched.add(key)
+  return { ...draft, ...patch, touched: [...touched] }
+}
+
+/** The best suggestion for a draft: the first one in the category already chosen, else the first. */
+export function pickSuggestion(items: TransactionSuggestion[], category: Category | ""): TransactionSuggestion | null {
+  if (!items.length) return null
+  return (category && items.find((item) => item.category === category)) || items[0]
+}
+
+/** "Filled in from 3 past entries", or plainer copy when the match rests on one entry. */
+export function suggestionLabel(count: number): string {
+  return count >= 2 ? `Filled in from ${count} past entries` : "Filled in from a past entry"
+}
+
+/**
+ * Fills what the person has not chosen from past entries with the same description. Low
+ * confidence suggestions, inactive tags, and suggestions for another category than the one
+ * already chosen are ignored.
+ */
+export function applySuggestion(draft: ReviewDraft, suggestion: TransactionSuggestion | null | undefined, activeTagIds: ReadonlySet<string>): ReviewDraft {
+  if (!suggestion || suggestion.confidence === "low" || !activeTagIds.has(suggestion.tag.id)) return draft
+  if (draft.category && draft.category !== suggestion.category) return draft
+  const free = (field: SuggestibleField) => !draft.touched.includes(field)
+  const next = { ...draft }
+  let filled = false
+  if (free("category") && !draft.category) { next.category = suggestion.category; filled = true }
+  if (free("tagId") && !draft.tagId) { next.tagId = suggestion.tag.id; filled = true }
+  if (free("cardId") && !draft.cardId && suggestion.card) { next.cardId = suggestion.card.id; filled = true }
+  if (free("isSplit") && !draft.isSplit && suggestion.is_split) { next.isSplit = true; filled = true }
+  if (filled) next.suggestedFrom = suggestion.usage_count
+  return next
+}
+
+export type MissingField = "amount" | "description" | "category" | "tag"
+
+export function missingFields(draft: ReviewDraft, activeTagIds: ReadonlySet<string>): MissingField[] {
+  const missing: MissingField[] = []
+  const cents = tryParseMoneyCents(draft.amount)
+  if (cents === null || cents <= 0) missing.push("amount")
+  if (!draft.description.trim()) missing.push("description")
+  if (!draft.category) missing.push("category")
+  if (!draft.tagId || !activeTagIds.has(draft.tagId)) missing.push("tag")
+  return missing
+}
+
+const FIX_LABEL: Record<MissingField, string> = { amount: "Add an amount", description: "Add a description", category: "Pick a category", tag: "Pick a tag" }
+const NEEDS_LABEL: Record<MissingField, string> = { amount: "Needs amount", description: "Needs description", category: "Needs category", tag: "Needs tag" }
+
+/** The Finalize button's label: what to fix first, or "Finalize" when nothing is missing. */
+export function finalizeLabel(missing: MissingField[], monthClosed: boolean): string {
+  if (monthClosed) return "Month is closed"
+  return missing.length ? FIX_LABEL[missing[0]] : "Finalize"
+}
+
+export function needsLabel(field: MissingField): string {
+  return NEEDS_LABEL[field]
+}
+
+export function draftInput(draft: ReviewDraft): PendingTransactionInput {
+  return {
+    amount: draft.amount,
+    description: draft.description,
+    date: draft.date,
+    category: draft.category || null,
+    tagId: draft.tagId,
+    cardId: draft.cardId || null,
+    contextId: draft.contextId || null,
+    isSplit: draft.isSplit,
+    notes: draft.notes,
+  }
+}
+
+export interface FiledItem {
+  category: Category
+  amountCents: number
+}
+
+export interface SessionSummary {
+  count: number
+  totalCents: number
+  byCategory: Array<{ category: Category; count: number; totalCents: number }>
+}
+
+/** What was filed in this visit, for "All caught up". Categories with nothing filed are left out. */
+export function summarizeFiled(items: FiledItem[]): SessionSummary {
+  const order: Category[] = ["needs", "wants", "savings"]
+  const byCategory = order
+    .map((category) => {
+      const matching = items.filter((item) => item.category === category)
+      return { category, count: matching.length, totalCents: matching.reduce((sum, item) => sum + item.amountCents, 0) }
+    })
+    .filter((row) => row.count > 0)
+  return { count: items.length, totalCents: items.reduce((sum, item) => sum + item.amountCents, 0), byCategory }
+}
+
+/** Oldest capture first, so the queue reads in the order things happened. */
+export function sortQueue(items: PendingTransaction[]): PendingTransaction[] {
+  return [...items].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id))
+}

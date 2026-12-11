@@ -1,8 +1,6 @@
 import { ApiError } from "@/lib/api/core"
 
-export const field = "w-full rounded-xl border border-border bg-background px-3 py-3 text-base"
-export const button = "rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-export const secondary = "rounded-xl border border-border px-4 py-3 text-sm font-medium disabled:opacity-50"
+/** Review's wording for a failed pending-transaction save. */
 export function message(error: unknown): string {
   const text = error instanceof ApiError ? `${error.status} ${error.error.code} ${error.message}` : error instanceof Error ? error.message : ""
   if (text.includes("PENDING_MONTH_CLOSED")) return "This month is closed. Reopen it before finalizing."

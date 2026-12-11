@@ -14,16 +14,18 @@ export interface BatchCommitOptions { expectedRevisionOverrides?: Record<string,
 export interface PreparedSourceBatch { readonly body: string }
 
 
+type PendingScope = "capture" | "finalize" | "undo" | "discard" | "restore"
+
 export class EncryptedFinancialAuthority {
   readonly store = new EncryptedRecordStore()
   private compatibilityReport: CompatibilityAuditReport = emptyCompatibilityAuditReport()
   private state: RehydratedFinancialState | null = null
   private readonly listeners = new Set<() => void>()
   private stateVersion = 0
-  private readonly preparedDiffs = new WeakMap<PreparedSourceBatch, { diff: SourceMutationDiff; scope: "ordinary" | "capture" | "finalize" | "undo" }>()
+  private readonly preparedDiffs = new WeakMap<PreparedSourceBatch, { diff: SourceMutationDiff; scope: "ordinary" | PendingScope }>()
   private pendingCapabilities = { capture: false, recovery: false }
   setPendingCapabilities(capabilities: { capture: boolean; recovery: boolean }) { this.pendingCapabilities = { ...capabilities } }
-  private pendingAllowed(scope: "capture" | "finalize" | "undo") {
+  private pendingAllowed(scope: PendingScope) {
     return pendingDevelopmentEnabled() || (scope === "capture" ? this.pendingCapabilities.capture && this.pendingCapabilities.recovery : this.pendingCapabilities.recovery)
   }
 
@@ -123,6 +125,23 @@ export class EncryptedFinancialAuthority {
     return this.prepareScopedDiff(diff, "finalize", undefined, { expectedRevisionOverrides: { [pendingId]: expectedRevision } })
   }
 
+  /** Deletes one pending capture, for duplicates and mistakes. Allowed whenever Review recovery is on, like finalize. */
+  async preparePendingDiscard(pendingId: string, expectedRevision: number): Promise<PreparedSourceBatch> {
+    if (!this.pendingAllowed("discard")) throw new Error("PENDING_TRANSACTION_WRITES_DISABLED")
+    const pending = this.store.get(pendingId)
+    if (pending?.family !== "pending_transaction") throw new Error("PENDING_BATCH_INVALID")
+    if (pending.envelope.record_revision !== expectedRevision) throw new Error("PENDING_TRANSACTION_CONFLICT")
+    const diff: SourceMutationDiff = { creates: [], updates: [], tombstones: [{ id: pendingId, family: "pending_transaction", data: pending.data }] }
+    return this.prepareScopedDiff(diff, "discard", undefined, { expectedRevisionOverrides: { [pendingId]: expectedRevision } })
+  }
+
+  /** Recreates one deleted pending capture under a new record ID (Undo for a delete). */
+  async preparePendingRestore(diff: SourceMutationDiff): Promise<PreparedSourceBatch> {
+    if (!this.pendingAllowed("restore")) throw new Error("PENDING_TRANSACTION_WRITES_DISABLED")
+    if (diff.creates.length !== 1 || diff.creates[0].family !== "pending_transaction" || diff.updates.length || diff.tombstones.length || this.store.get(diff.creates[0].id)) throw new Error("PENDING_BATCH_INVALID")
+    return this.prepareScopedDiff(diff, "restore")
+  }
+
   async preparePendingUndo(diff: SourceMutationDiff, transactionId: string, revisions: Record<string, number>): Promise<PreparedSourceBatch> {
     if (!this.pendingAllowed("undo")) throw new Error("PENDING_TRANSACTION_WRITES_DISABLED")
     const transaction = this.store.get(transactionId)
@@ -130,7 +149,7 @@ export class EncryptedFinancialAuthority {
     return this.prepareScopedDiff(diff, "undo", undefined, { expectedRevisionOverrides: revisions })
   }
 
-  private async prepareScopedDiff(diff: SourceMutationDiff, scope: "ordinary" | "capture" | "finalize" | "undo", idempotencyKey = `batch_${crypto.randomUUID()}`, options: BatchCommitOptions = {}): Promise<PreparedSourceBatch> {
+  private async prepareScopedDiff(diff: SourceMutationDiff, scope: "ordinary" | PendingScope, idempotencyKey = `batch_${crypto.randomUUID()}`, options: BatchCommitOptions = {}): Promise<PreparedSourceBatch> {
     const creates: Array<{ envelope: EncryptedRecordEnvelope; idempotency_key: string }> = []
     const updates: Array<{ envelope: EncryptedRecordEnvelope; expected_revision: number; idempotency_key: string }> = []
     const tombstones: Array<{ record_id: string; expected_revision: number; idempotency_key: string }> = []

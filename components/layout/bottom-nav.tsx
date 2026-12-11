@@ -116,7 +116,7 @@ export function FloatingAddButton({ label = "Add Transaction" }: { label?: strin
     <div className="fixed bottom-8 right-6 z-50 hidden lg:block">
       <button
         type="button"
-        onClick={openCreate}
+        onClick={() => openCreate()}
         className="inline-flex h-14 w-14 cursor-pointer items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95 lg:w-auto lg:px-5"
       >
         <Plus className="size-7 lg:size-5" aria-hidden="true" />

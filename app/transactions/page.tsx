@@ -26,6 +26,7 @@ import { ApiError } from "@/lib/api/client"
 import { formatMonthLabel, getLocalDateKey, getMonthDateRange, getPresetDateRange } from "@/lib/date-filters"
 import type { DateRangeFilter } from "@/lib/date-filters"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
+import { ReviewEntryRow } from "./_components/review-entry-row"
 import { useAuth } from "@/components/auth/auth-provider"
 import { readTransactionViewState, writeTransactionViewState } from "@/lib/transaction-view-state"
 import type {
@@ -547,6 +548,7 @@ export default function TransactionsPage() {
       />
 
       <main className="max-w-lg lg:max-w-6xl mx-auto px-5 lg:px-8 pt-standalone-safe-top">
+        <ReviewEntryRow className="mb-4" />
         <div
           className={cn(
             "lg:grid lg:gap-8",

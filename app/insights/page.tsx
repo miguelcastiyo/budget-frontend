@@ -1195,7 +1195,7 @@ function InsightEmptyState() {
     <Card className="gap-0 border-0 p-8 text-center shadow-sm">
       <h2 className="text-lg font-semibold">No spending found for this range.</h2>
       <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">Try a different date range or add a transaction.</p>
-      <Button type="button" className="mt-5 rounded-full" onClick={openCreate}>
+      <Button type="button" className="mt-5 rounded-full" onClick={() => openCreate()}>
         Add transaction
       </Button>
     </Card>
