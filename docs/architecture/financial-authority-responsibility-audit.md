@@ -102,7 +102,7 @@ already has only `"encrypted"`, while the React routing type is `"setup" |
 | --- | --- | --- |
 | Overview | `app/page.tsx` -> provider `getMonthOverview` -> `derived.ts:encryptedMonthOverview(state, month)` -> view | Good selector boundary, but page also materializes recurring records directly. |
 | Transactions | `app/transactions/page.tsx` -> `authority.getState()` / transaction operations -> transaction domain/view helpers -> components | Canonical state is clear; page has runtime checks and recurring orchestration. |
-| Funds | `components/funds/funds-ui-legacy.tsx` -> provider fund reads plus direct `authority` state -> `derived.ts`/fund helpers -> UI | The `legacy` component keeps compatibility branches and broad ownership; high-value audit target. |
+| Funds | `app/funds/_components/*` (pure helpers in `app/funds/_lib/fund-view.ts`) -> provider fund reads plus direct `authority` state in `fund-entry-dialog.tsx` -> `derived.ts`/fund helpers -> UI | Split out of the former 1,920-line `funds-ui-legacy.tsx`; the entry dialog still owns the contribution recovery flow. |
 | Recurring | `use-recurring-data.ts` -> mode dispatch -> recurring materialization -> `getState()` -> recurring UI | Domain command is good; hook includes obsolete routing and runtime access. |
 
 ## Domain, persistence, normalization, and error boundaries
@@ -147,7 +147,7 @@ Duplicate/unclear ownership candidates:
 | `unavailableFinancialOperation` dual error | SIMPLIFY | It distinguishes locked/setup but is not a provider selector. Preserve useful user-state errors without a mode-routing concept. |
 | `selectFinancialAuthority` | REVISIT | Only constructs encrypted authority; name/factory may be unnecessary, but it may document the Vault-to-runtime boundary. |
 | Legacy aliases in adapters/rehydration | UNCLEAR | Needed for already-persisted migrated encrypted records; retain until a corpus/data-retention decision proves them removable. |
-| `funds-ui-legacy.tsx` name/comments | DELETE CANDIDATE (naming/branches, not behavior) | Contains encrypted guards and a comment about legacy financial requests. Audit each branch before deletion. |
+| `app/funds/_lib/fund-actions.ts` encrypted guards | KEEP | The former `funds-ui-legacy.tsx` was split into `app/funds/`; the `ENCRYPTED_AUTHORITY_REQUIRED` guards moved with it unchanged. |
 | Historical privacy/migration documents and fixture corpus | HISTORICAL | Keep as evidence/tests; not runtime authority. |
 
 ## Change-surface assessment

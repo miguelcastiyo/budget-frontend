@@ -1,7 +1,7 @@
 # Funds
 
 Status: Active  
-Last reviewed: 2026-07-17
+Last reviewed: 2026-12-11
 
 ## UX Overview
 
@@ -33,6 +33,14 @@ Funds is reachable from:
 - `/insights/funds/[fundId]`
 
 The app keeps Funds under Insights instead of Settings so it reads as an active money-management workflow, not configuration.
+
+## Code
+
+- `app/insights/funds/page.tsx` and `app/insights/funds/[fundId]/page.tsx` render the pages; `app/funds/savings-plan/page.tsx` renders the Savings Plan.
+- `app/funds/_components/`: `funds-overview-page`, `fund-list-card`, `fund-detail-page`, `fund-ledger`, `fund-dialog` (create and edit), `fund-target-month-picker`, `fund-entry-dialog` (Add money, Use money, edit entry), `savings-plan`, and `fund-shell` (header and bottom nav).
+- `app/funds/_lib/fund-view.ts`: pure helpers for money parsing, presentation state and grouping, entry labels, the balance breakdown, and dialog form state and payloads.
+- `app/funds/_lib/fund-actions.ts`: archive or restore a fund, and delete an entry.
+- Domain and records: `lib/domain/financial/funds.ts`, `lib/privacy/encrypted-authority/fund-operations.ts`, `lib/privacy/encrypted-authority/savings-plan-operations.ts`.
 
 ## Data Sources
 
@@ -142,6 +150,11 @@ The closeout tray:
 - requires a fund selection for fund allocations
 - shows the linked fund name in the saved ledger
 - provides a `Create new fund` jump to `/insights/funds?create=1`
+
+## Tests
+
+- Fast check `npm run test:funds` (`scripts/test-funds.cjs`) covers `fund-view.ts`.
+- Browser spec `tests/e2e/funds.spec.ts` (in `test:e2e:ui`): the empty state; grouping goal and open-ended funds; archive, restore and edit; Add money as fund only, with a new Savings transaction and by linking one; Use money; editing and deleting an entry; and that linked entries have no edit or delete actions.
 
 ## QA Checklist
 

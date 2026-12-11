@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { SavingsPlanPage } from "@/components/funds/savings-plan"
+import { SavingsPlanPage } from "../_components/savings-plan"
 
 export default function SavingsPlanRoute() {
   const params = useSearchParams()
