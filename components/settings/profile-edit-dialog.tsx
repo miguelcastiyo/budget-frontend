@@ -35,6 +35,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
   const [passwordConfirmation, setPasswordConfirmation] = useState("")
   const [showPasswordMethodForm, setShowPasswordMethodForm] = useState(false)
   const [isUpdatingMethod, setIsUpdatingMethod] = useState(false)
+  const [confirmingRemoval, setConfirmingRemoval] = useState<"google" | "password" | null>(null)
   const [googleButtonWidth, setGoogleButtonWidth] = useState(320)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
@@ -51,9 +52,15 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
 
     setDisplayName(profile.display_name)
     setEmail(profile.email)
+  }, [open, profile])
+
+  // Messages reset when the dialog opens, not when the profile refreshes:
+  // every action calls refreshProfile(), which would wipe its own result.
+  useEffect(() => {
+    if (!open) return
     setError(null)
     setSuccess(null)
-  }, [open, profile])
+  }, [open])
 
   const hasProfileChanges = canonicalText(displayName) !== canonicalText(profile?.display_name)
 
@@ -83,6 +90,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
     setNewEmail("")
     setVerificationCode("")
     setPendingEmailChangeId("")
+    setConfirmingRemoval(null)
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -218,12 +226,11 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
   }
 
   const removeMethod = async (method: "google" | "password") => {
-    if (!window.confirm(`Remove ${method} sign-in? Your Budget account and data will not be deleted.`)) return
-    setIsUpdatingMethod(true); setError(null)
+    setIsUpdatingMethod(true); setError(null); setSuccess(null)
     try {
       if (method === "google") await apiClient.removeGoogleAuthMethod(); else await apiClient.removePasswordAuthMethod()
       await refreshProfile(); setSuccess(`${method === "google" ? "Google" : "Password"} sign-in removed.`)
-    } catch (err) { setError(err instanceof ApiError ? err.error.message : "Unable to remove sign-in method"); await refreshProfile() } finally { setIsUpdatingMethod(false) }
+    } catch (err) { setError(err instanceof ApiError ? err.error.message : "Unable to remove sign-in method"); await refreshProfile() } finally { setIsUpdatingMethod(false); setConfirmingRemoval(null) }
   }
 
   return (
@@ -406,7 +413,24 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
 
         <div className="space-y-3 rounded-2xl border border-border/70 bg-background p-4">
           <div><p className="text-sm font-medium">Sign-in methods</p><p className="text-sm text-muted-foreground">Manage how you sign in without changing your Budget account.</p></div>
-          {authMethods.map((method) => <div key={method.type} className="flex items-center justify-between gap-3 rounded-xl bg-secondary/30 p-3"><div><p className="text-sm font-medium">{method.type === "google" ? "Google" : "Password"}</p><p className="text-xs text-muted-foreground">{method.provider_email ?? "Connected"}</p></div><div className="flex gap-2">{method.type === "password" && <Button type="button" variant="outline" disabled={isUpdatingMethod} onClick={() => setShowPasswordMethodForm(true)}>Change</Button>}<Button type="button" variant="outline" disabled={!method.can_remove || isUpdatingMethod} onClick={() => void removeMethod(method.type)}>Remove</Button></div></div>)}
+          {authMethods.map((method) => {
+            const methodLabel = method.type === "google" ? "Google" : "Password"
+            if (confirmingRemoval === method.type) {
+              return (
+                <div key={method.type} role="group" aria-label={`Remove ${methodLabel} sign-in`} className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+                  <div>
+                    <p className="text-sm font-medium">Remove {methodLabel} sign-in?</p>
+                    <p className="text-xs text-muted-foreground">Your Budget account and data will not be deleted.</p>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="ghost" disabled={isUpdatingMethod} onClick={() => setConfirmingRemoval(null)}>Cancel</Button>
+                    <Button type="button" variant="destructive" disabled={isUpdatingMethod} onClick={() => void removeMethod(method.type)}>{isUpdatingMethod ? "Removing..." : "Remove"}</Button>
+                  </div>
+                </div>
+              )
+            }
+            return <div key={method.type} className="flex items-center justify-between gap-3 rounded-xl bg-secondary/30 p-3"><div><p className="text-sm font-medium">{methodLabel}</p><p className="text-xs text-muted-foreground">{method.provider_email ?? "Connected"}</p></div><div className="flex gap-2">{method.type === "password" && <Button type="button" variant="outline" disabled={isUpdatingMethod} onClick={() => setShowPasswordMethodForm(true)}>Change</Button>}<Button type="button" variant="outline" disabled={!method.can_remove || isUpdatingMethod} onClick={() => setConfirmingRemoval(method.type)}>Remove</Button></div></div>
+          })}
           {!hasPasswordMethod && <Button type="button" variant="outline" className="w-full" onClick={() => setShowPasswordMethodForm(true)}>Add password</Button>}
           {showPasswordMethodForm && <div className="space-y-3"><Input type="password" placeholder="New password" value={password} onChange={(event) => setPassword(event.target.value)} /><Input type="password" placeholder="Confirm new password" value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} /><Button type="button" className="w-full" disabled={!password || !passwordConfirmation || isUpdatingMethod} onClick={() => void savePasswordMethod()}>{isUpdatingMethod ? "Saving..." : "Save password"}</Button></div>}
           {authMethods.length > 0 && authMethods.every((method) => !method.can_remove) && <p className="text-xs text-muted-foreground">This is your only sign-in method. Add another method before removing it.</p>}

@@ -35,6 +35,18 @@ Current users:
 
 `components/layout/bottom-nav.tsx` owns the five-position mobile navigation: Overview, Transactions, Log, Insights, and Settings. Destination items are links with route-aware `aria-current` state; Log is an action button that opens the existing transaction tray and never changes the route.
 
+## Shared Transaction Sheet
+
+`components/budget/transaction-sheet-provider.tsx` owns the app's only New Transaction sheet and only Edit Transaction sheet. It is mounted once in `app/layout.tsx`, inside `EncryptedVaultBoundary`, so every screen shares them:
+
+- `useTransactionSheet().openCreate()` opens New Transaction over the current screen. The bottom-nav Log button, the desktop `FloatingAddButton`, empty states and the Review "Full transaction entry" link all use it; none of them navigate.
+- `useTransactionSheet().openEdit(transaction, onUpdated)` opens the editor for an existing transaction and calls `onUpdated` after a successful save.
+- `useTransactionCreated(callback)` lets a screen refresh after a transaction is created from anywhere. Overview, Activity and Insights use it.
+- Because the create sheet stays mounted, a typed draft survives dismissing the sheet and moving between screens. It clears after saving, and when the Vault locks.
+- With a locked Vault, `openCreate()` goes to `/transactions?add=1`, which shows the unlock screen. `?add=1` on any screen opens the sheet once the Vault is unlocked, then the parameter is removed from the URL.
+
+Pages must not render `TransactionEditorForm` themselves; `npm run test:shared-transaction-sheet` enforces this.
+
 The nav is a floating, safe-area-aware glass surface on mobile only. Its geometry and fallback/glass tokens live in `app/globals.css`; pages use the shared `pb-mobile-nav` utility for content clearance instead of reserving a page-specific footer height. The surface uses CSS `@supports` for backdrop-filter enhancement, with solid light/dark fallbacks for browsers without it. Modal and tray layers remain above the nav at the existing z-index level. The center Log action remains the strongest visual anchor, while destination active indicators stay intentionally quiet and inactive icon weights remain balanced.
 
 ## Responsive Confirmation Dialog / Tray
@@ -52,6 +64,11 @@ Current users:
 - Settings -> Tags remove confirmation
 - Settings -> Recurring delete confirmation
 - Settings -> Data import rollback confirmation
+
+Never use native `window.confirm()` or `window.alert()`; they look out of place and cannot be styled. When the confirmation belongs to a dialog that is already open, confirm inside that dialog instead of stacking a second one:
+
+- Settings -> Privacy & Vault: Disable Quick Unlock switches the Quick Unlock dialog to a confirm step ("Disable Quick Unlock" / "Keep Quick Unlock").
+- Edit Profile: Remove on a sign-in method turns that row into an inline confirm ("Cancel" / "Remove").
 
 Use page-specific `DialogContent` or `SheetContent` directly only when the layout does not fit the header/body/footer model or when a component already has a specialized interaction contract.
 

@@ -1,0 +1,106 @@
+import { expect, test, type Page } from "@playwright/test"
+import { openInsights, openSettings, setupEncryptedFixture } from "./encrypted-fixture"
+
+const primaryNav = (page: Page) => page.getByRole("navigation", { name: "Primary", exact: true })
+
+test("Add opens in place on any screen, keeps the draft across screens, and refreshes the screen after saving", async ({ page }) => {
+  test.setTimeout(90000)
+  await setupEncryptedFixture(page, false)
+  await page.setViewportSize({ width: 375, height: 667 })
+
+  await openSettings(page)
+  await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
+  let editor = page.getByRole("dialog", { name: "New Transaction" })
+  await expect(editor).toBeVisible()
+  await expect(page).toHaveURL(/\/settings$/)
+  await editor.getByLabel("Amount", { exact: true }).fill("23.10")
+  await editor.getByLabel("Description", { exact: true }).fill("Lunch")
+  await page.keyboard.press("Escape")
+  await expect(editor).toHaveCount(0)
+
+  await openInsights(page)
+  await expect(page.getByText("No spending found for this range.")).toBeVisible()
+  await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
+  editor = page.getByRole("dialog", { name: "New Transaction" })
+  await expect(page).toHaveURL(/\/insights$/)
+  await expect(editor.getByLabel("Amount", { exact: true })).toHaveValue("23.10")
+  await expect(editor.getByLabel("Description", { exact: true })).toHaveValue("Lunch")
+
+  await editor.getByRole("button", { name: "New tag" }).click()
+  await editor.getByPlaceholder("Tag name").fill("Food")
+  await editor.getByRole("button", { name: "Add tag" }).click()
+  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(page).toHaveURL(/\/insights$/)
+  await expect(page.getByText("No spending found for this range.")).toHaveCount(0)
+})
+
+test("the Insights empty state opens the sheet without leaving Insights", async ({ page }) => {
+  test.setTimeout(90000)
+  await setupEncryptedFixture(page, false)
+  await openInsights(page)
+  await page.getByRole("button", { name: "Add transaction", exact: true }).click()
+  await expect(page.getByRole("dialog", { name: "New Transaction" })).toBeVisible()
+  await expect(page).toHaveURL(/\/insights$/)
+})
+
+test("Add with a locked Vault asks to unlock, then opens the sheet", async ({ page }) => {
+  test.setTimeout(90000)
+  await setupEncryptedFixture(page, false)
+  await page.setViewportSize({ width: 375, height: 667 })
+  // A reload locks the Vault; Settings stays reachable while locked.
+  await page.goto("/settings")
+  await expect(page.getByText("Appearance", { exact: true })).toBeVisible({ timeout: 20000 })
+
+  await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
+  await page.getByRole("button", { name: "Use Vault passphrase" }).click()
+  await page.getByLabel("Vault passphrase", { exact: true }).fill("test v2 vault password 2026")
+  await page.getByRole("button", { name: "Unlock Vault" }).click()
+
+  await expect(page.getByRole("dialog", { name: "New Transaction" })).toBeVisible({ timeout: 20000 })
+  await expect(page).toHaveURL(/\/transactions(\?(?!.*add=1).*)?$/)
+})
+
+test("removing a sign-in method asks for confirmation inside the profile dialog", async ({ page }) => {
+  test.setTimeout(90000)
+  await setupEncryptedFixture(page, false)
+  let methods = [
+    { type: "password", provider_email: null, connected_at: null, last_used_at: null, can_remove: true },
+    { type: "google", provider_email: "tester@example.test", connected_at: null, last_used_at: null, can_remove: true },
+  ]
+  const removals: string[] = []
+  // Registered after the fixture, so these handlers take precedence.
+  await page.route("**/api/v1/me/auth-methods**", async (route) => {
+    const request = route.request()
+    if (request.method() === "DELETE") {
+      const type = new URL(request.url()).pathname.split("/").at(-1)!
+      removals.push(type)
+      methods = methods.filter((method) => method.type !== type).map((method) => ({ ...method, can_remove: false }))
+    }
+    await route.fulfill({ json: { methods } })
+  })
+  let nativeDialogs = 0
+  page.on("dialog", (dialog) => { nativeDialogs++; void dialog.dismiss() })
+
+  await openSettings(page)
+  await page.reload()
+  await expect(page.getByText("Appearance", { exact: true })).toBeVisible({ timeout: 20000 })
+  await page.getByRole("button", { name: /Tester/ }).filter({ visible: true }).first().click()
+  const profile = page.getByRole("dialog", { name: "Edit Profile" })
+  await expect(profile.getByText("tester@example.test")).toBeVisible()
+
+  await profile.getByRole("button", { name: "Remove" }).nth(1).click()
+  const confirm = profile.getByRole("group", { name: "Remove Google sign-in" })
+  await expect(confirm.getByText("Your Budget account and data will not be deleted.")).toBeVisible()
+  await confirm.getByRole("button", { name: "Cancel" }).click()
+  await expect(confirm).toHaveCount(0)
+  expect(removals).toEqual([])
+
+  await profile.getByRole("button", { name: "Remove" }).nth(1).click()
+  await profile.getByRole("group", { name: "Remove Google sign-in" }).getByRole("button", { name: "Remove" }).click()
+  await expect(profile.getByText("tester@example.test")).toHaveCount(0)
+  // The result message survives the profile refresh that follows the removal.
+  await expect(profile.getByText("Google sign-in removed.")).toBeVisible()
+  expect(removals).toEqual(["google"])
+  expect(nativeDialogs).toBe(0)
+})

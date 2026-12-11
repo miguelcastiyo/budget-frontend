@@ -15,6 +15,7 @@ const checks = [
   ["Authority operations", "test:authority-operations"],
   ["Quick Unlock recent auth", "test:quick-unlock-recent-auth"],
   ["Unlock grace", "test:unlock-grace"],
+  ["Shared transaction sheet", "test:shared-transaction-sheet"],
   ["Compatibility audit", "test:compatibility-audit"],
   ["Encrypted-record adapters", "test:encrypted-record-adapters"],
   ["Client parity", "test:client-parity"],

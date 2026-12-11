@@ -11,7 +11,7 @@ import { MonthCloseoutTray, type MonthCloseoutTrayMode } from "@/components/budg
 import { CategoryCard } from "@/components/budget/category-card"
 import { TagBreakdown } from "@/components/budget/tag-breakdown"
 import { TransactionList } from "@/components/budget/transaction-list"
-import { AddTransactionSheet } from "@/components/budget/add-transaction-sheet"
+import { useTransactionCreated, useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
 import { ApiError, apiClient } from "@/lib/api/client"
 import type { MonthCloseoutResponse, MonthOverviewResponse, Transaction } from "@/lib/api/types"
 import { Card } from "@/components/ui/card"
@@ -34,10 +34,8 @@ export default function DashboardPage() {
   const authority = useFinancialAuthority()
   const reviewEnabled = authority.pendingCaptureEnabled || (authority.isUnlocked && authority.pendingGlobalCount > 0)
   const [currentMonth, setCurrentMonth] = useState(getCurrentMonthKey())
-  const [showAddTransaction, setShowAddTransaction] = useState(false)
   const [overview, setOverview] = useState<MonthOverviewResponse | null>(null)
   const [closeout, setCloseout] = useState<MonthCloseoutResponse | null>(null)
-  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isCloseoutLoading, setIsCloseoutLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -116,7 +114,20 @@ export default function DashboardPage() {
     void loadDashboardData()
   }, [loadDashboardData])
 
-  const openCreate = () => setShowAddTransaction(true)
+  useTransactionCreated(() => void loadDashboardData())
+  const { openCreate, openEdit } = useTransactionSheet()
+  const handleTransactionUpdated = (updatedTransaction: Transaction) => {
+    setOverview((current) => current
+      ? {
+          ...current,
+          recent_transactions: current.recent_transactions.map((currentTransaction) =>
+            currentTransaction.id === updatedTransaction.id ? updatedTransaction : currentTransaction
+          ),
+        }
+      : current
+    )
+    void loadDashboardData()
+  }
   const categories = overview?.categories ?? []
   const tags = overview?.tags ?? []
   const recentTransactions = overview?.recent_transactions ?? []
@@ -369,49 +380,15 @@ export default function DashboardPage() {
                   })
                   router.push(`/transactions?${params.toString()}`)
                 }}
-                onTransactionClick={setEditingTransaction}
+                onTransactionClick={(transaction) => openEdit(transaction, handleTransactionUpdated)}
               />
             </TabsContent>
           </Tabs>}
         </div>
       </main>
 
-      <FloatingAddButton
-        onClick={() => openCreate()}
-      />
-      <BottomNav
-        onAddClick={() => openCreate()}
-      />
-
-      <AddTransactionSheet
-        open={showAddTransaction}
-        onOpenChange={setShowAddTransaction}
-        onTransactionCreated={() => void loadDashboardData()}
-      />
-
-      <AddTransactionSheet
-        open={!!editingTransaction}
-        onOpenChange={(open) => {
-          if (!open) {
-            setEditingTransaction(null)
-          }
-        }}
-        mode="edit"
-        transaction={editingTransaction}
-        onTransactionUpdated={(updatedTransaction) => {
-          setEditingTransaction(null)
-          setOverview((current) => current
-            ? {
-                ...current,
-                recent_transactions: current.recent_transactions.map((currentTransaction) =>
-                  currentTransaction.id === updatedTransaction.id ? updatedTransaction : currentTransaction
-                ),
-              }
-            : current
-          )
-          void loadDashboardData()
-        }}
-      />
+      <FloatingAddButton />
+      <BottomNav />
 
       <MonthCloseoutTray
         open={isCloseoutTrayOpen}

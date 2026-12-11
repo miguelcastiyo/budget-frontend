@@ -15,6 +15,7 @@ import {
 import { Header } from "@/components/layout/header"
 import { FundsCta } from "@/components/funds/funds-cta"
 import { BottomNav } from "@/components/layout/bottom-nav"
+import { useTransactionCreated, useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
 import { TransactionPresenceIndicators } from "@/components/budget/transaction-presence-indicators"
 import { Button } from "@/components/ui/button"
 import { Calendar as AppCalendar } from "@/components/ui/calendar"
@@ -329,6 +330,7 @@ export default function InsightsPage() {
   useEffect(() => {
     void loadInsights(appliedRange)
   }, [appliedRange, loadInsights])
+  useTransactionCreated(() => void loadInsights(appliedRange))
 
   const resolveAllTimeRange = useCallback(async (): Promise<InsightRange> => {
     const today = toIsoDate(new Date())
@@ -1188,12 +1190,13 @@ function SkeletonCard({ tall = false }: { tall?: boolean }) {
 }
 
 function InsightEmptyState() {
+  const { openCreate } = useTransactionSheet()
   return (
     <Card className="gap-0 border-0 p-8 text-center shadow-sm">
       <h2 className="text-lg font-semibold">No spending found for this range.</h2>
       <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">Try a different date range or add a transaction.</p>
-      <Button asChild className="mt-5 rounded-full">
-        <Link href="/transactions?add=1">Add transaction</Link>
+      <Button type="button" className="mt-5 rounded-full" onClick={openCreate}>
+        Add transaction
       </Button>
     </Card>
   )

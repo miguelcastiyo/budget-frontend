@@ -2,12 +2,13 @@
 
 import { useEffect, useState, type ComponentType } from "react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { LayoutDashboard, LineChart, Plus, Receipt, Settings } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { getCurrentMonthKey } from "@/lib/date-filters"
 import { useAuth } from "@/components/auth/auth-provider"
 import { hasTransactionViewState } from "@/lib/transaction-view-state"
+import { useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
 
 type MobileNavRouteItem = {
   type: "route"
@@ -76,18 +77,10 @@ function MobileBottomNavItem({ item, href, isActive = false, onAction }: MobileB
   )
 }
 
-interface BottomNavProps {
-  onAddClick?: () => void
-  addHref?: string
-}
-
-export function BottomNav({
-  onAddClick,
-  addHref = "/transactions?add=1",
-}: BottomNavProps) {
+export function BottomNav() {
   const { profile } = useAuth()
   const pathname = usePathname()
-  const router = useRouter()
+  const { openCreate } = useTransactionSheet()
   const [transactionsHref, setTransactionsHref] = useState("/transactions")
 
   useEffect(() => {
@@ -96,14 +89,6 @@ export function BottomNav({
     } catch { setTransactionsHref(`/transactions?month=${getCurrentMonthKey()}`) }
   }, [profile?.id])
 
-  const handleAddClick = () => {
-    if (onAddClick) {
-      onAddClick()
-      return
-    }
-    router.push(addHref)
-  }
-
   return (
     <nav className="mobile-bottom-nav lg:hidden" aria-label="Primary">
       <div className="mx-auto grid h-full max-w-lg grid-cols-5 items-center gap-0.5 px-1.5 py-1">
@@ -111,7 +96,7 @@ export function BottomNav({
           if (item.type === "action") {
             return (
               <div key={item.action} className="relative flex h-full items-center justify-center">
-                <MobileBottomNavItem item={item} onAction={handleAddClick} />
+                <MobileBottomNavItem item={item} onAction={openCreate} />
               </div>
             )
           }
@@ -125,20 +110,13 @@ export function BottomNav({
   )
 }
 
-interface FloatingAddButtonProps {
-  onClick?: () => void
-  label?: string
-}
-
-export function FloatingAddButton({
-  onClick,
-  label = "Add Transaction",
-}: FloatingAddButtonProps) {
+export function FloatingAddButton({ label = "Add Transaction" }: { label?: string }) {
+  const { openCreate } = useTransactionSheet()
   return (
     <div className="fixed bottom-8 right-6 z-50 hidden lg:block">
       <button
         type="button"
-        onClick={onClick}
+        onClick={openCreate}
         className="inline-flex h-14 w-14 cursor-pointer items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95 lg:w-auto lg:px-5"
       >
         <Plus className="size-7 lg:size-5" aria-hidden="true" />

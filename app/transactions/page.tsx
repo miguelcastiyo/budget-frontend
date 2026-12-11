@@ -7,7 +7,7 @@ import { BottomNav, FloatingAddButton } from "@/components/layout/bottom-nav"
 import { TransactionFilters } from "@/components/budget/transaction-filters"
 import { TransactionStatsGrid } from "@/components/budget/transaction-stats-grid"
 import { TransactionList } from "@/components/budget/transaction-list"
-import { AddTransactionSheet } from "@/components/budget/add-transaction-sheet"
+import { useTransactionCreated, useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
 import { TransactionDetailSheet } from "@/components/budget/transaction-detail-sheet"
 import { ErrorDialog, type ErrorDialogState } from "@/components/common/error-dialog"
 import { Button } from "@/components/ui/button"
@@ -88,8 +88,7 @@ export default function TransactionsPage() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
-  const [showAddTransaction, setShowAddTransaction] = useState(false)
-  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
+  const { openCreate, openEdit } = useTransactionSheet()
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null)
   const [deletingTransactionId, setDeletingTransactionId] = useState<string | null>(null)
   const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -147,7 +146,6 @@ export default function TransactionsPage() {
   const queryCategory = searchParams.get("category") ?? ""
   const queryMonth = searchParams.get("month") ?? ""
   const queryResumeSavedView = searchParams.get("resume") === "1"
-  const queryOpenAdd = searchParams.get("add") === "1"
   const queryMonthLabel = useMemo(() => formatMonthLabel(queryMonth), [queryMonth])
 
   useEffect(() => {
@@ -215,18 +213,6 @@ export default function TransactionsPage() {
       splitFilter,
     })
   }, [customDateRange, filtersInitializedForUserId, preset, searchQuery, selectedCards, selectedCategories, selectedContexts, selectedTags, sortOrder, splitFilter, userId])
-
-  useEffect(() => {
-    if (!queryOpenAdd) {
-      return
-    }
-
-    setShowAddTransaction(true)
-    const nextParams = new URLSearchParams(searchParams.toString())
-    nextParams.delete("add")
-    const nextQuery = nextParams.toString()
-    router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false })
-  }, [pathname, queryOpenAdd, router, searchParams])
 
   const activeTransactionFilters = useMemo<ApiTransactionFilters>(() => {
     const filters: ApiTransactionFilters = {
@@ -355,6 +341,7 @@ export default function TransactionsPage() {
   const refreshTransactionSurface = useCallback(async () => {
     await Promise.all([loadTransactionsData({ forceMaterialization: true }), loadReferenceData()])
   }, [loadReferenceData, loadTransactionsData])
+  useTransactionCreated(() => void refreshTransactionSurface())
 
   // Collection mutation invariant: mutating an item must preserve filters, sort,
   // search, loaded pagination depth, and the user's current scroll context.
@@ -477,7 +464,6 @@ export default function TransactionsPage() {
 
   const handleTransactionUpdated = (updatedTransaction: Transaction) => {
     setTransactions((current) => replaceTransaction(current, updatedTransaction))
-    setEditingTransaction(null)
     setSelectedTransaction(null)
     void revalidateLoadedTransactions(currentPage)
   }
@@ -631,7 +617,7 @@ export default function TransactionsPage() {
                   : "Add your first transaction to start tracking spending."
               }
               emptyActionLabel={showFilteredEmptyState ? "Clear filters" : "Add Transaction"}
-              onEmptyAction={showFilteredEmptyState ? clearAllFilters : () => setShowAddTransaction(true)}
+              onEmptyAction={showFilteredEmptyState ? clearAllFilters : openCreate}
               headerRight={
                 <div className="flex items-center gap-2">
                   <div className="inline-flex items-center rounded-lg border border-border/70 p-0.5 bg-background">
@@ -708,18 +694,8 @@ export default function TransactionsPage() {
         </div>
       </main>
 
-      <FloatingAddButton
-        onClick={() => setShowAddTransaction(true)}
-      />
-      <BottomNav
-        onAddClick={() => setShowAddTransaction(true)}
-      />
-
-      <AddTransactionSheet
-        open={showAddTransaction}
-        onOpenChange={setShowAddTransaction}
-        onTransactionCreated={() => void refreshTransactionSurface()}
-      />
+      <FloatingAddButton />
+      <BottomNav />
 
       <TransactionDetailSheet
         transaction={selectedTransaction}
@@ -727,24 +703,12 @@ export default function TransactionsPage() {
         onOpenChange={(open) => !open && setSelectedTransaction(null)}
         onEdit={(transaction) => {
           setSelectedTransaction(null)
-          setEditingTransaction(transaction)
+          openEdit(transaction, handleTransactionUpdated)
         }}
         onDelete={(transactionId) => {
           void handleDeleteTransaction(transactionId)
         }}
         isDeleting={deletingTransactionId === selectedTransaction?.id}
-      />
-
-      <AddTransactionSheet
-        open={!!editingTransaction}
-        onOpenChange={(open) => {
-          if (!open) {
-            setEditingTransaction(null)
-          }
-        }}
-        mode="edit"
-        transaction={editingTransaction}
-        onTransactionUpdated={handleTransactionUpdated}
       />
     </div>
   )

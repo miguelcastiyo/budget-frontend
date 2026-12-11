@@ -1,12 +1,13 @@
 "use client"
 
-import Link from "next/link"
 import type { EncryptedFinancialAuthority } from "@/lib/privacy/encrypted-authority/authority"
 import { button, field } from "./review-ui"
 import { useQuickCapture } from "./use-quick-capture"
+import { useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
 
 type Props = { authority: EncryptedFinancialAuthority | null; busy: boolean; setBusy: (value: boolean) => void; onError: (value: string) => void; onNotice: (value: string) => void }
 export function QuickCapture({ authority, busy, setBusy, onError, onNotice }: Props) {
+  const { openCreate } = useTransactionSheet()
   const { amount, setAmount, description, setDescription, date, setDate, captureBatch, amountRef, capture } = useQuickCapture({ authority, busy, setBusy, onError, onNotice })
   return (
     <form onSubmit={capture} className="space-y-3" aria-label="Quick Capture">
@@ -26,7 +27,7 @@ export function QuickCapture({ authority, busy, setBusy, onError, onNotice }: Pr
       </label>
       {captureBatch && <p className="text-xs text-muted-foreground">The save outcome is uncertain. Retry to confirm it.</p>}
       <button type="submit" className={button} disabled={busy || !authority}>Save to Review</button>
-      <Link href="/transactions?add=1" className="ml-4 inline-block py-3 text-sm underline">Full transaction entry</Link>
+      <button type="button" onClick={openCreate} className="ml-4 inline-block py-3 text-sm underline">Full transaction entry</button>
     </form>
   )
 }
