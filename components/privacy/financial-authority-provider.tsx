@@ -6,8 +6,8 @@ import { ApiError, apiClient } from "@/lib/api/client"
 import { EncryptedFinancialAuthority } from "@/lib/privacy/encrypted-authority"
 import { VaultManager } from "@/lib/privacy/vault-manager"
 import { createPassphraseWrapper, createRecoveryWrapper, generateRecoverySecret, type VaultInitializationPayload } from "@/lib/privacy/vault-crypto"
-import type { TransactionFilters, Card, Context, CreateTransactionRequest, CreateFundEntryRequest, CreateFundRequest, DataRunItem, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Tag, Transaction, TransactionSuggestionsResponse, UpdateFundEntryRequest, UpdateFundRequest, UpdateTransactionRequest, MonthCloseoutResponse, CloseMonthRequest, UpdateMonthCloseoutRequest, ReplaceSavingsPlanRequest } from "@/lib/api/types"
-import { encryptedFundCloseoutSummary, encryptedInsights, encryptedMonthOverview, encryptedRecurring } from "@/lib/privacy/encrypted-authority/derived"
+import type { TransactionFilters, Card, Context, CreateTransactionRequest, CreateFundEntryRequest, CreateFundRequest, DataRunItem, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Tag, Transaction, TransactionSuggestionsResponse, UpdateFundEntryRequest, UpdateFundRequest, UpdateTransactionRequest, MonthCloseoutResponse, CloseMonthRequest, UpdateMonthCloseoutRequest, ReplaceSavingsPlanRequest, InsightsMetricsResponse, InsightsTagDetailResponse, CommitmentsResponse } from "@/lib/api/types"
+import { encryptedCommitments, encryptedFundCloseoutSummary, encryptedInsights, encryptedInsightsTag, encryptedMonthOverview, encryptedRecurring } from "@/lib/privacy/encrypted-authority/derived"
 import { requireEncryptedAuthority, type EncryptedOperationDependencies } from "@/lib/privacy/encrypted-authority/authority-adapters"
 import { pendingDevelopmentEnabled } from "@/lib/privacy/encrypted-authority/pending-development"
 import { pendingMonthSummary, pendingCloseoutConflicts, type PendingMonthSummary, type PendingCloseoutConflict } from "@/lib/privacy/encrypted-authority/pending-summary"
@@ -95,7 +95,9 @@ interface FinancialAuthorityContextValue {
   getBudgetVersions: () => Promise<any>
   saveBudget: (month: string, payload: Record<string, unknown>) => Promise<void>
   getMonthOverview: (month: string) => Promise<any>
-  getInsightsMetrics: (from: string, to: string) => Promise<any>
+  getInsightsMetrics: (from: string, to: string) => Promise<InsightsMetricsResponse>
+  getInsightsTag: (tagId: string, from: string, to: string) => Promise<InsightsTagDetailResponse>
+  getCommitments: () => Promise<CommitmentsResponse>
   getRecurringExpenses: (month: string) => Promise<any>
   materializeRecurring: (month: string) => Promise<RecurringMaterializationResult>
   getSavingsPlan: (month: string) => Promise<any>
@@ -401,7 +403,9 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
 
   const derivedOperations = useMemo(() => ({
     getMonthOverview: (month: string) => runEncrypted((deps) => encryptedMonthOverview(requireEncryptedAuthority(deps).getState(), month)),
-    getInsightsMetrics: (from: string, to: string) => runEncrypted((deps) => encryptedInsights(requireEncryptedAuthority(deps).getState(), from, to)),
+    getInsightsMetrics: async (from: string, to: string) => runEncrypted((deps) => encryptedInsights(requireEncryptedAuthority(deps).getState(), from, to)),
+    getInsightsTag: async (tagId: string, from: string, to: string) => runEncrypted((deps) => encryptedInsightsTag(requireEncryptedAuthority(deps).getState(), tagId, from, to)),
+    getCommitments: async () => runEncrypted((deps) => encryptedCommitments(requireEncryptedAuthority(deps).getState())),
     getRecurringExpenses: (month: string) => runEncrypted((deps) => encryptedRecurring(requireEncryptedAuthority(deps).getState(), month)),
     materializeRecurring: (month: string) => runEncrypted((deps) => materializeEncryptedRecurring(requireEncryptedAuthority(deps), month)),
     getSavingsPlan: (month: string) => runEncrypted((deps) => getEncryptedSavingsPlan(deps, month)),

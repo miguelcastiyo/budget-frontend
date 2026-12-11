@@ -892,13 +892,6 @@ export interface InsightsLargestTransactionItem {
   card_name: string | null
 }
 
-export interface InsightsRecurringVsVariable {
-  recurring: string
-  variable: string
-  recurring_percent: string
-  variable_percent: string
-}
-
 export interface InsightsMetricsResponse {
   date_from: string
   date_to: string
@@ -918,7 +911,103 @@ export interface InsightsMetricsResponse {
   flexible: InsightsFlexibleSpend
   // The largest spending transactions, without recurring bills.
   largest_transactions: InsightsLargestTransactionItem[]
-  recurring_vs_variable: InsightsRecurringVsVariable
+  // Single month: the 6 months ending with it; longer periods: each month in it.
+  // Months after the current one are left out.
+  month_bars: InsightsMonthBar[]
+  // Finished months in a longer period that have a budget, newest first.
+  money_kept: InsightsKeptMonth[]
+  contexts: InsightsContextItem[]
+  // Empty unless at least one card was used in the period.
+  cards: InsightsCardItem[]
+  // Bills and active subscriptions this month.
+  commitments_monthly: string
+}
+
+export interface InsightsMonthBar {
+  month: string
+  needs: string
+  wants: string
+  // Planned Needs + Wants for the month; null without a budget.
+  budget: string | null
+  in_progress: boolean
+}
+
+export interface InsightsKeptMonth {
+  month: string
+  income: string
+  spend: string
+  // Income minus spending; negative when spending went over income.
+  kept: string
+  closed: boolean
+  destinations: { name: string; amount: string }[]
+}
+
+export interface InsightsContextItem {
+  context_id: string
+  name: string
+  spend: string
+  transactions_count: number
+  first_date: string
+  last_date: string
+  top_tags: { tag_name: string; spend: string }[]
+}
+
+export interface InsightsCardItem {
+  // "" for spending without a card.
+  card_id: string
+  name: string
+  spend: string
+  transactions_count: number
+  percent_of_total_spend: string
+}
+
+export type InsightsTagReason =
+  | { kind: "large_purchases"; count: number; over: string }
+  | { kind: "more_often" | "less_often"; count: number; usual_count: number }
+  | { kind: "bigger" | "smaller"; average: string; usual_average: string }
+
+export interface InsightsTagDetailResponse {
+  tag_id: string
+  tag_name: string
+  date_from: string
+  date_to: string
+  spend: string
+  transactions_count: number
+  usual_spend: string | null
+  usual_transactions_count: number | null
+  // Average whole month before the period, for the chart line.
+  usual_month: string | null
+  months: { month: string; spend: string; in_progress: boolean }[]
+  transactions: { transaction_id: string; date: string; expense: string; amount: string; category: Category; card_name: string | null; is_recurring: boolean; is_large: boolean }[]
+  reason: InsightsTagReason | null
+}
+
+export interface CommitmentsResponse {
+  month: string
+  monthly_total: string
+  yearly_total: string
+  bills_total: string
+  subscriptions_total: string
+  income: string | null
+  percent_of_income: string | null
+  bills: { id: string; expense: string; amount: string; category: Category; tag_name: string | null; due_label: string }[]
+  subscriptions: DetectedSubscriptionItem[]
+}
+
+export interface DetectedSubscriptionItem {
+  key: string
+  expense: string
+  amount: string
+  months: number
+  last_date: string
+  active: boolean
+  months_since_last: number
+  category: Category
+  tag_id: string
+  tag_name: string | null
+  card_id: string
+  billing_day: number
+  starts_month: string
 }
 
 // Import/Export

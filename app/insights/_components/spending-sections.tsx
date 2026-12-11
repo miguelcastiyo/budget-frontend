@@ -1,15 +1,19 @@
 "use client"
 
 import { useState } from "react"
+import { ChevronRight } from "lucide-react"
 import type { InsightsChangeItem, InsightsFlexibleSpend, InsightsMetricsResponse, InsightsTagBreakdownItem } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
 import { changeDetail } from "../_lib/insights-copy"
 import { amountOf, InsightsSection, money } from "./insights-section"
+import type { TagDetailTarget } from "./tag-detail-sheet"
+
+const rowButton = "flex w-full cursor-pointer text-left transition-colors hover:bg-accent/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 
 const TAGS_SHOWN = 6
 
 /** Tags that moved most from usual. Hidden when nothing moved enough to mention. */
-export function WhatChangedSection({ items, status, throughDay }: { items: InsightsChangeItem[]; status: InsightsMetricsResponse["status"]; throughDay: number | null }) {
+export function WhatChangedSection({ items, status, throughDay, onOpen }: { items: InsightsChangeItem[]; status: InsightsMetricsResponse["status"]; throughDay: number | null; onOpen: (target: TagDetailTarget) => void }) {
   if (items.length === 0) return null
   const description = throughDay == null ? "Compared with your usual month" : `Compared with your usual by day ${throughDay}`
   return (
@@ -18,7 +22,8 @@ export function WhatChangedSection({ items, status, throughDay }: { items: Insig
         {items.map((item) => {
           const change = amountOf(item.change)
           return (
-            <li key={item.tag_id || "untagged"} className="flex min-h-[52px] items-center justify-between gap-3 border-b border-border/60 py-1.5 last:border-b-0">
+            <li key={item.tag_id || "untagged"} className="border-b border-border/60 last:border-b-0">
+              <button type="button" onClick={() => onOpen({ tagId: item.tag_id, name: item.tag_name })} className={cn(rowButton, "min-h-[52px] items-center justify-between gap-3 py-1.5")}>
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-medium">{item.tag_name}</span>
                 <span className="block text-xs text-muted-foreground">{changeDetail(item.transactions_count, item.usual_transactions_count, status)}</span>
@@ -27,7 +32,9 @@ export function WhatChangedSection({ items, status, throughDay }: { items: Insig
                 <span className="sr-only">{change > 0 ? "More than usual by " : "Less than usual by "}</span>
                 <span aria-hidden="true">{change > 0 ? "+" : "−"}</span>
                 {money(Math.abs(change))}
+                <ChevronRight className="ml-1 inline size-4 text-muted-foreground" aria-hidden="true" />
               </span>
+              </button>
             </li>
           )
         })}
@@ -37,7 +44,7 @@ export function WhatChangedSection({ items, status, throughDay }: { items: Insig
 }
 
 /** Spending by tag; in a single month each bar also marks the usual amount. */
-export function WhereMoneyWentSection({ tags, usualLabel }: { tags: InsightsTagBreakdownItem[]; usualLabel: string }) {
+export function WhereMoneyWentSection({ tags, usualLabel, onOpen }: { tags: InsightsTagBreakdownItem[]; usualLabel: string; onOpen: (target: TagDetailTarget) => void }) {
   const [showAll, setShowAll] = useState(false)
   const hasUsual = tags.some((tag) => tag.usual_spend != null)
   const scale = Math.max(0, ...tags.map((tag) => Math.max(amountOf(tag.spend), amountOf(tag.usual_spend))))
@@ -60,20 +67,22 @@ export function WhereMoneyWentSection({ tags, usualLabel }: { tags: InsightsTagB
               const spend = amountOf(tag.spend)
               const usual = tag.usual_spend == null ? null : amountOf(tag.usual_spend)
               return (
-                <li key={tag.tag_id || "untagged"} className="border-b border-border/60 py-2.5 last:border-b-0">
-                  <div className="flex min-w-0 items-center justify-between gap-3 text-sm">
+                <li key={tag.tag_id || "untagged"} className="border-b border-border/60 last:border-b-0">
+                  <button type="button" onClick={() => onOpen({ tagId: tag.tag_id, name: tag.tag_name })} className={cn(rowButton, "flex-col py-2.5")}>
+                  <div className="flex w-full min-w-0 items-center justify-between gap-3 text-sm">
                     <span className="truncate font-medium">{tag.tag_name}</span>
                     <span className="shrink-0 font-semibold tabular-nums">
                       {money(tag.spend)}
                       {usual != null && <span className="sr-only">, usually {money(usual)}</span>}
                     </span>
                   </div>
-                  <div className="relative mt-1.5 h-1.5 rounded-full bg-muted" aria-hidden="true">
+                  <div className="relative mt-1.5 h-1.5 w-full rounded-full bg-muted" aria-hidden="true">
                     <div className="h-full rounded-full bg-primary/75" style={{ width: `${scale > 0 ? (spend / scale) * 100 : 0}%` }} />
                     {usual != null && usual > 0 && (
                       <div className="absolute -top-[3px] h-3 w-0.5 -translate-x-1/2 rounded-[1px] bg-foreground" style={{ left: `${(usual / scale) * 100}%` }} />
                     )}
                   </div>
+                  </button>
                 </li>
               )
             })}

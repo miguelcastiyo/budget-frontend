@@ -37,7 +37,7 @@ export interface InsightsReview {
 const sum = (records: TransactionRecord[]) => records.reduce((total, item) => total + item.amountCents, 0)
 const tagKey = (tagId: string | null) => tagId == null || tagId === "" ? "" : String(tagId)
 
-function addMonths(month: string, offset: number): string {
+export function addMonths(month: string, offset: number): string {
   const [year, number] = month.split("-").map(Number)
   const index = year * 12 + (number - 1) + offset
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`

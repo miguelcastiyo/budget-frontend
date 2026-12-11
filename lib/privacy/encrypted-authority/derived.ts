@@ -1,7 +1,10 @@
 import { pendingMonthSummary, isClosedCloseout } from "./pending-summary"
+import { getAllocationTypeLabel } from "@/lib/month-closeout"
+import type { CommitmentsResponse, InsightsMetricsResponse, InsightsTagDetailResponse, MonthCloseoutAllocationType } from "@/lib/api/types"
 import { monthOverview } from "@/lib/domain/financial/overview"
 import { resolvedAmounts, resolvedBudget } from "@/lib/domain/financial/budgets"
-import { insightsReview, USUAL_MONTHS } from "@/lib/domain/financial/insights-review"
+import { addMonths, insightsReview, USUAL_MONTHS } from "@/lib/domain/financial/insights-review"
+import { detectSubscriptions, groupSpending, monthsFrom, spendingByMonth, tagDetail, TAG_MONTHS_SHOWN } from "@/lib/domain/financial/insights-history"
 import { resolveRules, dueDate, generatedTransaction, recurringRuleFromRaw, type RecurringOccurrence } from "@/lib/domain/financial/recurring"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import { ledgerBalance, type Fund, type FundLedgerEntry } from "@/lib/domain/financial/funds"
@@ -18,12 +21,6 @@ const fundState = (state: RehydratedFinancialState) => ({
   funds: state.funds.map((raw): Fund => ({ id: String(raw.id ?? ""), name: String(raw.name ?? ""), fundType: String(raw.fund_type ?? "other"), goalAmountCents: raw.goal_amount_cents == null ? (raw.goal_amount == null ? null : cents(raw.goal_amount)) : Number(raw.goal_amount_cents), status: String(raw.status ?? "active") as Fund["status"], sortOrder: Number(raw.sort_order ?? 0) })),
   entries: state.fundLedgerEntries.map((raw): FundLedgerEntry => ({ id: String(raw.id ?? ""), fundId: String(raw.fund_id ?? ""), entryType: String(raw.entry_type ?? "contribution"), direction: String(raw.direction ?? "in") as FundLedgerEntry["direction"], amountCents: raw.amount_cents == null ? cents(raw.amount) : Number(raw.amount_cents), sourceType: String(raw.source_type ?? "manual") as FundLedgerEntry["sourceType"], sourceTransactionId: raw.source_transaction_id == null ? null : String(raw.source_transaction_id), sourceCloseoutId: raw.source_closeout_id == null ? null : String(raw.source_closeout_id), entryDate: String(raw.entry_date ?? ""), isVoided: raw.is_voided === true, isDeleted: raw.is_deleted === true })),
 })
-function addMonthsKey(month: string, offset: number): string {
-  const [year, number] = month.split("-").map(Number)
-  const index = year * 12 + (number - 1) + offset
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`
-}
-
 function monthsBetween(from: string, to: string): string[] {
   const result: string[] = []
   const [startYear, startMonth] = from.slice(0, 7).split("-").map(Number)
@@ -76,17 +73,39 @@ export function encryptedMonthOverview(state: RehydratedFinancialState, month: s
   return { month, budget: budgetView, summary: { total_spent: result.summary.totalSpent, percent_spent: hasBudget ? percent(totalSpend, totalBudget) : null, total_spend: result.summary.totalSpent, transaction_count: result.summary.count, average_transaction: result.summary.avgTransaction, left_this_month: leftThisMonth, total_budget: hasBudget ? formatMoneyCents(totalBudget) : null, monthly_income: formatMoneyCents(totalBudget) }, month_progress: progress, categories, tags: result.tags.map((item: any) => { const spend = item.total; const percentOfSpend = percent(cents(spend), totalSpend); return { tag_id: item.tagId, tag_name: state.tags.find((tag) => sameReferenceId(tag.id, String(item.tagId)))?.name ?? "", icon_key: state.tags.find((tag) => sameReferenceId(tag.id, String(item.tagId)))?.iconKey ?? null, spend, percent_of_total_spend: percentOfSpend, percent_of_monthly_spend: percentOfSpend } }), recurring: { generated_total: result.recurring.generatedTotal, count: result.recurring.count }, savings_plan: encryptedSavingsOverview(state, month, cents(result.budget?.allocations?.savings ?? 0)), status_cards: categories, recent_transactions: result.recentTransactions.map((item: any) => { const tag = state.tags.find((candidate) => sameReferenceId(candidate.id, String(item.tagId ?? ""))); const context = state.contexts.find((candidate) => sameReferenceId(candidate.id, String(item.contextId ?? ""))); const card = state.cards.find((candidate) => sameReferenceId(candidate.id, String(item.cardId ?? ""))); return { id: item.id, date: item.date, expense: item.expense, amount: formatMoneyCents(item.amountCents), category: item.category, is_split: item.isSplit, notes: item.notes, source: item.source === "import" ? "import" : item.source === "recurring" ? "recurring" : "manual", recurring_expense_id: item.recurringExpenseId, tag: { id: item.tagId ?? "", name: tag?.name ?? "", icon_key: tag?.iconKey ?? null }, context: item.contextId == null ? null : { id: String(item.contextId), name: context?.name ?? "", icon_key: context?.iconKey ?? null }, card: item.cardId == null ? null : { id: String(item.cardId), name: card?.name ?? "", is_favorite: card?.isFavorite ?? false }, created_at: "", updated_at: "" } }), }
 }
 
-export function encryptedInsights(state: RehydratedFinancialState, from: string, to: string, today = getLocalDateKey()): any {
+// Projected recurring bills for each month from first to last (YYYY-MM).
+function projectedBills(state: RehydratedFinancialState, first: string, last: string) {
+  return monthsBetween(first, last).flatMap((month) => resolveRules(state.recurringRules.map((raw) => recurringRuleFromRaw(raw, month)), month).map((rule) => generatedTransaction(rule, { id: `projected:${rule.id}:${month}`, recurringExpenseId: rule.id, occurrenceMonth: `${month}-01`, dueDate: dueDate(rule, month), transactionId: `projected:${rule.id}:${month}` } as RecurringOccurrence)))
+}
+
+function budgetFor(state: RehydratedFinancialState, month: string) {
+  try { const budget = resolvedBudget(state.budgets, month); return { incomeCents: budget.settings.monthlyIncomeCents, amounts: resolvedAmounts(budget.settings) } } catch { return null }
+}
+
+const ordinal = (day: number) => `${day}${day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th"}`
+
+export function encryptedInsights(state: RehydratedFinancialState, from: string, to: string, today = getLocalDateKey()): InsightsMetricsResponse {
   // Bills are projected from the recurring rules for the range and for the
-  // months "usual" compares with; insightsReview counts each bill once.
-  const projectedRecurring = monthsBetween(addMonthsKey(from.slice(0, 7), -USUAL_MONTHS), to.slice(0, 7)).flatMap((month) => resolveRules(state.recurringRules.map((raw) => recurringRuleFromRaw(raw, month)), month).map((rule) => generatedTransaction(rule, { id: `projected:${rule.id}:${month}`, recurringExpenseId: rule.id, occurrenceMonth: `${month}-01`, dueDate: dueDate(rule, month), transactionId: `projected:${rule.id}:${month}` } as RecurringOccurrence)))
+  // months before it that usual and the monthly bars read; each bill counts once.
+  const projectedRecurring = projectedBills(state, addMonths(from.slice(0, 7), -Math.max(USUAL_MONTHS, TAG_MONTHS_SHOWN - 1)), to.slice(0, 7))
   const review = insightsReview({ transactions: state.transactions, projectedRecurring, from, to, today })
   const spentCents = review.spentCents
   const tag = (id: string | null) => id == null ? undefined : state.tags.find((item) => sameReferenceId(item.id, String(id)))
   const tagName = (id: string | null) => id == null ? "Untagged" : tag(id)?.name ?? ""
   const cardName = (id: unknown) => state.cards.find((card) => sameReferenceId(card.id, String(id ?? "")))?.name ?? null
   const monthlySpendTrend = monthsBetween(from, to).map((month) => ({ month, total_spend: formatMoneyCents(review.spending.filter((item) => item.date.startsWith(month)).reduce((sum, item) => sum + item.amountCents, 0)) }))
-  const recurringCents = review.spending.filter((item) => item.source === "recurring").reduce((sum, item) => sum + item.amountCents, 0)
+  const singleMonth = from.slice(0, 7) === to.slice(0, 7)
+  const barMonths = singleMonth ? monthsFrom(addMonths(from.slice(0, 7), -(TAG_MONTHS_SHOWN - 1)), from.slice(0, 7)) : monthsBetween(from, to)
+  const monthBars = spendingByMonth({ transactions: state.transactions, projectedRecurring, months: barMonths, today }).map((item) => {
+    const budget = budgetFor(state, item.month)
+    return { month: item.month, needs: formatMoneyCents(item.needsCents), wants: formatMoneyCents(item.wantsCents), budget: budget ? formatMoneyCents(cents(budget.amounts.needs) + cents(budget.amounts.wants)) : null, in_progress: item.inProgress }
+  })
+  const moneyKept = singleMonth ? [] : spendingByMonth({ transactions: state.transactions, projectedRecurring, months: monthsBetween(from, to), today }).filter((item) => !item.inProgress).flatMap((item) => {
+    const budget = budgetFor(state, item.month)
+    if (!budget) return []
+    return [keptMonth(state, item.month, budget.incomeCents, item.needsCents + item.wantsCents)]
+  }).reverse()
+  const cardGroups = groupSpending(review.spending, "cardId")
   return {
     date_from: from,
     date_to: to,
@@ -103,7 +122,87 @@ export function encryptedInsights(state: RehydratedFinancialState, from: string,
     changes: review.changes.map((item) => ({ tag_id: item.tagId ?? "", tag_name: tagName(item.tagId), icon_key: tag(item.tagId)?.iconKey ?? null, spend: formatMoneyCents(item.cents), usual_spend: formatMoneyCents(item.usualCents), change: formatMoneyCents(item.deltaCents), transactions_count: item.count, usual_transactions_count: item.usualCount })),
     flexible: { amount: formatMoneyCents(review.flexible.cents), days: review.flexible.days, per_day: formatMoneyCents(review.flexible.perDayCents), weekend_amount: formatMoneyCents(review.flexible.weekendCents), weekend_days: review.flexible.weekendDays },
     largest_transactions: review.notable.map((item) => ({ transaction_id: item.id, date: item.date, expense: item.expense, amount: formatMoneyCents(item.amountCents), category: item.category, is_split: item.isSplit, notes: item.notes, tag: { id: item.tagId ?? "", name: tag(item.tagId)?.name ?? "", icon_key: tag(item.tagId)?.iconKey ?? null }, card_name: cardName(item.cardId) })),
-    recurring_vs_variable: { recurring: formatMoneyCents(recurringCents), variable: formatMoneyCents(spentCents - recurringCents), recurring_percent: percent(recurringCents, spentCents), variable_percent: percent(spentCents - recurringCents, spentCents) },
+    month_bars: monthBars,
+    money_kept: moneyKept,
+    contexts: groupSpending(review.spending, "contextId").filter((group) => group.id != null).map((group) => ({ context_id: group.id ?? "", name: state.contexts.find((item) => sameReferenceId(item.id, String(group.id)))?.name ?? "", spend: formatMoneyCents(group.cents), transactions_count: group.count, first_date: group.firstDate, last_date: group.lastDate, top_tags: group.tags.slice(0, 3).map((item) => ({ tag_name: tagName(item.tagId), spend: formatMoneyCents(item.cents) })) })),
+    cards: cardGroups.some((group) => group.id != null) ? cardGroups.map((group) => ({ card_id: group.id ?? "", name: group.id == null ? "No card" : cardName(group.id) ?? "", spend: formatMoneyCents(group.cents), transactions_count: group.count, percent_of_total_spend: percent(group.cents, spentCents) })) : [],
+    commitments_monthly: encryptedCommitments(state, today).monthly_total,
+  }
+}
+
+// Income minus spending for a finished month, and where it went: Savings
+// transfers during the month, then what the closeout assigned.
+function keptMonth(state: RehydratedFinancialState, month: string, incomeCents: number, spentCents: number) {
+  const savingsCents = state.transactions.filter((item) => !item.isDeleted && item.category === "savings" && item.date.startsWith(month)).reduce((sum, item) => sum + item.amountCents, 0)
+  const closeout = state.closeouts.find((item) => String(item.month ?? "").slice(0, 7) === month && item.is_deleted !== true && item.deleted_at == null)
+  const closed = closeout != null && isClosedCloseout(closeout)
+  const { funds } = fundState(state)
+  const allocations = closed ? state.closeoutAllocations.filter((item) => String(item.month ?? item.closeout_month ?? "").slice(0, 7) === month && item.is_deleted !== true) : []
+  const destinations = [
+    ...(savingsCents > 0 ? [{ name: "Savings transfers", amount: formatMoneyCents(savingsCents) }] : []),
+    ...allocations.map((item) => {
+      const fund = item.fund_id == null ? undefined : funds.find((candidate) => sameReferenceId(candidate.id, String(item.fund_id)))
+      const label = item.label == null ? "" : String(item.label).trim()
+      return { name: fund?.name || label || getAllocationTypeLabel(String(item.allocation_type ?? "fund") as MonthCloseoutAllocationType), amount: formatMoneyCents(item.amount_cents == null ? cents(item.amount) : Number(item.amount_cents)) }
+    }),
+  ]
+  return { month, income: formatMoneyCents(incomeCents), spend: formatMoneyCents(spentCents), kept: formatMoneyCents(incomeCents - spentCents), closed, destinations }
+}
+
+export function encryptedInsightsTag(state: RehydratedFinancialState, tagId: string, from: string, to: string, today = getLocalDateKey()): InsightsTagDetailResponse {
+  const projectedRecurring = projectedBills(state, addMonths(from.slice(0, 7), -Math.max(USUAL_MONTHS, TAG_MONTHS_SHOWN - 1)), to.slice(0, 7))
+  const id = tagId === "" ? null : (state.tags.find((item) => sameReferenceId(item.id, tagId))?.id ?? tagId)
+  const detail = tagDetail({ transactions: state.transactions, projectedRecurring, tagId: id == null ? null : String(id), from, to, today })
+  const tag = id == null ? undefined : state.tags.find((item) => sameReferenceId(item.id, String(id)))
+  const cardName = (cardId: unknown) => state.cards.find((card) => sameReferenceId(card.id, String(cardId ?? "")))?.name ?? null
+  const reason = detail.reason == null ? null
+    : detail.reason.kind === "large_purchases" ? { kind: detail.reason.kind, count: detail.reason.count, over: formatMoneyCents(detail.reason.overCents) }
+    : detail.reason.kind === "bigger" || detail.reason.kind === "smaller" ? { kind: detail.reason.kind, average: formatMoneyCents(detail.reason.averageCents), usual_average: formatMoneyCents(detail.reason.usualAverageCents) }
+    : { kind: detail.reason.kind, count: detail.reason.count, usual_count: detail.reason.usualCount }
+  return {
+    tag_id: tagId,
+    tag_name: id == null ? "Untagged" : tag?.name ?? "",
+    date_from: from,
+    date_to: to,
+    spend: formatMoneyCents(detail.cents),
+    transactions_count: detail.count,
+    usual_spend: detail.usualCents == null ? null : formatMoneyCents(detail.usualCents),
+    usual_transactions_count: detail.usualCount,
+    usual_month: detail.usualMonthCents == null ? null : formatMoneyCents(detail.usualMonthCents),
+    months: detail.months.map((item) => ({ month: item.month, spend: formatMoneyCents(item.cents), in_progress: item.inProgress })),
+    transactions: detail.transactions.map((item) => ({ transaction_id: item.id, date: item.date, expense: item.expense, amount: formatMoneyCents(item.amountCents), category: item.category, card_name: cardName(item.cardId), is_recurring: item.source === "recurring", is_large: detail.largeIds.includes(item.id) })),
+    reason,
+  }
+}
+
+export function encryptedCommitments(state: RehydratedFinancialState, today = getLocalDateKey()): CommitmentsResponse {
+  const month = today.slice(0, 7)
+  const tagName = (id: unknown) => state.tags.find((item) => sameReferenceId(item.id, String(id ?? "")))?.name ?? null
+  const rules = resolveRules(state.recurringRules.map((raw) => recurringRuleFromRaw(raw, month)), month)
+  const bills = rules.filter((rule) => rule.category !== "savings").sort((a, b) => b.amountCents - a.amountCents || a.expense.localeCompare(b.expense)).map((rule) => ({
+    id: rule.id,
+    expense: rule.expense,
+    amount: formatMoneyCents(rule.amountCents),
+    category: rule.category,
+    tag_name: tagName(rule.tagId),
+    due_label: rule.billingType === "last_day" ? "Monthly · last day" : `Monthly · ${ordinal(rule.billingDay ?? 1)}`,
+  }))
+  const billsCents = rules.filter((rule) => rule.category !== "savings").reduce((sum, rule) => sum + rule.amountCents, 0)
+  const recurringNames = state.recurringRules.map((raw) => String(raw.expense ?? ""))
+  const subscriptions = detectSubscriptions({ transactions: state.transactions, recurringNames, today })
+  const subscriptionsCents = subscriptions.filter((item) => item.active).reduce((sum, item) => sum + item.amountCents, 0)
+  const income = budgetFor(state, month)?.incomeCents ?? null
+  const monthlyCents = billsCents + subscriptionsCents
+  return {
+    month,
+    monthly_total: formatMoneyCents(monthlyCents),
+    yearly_total: formatMoneyCents(monthlyCents * 12),
+    bills_total: formatMoneyCents(billsCents),
+    subscriptions_total: formatMoneyCents(subscriptionsCents),
+    income: income == null ? null : formatMoneyCents(income),
+    percent_of_income: income == null || income === 0 ? null : percent(monthlyCents, income),
+    bills,
+    subscriptions: subscriptions.map((item) => ({ key: item.key, expense: item.expense, amount: formatMoneyCents(item.amountCents), months: item.months, last_date: item.lastDate, active: item.active, months_since_last: item.monthsSinceLast, category: item.category, tag_id: item.tagId ?? "", tag_name: tagName(item.tagId), card_id: item.cardId ?? "", billing_day: item.billingDay, starts_month: item.startsMonth })),
   }
 }
 

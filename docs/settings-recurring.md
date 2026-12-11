@@ -20,6 +20,7 @@ The Settings -> Recurring page manages monthly recurring expense items.
 - Detail explains the current version as a series-level commitment, shows a scheduled future change when present, and renders version history when the series has multiple rows.
 - Schedule change no longer opens a second tray on mobile. It transitions inside the same tray and supports amount, effective month, billing type, and billing day changes with a preview.
 - New and edit use the existing mobile tray / desktop modal pattern, grouped into Expense, Schedule, and Status sections.
+- `?start=1` opens New. It can also carry a filled-in commitment: `expense`, `amount`, `category`, `tag_id`, `card_id`, `billing_day`, `starts_month` (`lib/recurring-prefill.ts`; bad values are dropped). Insights › Commitments uses this for "Set up" on a detected subscription. Nothing is saved until the user saves the form.
 - New and edit use the shared `ResponsiveDialog` shell for mobile tray behavior, desktop modal sizing, swipe-dismiss, close handling, and scroll containment.
 - Delete confirmation now uses the shared `ResponsiveConfirmDialog` shell so destructive confirmation matches the rest of Settings.
 - The recurring form intentionally mirrors the money-entry pattern from Add Transaction: Amount, Description, Classification, Timing, Submit.

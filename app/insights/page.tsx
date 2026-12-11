@@ -15,7 +15,9 @@ import { FundsRow } from "../_components/funds-row"
 import { InsightsPeriodPicker } from "./_components/insights-period-picker"
 import { InsightEmptyState, InsightErrorState, InsightSkeleton } from "./_components/insights-states"
 import { buildNotableSpendingItems, NotableSpendingGroupSheet, NotableSpendingSection, type NotableSpendingItem } from "./_components/notable-spending"
-import { FixedVsFlexibleSection, SpendingRhythmSection } from "./_components/range-sections"
+import { CardsSection, CommitmentsRow, MoneyKeptSection, TripsSection } from "./_components/history-sections"
+import { MonthBarsSection } from "./_components/month-bars"
+import { TagDetailSheet, type TagDetailTarget } from "./_components/tag-detail-sheet"
 import { SpendingHeadline } from "./_components/spending-headline"
 import { HabitsSection, WhatChangedSection, WhereMoneyWentSection } from "./_components/spending-sections"
 import { amountOf } from "./_components/insights-section"
@@ -27,6 +29,7 @@ export default function InsightsPage() {
   const [period, setPeriod] = useState<InsightsPeriod>(() => currentInsightsPeriod("month", today))
   const range = useMemo(() => insightsPeriodRange(period), [period])
   const periodLabel = insightsPeriodLabel(period)
+  const [tagTarget, setTagTarget] = useState<TagDetailTarget | null>(null)
   const [selectedGroup, setSelectedGroup] = useState<Extract<NotableSpendingItem, { type: "group" }> | null>(null)
   const [data, setData] = useState<InsightsMetricsResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -53,7 +56,8 @@ export default function InsightsPage() {
   // The last response stays on screen while the next period loads.
   const shown = data
   const singleMonth = period.kind === "month"
-  const isEmpty = !shown || (shown.total_transactions === 0 && amountOf(shown.savings) === 0)
+  // Empty only with nothing in the period and no months to look back on.
+  const isEmpty = !shown || (shown.total_transactions === 0 && amountOf(shown.savings) === 0 && shown.month_bars.every((bar) => amountOf(bar.needs) + amountOf(bar.wants) === 0))
   const usualLabel = shown?.status === "current" ? "Your usual by now" : "Your usual month"
 
   return (
@@ -78,6 +82,7 @@ export default function InsightsPage() {
         ) : isEmpty || !shown ? (
           <>
             <InsightEmptyState />
+            <CommitmentsRow monthly={shown?.commitments_monthly ?? "0.00"} />
             <FundsRow summary={null} />
           </>
         ) : (
@@ -93,14 +98,29 @@ export default function InsightsPage() {
             <div className="grid min-w-0 gap-3 lg:grid-cols-2 lg:items-start lg:gap-6">
               <div className="min-w-0 space-y-3">
                 <SpendingHeadline data={shown} singleMonth={singleMonth} periodLabel={periodLabel} />
-                <WhatChangedSection items={shown.changes} status={shown.status} throughDay={shown.usual?.through_day ?? null} />
-                <WhereMoneyWentSection tags={shown.tag_breakdown} usualLabel={usualLabel} />
+                {singleMonth ? (
+                  <>
+                    <WhatChangedSection items={shown.changes} status={shown.status} throughDay={shown.usual?.through_day ?? null} onOpen={setTagTarget} />
+                    <WhereMoneyWentSection tags={shown.tag_breakdown} usualLabel={usualLabel} onOpen={setTagTarget} />
+                  </>
+                ) : (
+                  <>
+                    <MonthBarsSection title="Spending by month" bars={shown.month_bars} />
+                    <MoneyKeptSection months={shown.money_kept} />
+                  </>
+                )}
               </div>
               <div className="min-w-0 space-y-3">
-                <SpendingRhythmSection data={shown} />
+                {singleMonth ? (
+                  <MonthBarsSection title="Last 6 months" bars={shown.month_bars} onSeeMore={() => setPeriod({ kind: "6m", end: period.end })} />
+                ) : (
+                  <WhereMoneyWentSection tags={shown.tag_breakdown} usualLabel={usualLabel} onOpen={setTagTarget} />
+                )}
                 <HabitsSection flexible={shown.flexible} />
                 <NotableSpendingSection items={notableItems} onGroupOpen={setSelectedGroup} />
-                <FixedVsFlexibleSection data={shown} />
+                <TripsSection items={shown.contexts} />
+                <CardsSection items={shown.cards} />
+                <CommitmentsRow monthly={shown.commitments_monthly} />
                 <FundsRow summary={null} />
               </div>
             </div>
@@ -108,6 +128,7 @@ export default function InsightsPage() {
         )}
       </main>
 
+      <TagDetailSheet target={tagTarget} from={range.date_from} to={range.date_to} onClose={() => setTagTarget(null)} />
       <NotableSpendingGroupSheet group={selectedGroup} open={selectedGroup !== null} onOpenChange={(open) => { if (!open) setSelectedGroup(null) }} />
       <BottomNav />
     </div>

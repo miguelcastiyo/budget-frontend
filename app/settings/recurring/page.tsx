@@ -23,6 +23,7 @@ import type {
   Card as CardType,
 } from "@/lib/api/types"
 import { formatCurrency } from "@/lib/formatters"
+import { recurringPrefillFromParams } from "@/lib/recurring-prefill"
 import { cn } from "@/lib/utils"
 import {
   MonthPicker,
@@ -133,6 +134,9 @@ export default function RecurringSettingsPage() {
       return
     }
 
+    // A bill filled in elsewhere, such as a subscription Insights found.
+    const prefill = recurringPrefillFromParams(searchParams)
+    if (prefill) setNewForm((previous) => ({ ...previous, ...prefill }))
     setShowNew(true)
     router.replace("/settings/recurring")
   }, [router, searchParams])
