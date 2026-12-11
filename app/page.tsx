@@ -1,390 +1,159 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
-import Link from "next/link"
+import { useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import { BottomNav, FloatingAddButton } from "@/components/layout/bottom-nav"
 import { MonthSelector } from "@/components/budget/month-selector"
-import { formatMonthValue, getCurrentMonthKey } from "@/lib/date-filters"
-import { SpendingSummary } from "@/components/budget/spending-summary"
 import { MonthCloseoutTray, type MonthCloseoutTrayMode } from "@/components/budget/month-closeout-tray"
-import { CategoryCard } from "@/components/budget/category-card"
-import { TagBreakdown } from "@/components/budget/tag-breakdown"
 import { TransactionList } from "@/components/budget/transaction-list"
 import { useTransactionCreated, useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
-import { ApiError, apiClient } from "@/lib/api/client"
-import type { MonthCloseoutResponse, MonthOverviewResponse, Transaction } from "@/lib/api/types"
-import { Card } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { useRouter } from "next/navigation"
 import { useAuth } from "@/components/auth/auth-provider"
-import { FirstMonthActionCard, FirstMonthProgressCard } from "@/components/budget/first-run-checklist-card"
-import type { SetupTask } from "@/lib/api/types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
-import { FundsCta } from "@/components/funds/funds-cta"
-import { ArrowUpRight, ListChecks } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Spinner } from "@/components/ui/spinner"
+import { formatMonthValue, getCurrentMonthKey } from "@/lib/date-filters"
+import type { MonthCloseoutResponse, SetupTask, Transaction } from "@/lib/api/types"
+import { useOverviewData } from "./_hooks/use-overview-data"
+import { budgetRows, fundsSummary, summaryView, todoItems } from "./_lib/overview-view"
+import { MonthSummaryCard } from "./_components/month-summary-card"
+import { BudgetRows } from "./_components/budget-rows"
+import { TodoCard } from "./_components/todo-card"
+import { FundsRow } from "./_components/funds-row"
+import { OverviewSkeleton } from "./_components/overview-skeleton"
+import { formatSavingsCurrency } from "@/lib/formatters"
 
+/** Set by the first-run progress card this page used to show; it still hides the setup steps. */
 const FIRST_MONTH_PROGRESS_DISMISSED_KEY = "budget-first-month-progress-dismissed"
 
-export default function DashboardPage() {
+export default function OverviewPage() {
   const router = useRouter()
-  const { setupStatus, refreshProfile } = useAuth()
+  const { setupStatus } = useAuth()
   const authority = useFinancialAuthority()
-  const reviewEnabled = authority.pendingCaptureEnabled || (authority.isUnlocked && authority.pendingGlobalCount > 0)
   const [currentMonth, setCurrentMonth] = useState(getCurrentMonthKey())
-  const [overview, setOverview] = useState<MonthOverviewResponse | null>(null)
-  const [closeout, setCloseout] = useState<MonthCloseoutResponse | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [isCloseoutLoading, setIsCloseoutLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [recurringWarning, setRecurringWarning] = useState<string | null>(null)
-  const [detailView, setDetailView] = useState<"tags" | "recent">("tags")
-  const [isDismissingFirstRun, setIsDismissingFirstRun] = useState(false)
-  const [isProgressDismissed, setIsProgressDismissed] = useState(false)
+  const [setupDismissed, setSetupDismissed] = useState(false)
   const [isCloseoutTrayOpen, setIsCloseoutTrayOpen] = useState(false)
   const [closeoutTrayMode, setCloseoutTrayMode] = useState<MonthCloseoutTrayMode>("close")
-  const dashboardRequestRef = useRef(0)
+  const data = useOverviewData(currentMonth)
+  const { overview, closeout, isLoading, error, reload } = data
+  const { openCreate, openEdit } = useTransactionSheet()
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return
-    }
-
-    setIsProgressDismissed(window.localStorage.getItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY) === "1")
+    setSetupDismissed(window.localStorage.getItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY) === "1")
   }, [])
 
-  const loadDashboardData = useCallback(async () => {
-    if (authority.isLoading) {
-      return
-    }
-    const requestId = ++dashboardRequestRef.current
-    setIsLoading(true)
-    setIsCloseoutLoading(true)
-    setError(null)
+  useTransactionCreated(() => void reload())
 
-    try {
-      const overviewRequest = authority.materializeRecurring(currentMonth).then(async (result) => ({
-        overview: await authority.getMonthOverview(currentMonth),
-        recurringWarning: result.status === "failed"
-          ? "Recurring items could not be fully posted. Overview is showing the last committed state."
-          : null,
-      }))
-      const [overviewResult, closeoutResult] = await Promise.allSettled([
-        overviewRequest,
-        authority.getMonthCloseout(currentMonth),
-      ])
+  const vaultReady = authority.isUnlocked && !authority.isLoading
+  const reviewEnabled = vaultReady && (authority.pendingCaptureEnabled || authority.pendingGlobalCount > 0)
+  const monthName = formatMonthValue(currentMonth, { month: "long" }) ?? currentMonth
+  const monthQuery = (extra: Record<string, string> = {}) => new URLSearchParams({ ...extra, month: currentMonth }).toString()
 
-      if (requestId !== dashboardRequestRef.current) {
-        return
-      }
-
-      if (overviewResult.status === "rejected") {
-        throw overviewResult.reason
-      }
-
-      setOverview(overviewResult.value.overview)
-      setRecurringWarning(overviewResult.value.recurringWarning)
-
-      if (closeoutResult.status === "fulfilled" && closeoutResult.value) {
-        setCloseout(closeoutResult.value)
-      } else {
-        setCloseout(null)
-      }
-
-    } catch (err) {
-      if (requestId !== dashboardRequestRef.current) {
-        return
-      }
-      if (err instanceof ApiError) {
-        setError(err.error.message)
-      } else {
-        setError("Unable to load dashboard data")
-      }
-    } finally {
-      if (requestId === dashboardRequestRef.current) {
-        setIsLoading(false)
-        setIsCloseoutLoading(false)
-      }
-    }
-  }, [authority, currentMonth])
-
-  useEffect(() => {
-    void loadDashboardData()
-  }, [loadDashboardData])
-
-  useTransactionCreated(() => void loadDashboardData())
-  const { openCreate, openEdit } = useTransactionSheet()
-  const handleTransactionUpdated = (updatedTransaction: Transaction) => {
-    setOverview((current) => current
-      ? {
-          ...current,
-          recent_transactions: current.recent_transactions.map((currentTransaction) =>
-            currentTransaction.id === updatedTransaction.id ? updatedTransaction : currentTransaction
-          ),
-        }
-      : current
-    )
-    void loadDashboardData()
-  }
-  const categories = overview?.categories ?? []
-  const tags = overview?.tags ?? []
-  const recentTransactions = overview?.recent_transactions ?? []
-
-  const hasMonthTransactions =
-    recentTransactions.length > 0 ||
-    tags.length > 0 ||
-    categories.some((category) => {
-      const amount = Number.parseFloat(category.actual_spend)
-      return Number.isFinite(amount) && amount > 0
-    })
-  const pendingMonth = reviewEnabled && authority.isUnlocked && !authority.isLoading
-    ? authority.getPendingMonthSummary(currentMonth)
-    : null
-  const showEmptyBudgetSetup = Boolean(
-    overview && !isLoading && !error && !overview.budget.has_budget &&
-    !hasMonthTransactions && !isCloseoutLoading && closeout?.status === "missing_budget"
-  )
-  const shouldShowFirstRunChecklist = Boolean(
-    setupStatus?.budget_profile_complete &&
-    setupStatus.setup_tasks.some((task) => !task.completed)
-  )
-  const shouldShowFirstMonthActionCard = Boolean(
-    shouldShowFirstRunChecklist &&
-    setupStatus &&
-    !setupStatus.onboarding_dismissed
-  )
-
-  const handleDismissFirstRun = async () => {
-    setIsDismissingFirstRun(true)
-    try {
-      await apiClient.updateOnboardingState({ onboarding_dismissed: true })
-      await refreshProfile()
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.error.message)
-      } else {
-        setError("Unable to hide setup checklist")
-      }
-    } finally {
-      setIsDismissingFirstRun(false)
-    }
-  }
-
-  const handleDismissProgressCard = () => {
-    setIsProgressDismissed(true)
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY, "1")
-    }
-  }
-
-  const handleProgressTaskSelect = (taskKey: SetupTask["key"]) => {
-    if (taskKey === "add_first_transaction") {
-      openCreate()
-      return
-    }
-
-    if (taskKey === "add_recurring_expenses") {
-      router.push("/settings/recurring?start=1")
-      return
-    }
-
-    router.push("/settings/data?start_import=1")
-  }
+  const summary = useMemo(() => overview ? summaryView(overview, closeout) : null, [overview, closeout])
+  const rows = useMemo(() => overview ? budgetRows(overview, (cents) => formatSavingsCurrency(cents / 100)) : [], [overview])
+  const todo = todoItems({
+    pendingCount: authority.pendingGlobalCount,
+    reviewEnabled,
+    previousCloseout: data.previousCloseout,
+    recurringFailed: data.recurringFailed,
+    setupStatus: setupStatus ?? null,
+    setupDismissed,
+  })
+  const pendingMonth = reviewEnabled ? authority.getPendingMonthSummary(currentMonth) : null
+  const marker = summary?.kind === "current" && summary.pace ? summary.elapsedPercent : null
 
   const openCloseoutTray = (mode: MonthCloseoutTrayMode) => {
     setCloseoutTrayMode(mode)
     setIsCloseoutTrayOpen(true)
   }
-
-  const handleCloseoutSaved = (nextCloseout: MonthCloseoutResponse) => {
-    setCloseout(nextCloseout)
-    void loadDashboardData()
+  const handleCloseoutSaved = (next: MonthCloseoutResponse) => {
+    data.setCloseout(next)
+    void reload()
   }
-
-  if (isLoading && !overview) {
-    return (
-      <div className="min-h-screen bg-background pb-mobile-nav">
-        <Header />
-        <main className="max-w-lg lg:max-w-6xl mx-auto px-5 lg:px-8 pt-standalone-safe-top">
-          <Card className="p-8 border-0 shadow-sm flex items-center justify-center gap-3">
-            <Spinner className="size-5" />
-            <span className="text-sm text-muted-foreground">Loading dashboard...</span>
-          </Card>
-        </main>
-        <BottomNav />
-      </div>
-    )
+  const handleTransactionUpdated = (transaction: Transaction) => {
+    data.replaceRecentTransaction(transaction)
+    void reload()
+  }
+  const handleSetupTask = (key: SetupTask["key"]) => {
+    if (key === "add_first_transaction") openCreate()
+    else if (key === "add_recurring_expenses") router.push("/settings/recurring?start=1")
+    else router.push("/settings/data?start_import=1")
   }
 
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
       <Header />
 
-      <main className="max-w-lg lg:max-w-6xl mx-auto px-5 lg:px-8 pt-standalone-safe-top">
+      <main className="mx-auto max-w-lg px-4 pt-standalone-safe-top sm:px-5 lg:max-w-6xl lg:px-8 lg:pb-8">
+        <div className="mb-4">
+          <MonthSelector currentMonth={currentMonth} onChange={setCurrentMonth} />
+          {isLoading && overview && (
+            <div className="mt-1 flex items-center justify-center gap-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+              <Spinner className="size-3.5" />
+              <span>Loading {monthName}...</span>
+            </div>
+          )}
+        </div>
+
         {error && (
-          <Card className="p-4 mb-6 border-0 shadow-sm">
+          <Card className="mb-4 border-0 p-4">
             <div className="flex items-center justify-between gap-4">
               <p className="text-sm text-destructive">{error}</p>
-              <Button variant="outline" size="sm" onClick={() => void loadDashboardData()}>
-                Retry
-              </Button>
-            </div>
-          </Card>
-        )}
-        {recurringWarning && (
-          <Card className="p-4 mb-6 border-0 shadow-sm">
-            <div className="flex items-center justify-between gap-4">
-              <p className="text-sm text-muted-foreground">{recurringWarning}</p>
-              <Button variant="outline" size="sm" onClick={() => void loadDashboardData()}>Retry</Button>
+              <Button variant="outline" size="sm" className="rounded-full" onClick={() => void reload()}>Retry</Button>
             </div>
           </Card>
         )}
 
-        <div className="mb-4 lg:mb-3">
-          <MonthSelector
-            currentMonth={currentMonth}
-            onChange={setCurrentMonth}
-          />
-          {isLoading && (
-            <div className="mt-2 flex items-center justify-end gap-2 text-xs text-muted-foreground" role="status" aria-live="polite">
-              <Spinner className="size-3.5" />
-              <span>Loading {formatMonthValue(currentMonth, { month: "long" }) ?? currentMonth}...</span>
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-6 lg:space-y-8">
-          {shouldShowFirstMonthActionCard && (
-            <FirstMonthActionCard
-              month={formatMonthValue(currentMonth, { month: "long" }) ?? currentMonth}
-              isDismissing={isDismissingFirstRun}
-              onAddTransaction={() => openCreate()}
-              onDismiss={() => void handleDismissFirstRun()}
-            />
-          )}
-
-          {shouldShowFirstRunChecklist && setupStatus && !isProgressDismissed && (
-            <FirstMonthProgressCard
-              setupStatus={setupStatus}
-              isDismissing={false}
-              onDismiss={handleDismissProgressCard}
-              onTaskSelect={handleProgressTaskSelect}
-            />
-          )}
-
-          {showEmptyBudgetSetup ? (
-            <Card className="flex-row flex-wrap items-center justify-between gap-4 border-0 p-5 shadow-sm">
-              <div>
-                <h2 className="text-lg font-semibold">{formatMonthValue(currentMonth, { month: "long" }) ?? currentMonth} budget</h2>
-                <p className="text-sm text-muted-foreground">Not set</p>
-              </div>
-              <Button type="button" onClick={() => router.push(`/settings/budget?${new URLSearchParams({ month: currentMonth, edit: "1" })}`)}>
-                Set budget
-              </Button>
-            </Card>
-          ) : <div>
-            <SpendingSummary
-              categories={categories}
-              overview={overview}
-              closeout={closeout}
-              isCloseoutLoading={isCloseoutLoading}
-              onCloseMonth={() => openCloseoutTray("close")}
-              onViewCloseout={() => openCloseoutTray("view")}
-              onReviewCloseout={() => openCloseoutTray("review")}
-              onSetBudget={() => {
-                const params = new URLSearchParams({
-                  month: currentMonth,
-                  edit: "1",
-                })
-                router.push(`/settings/budget?${params.toString()}`)
-              }}
-            />
-          </div>}
-
-          {!showEmptyBudgetSetup && <div className="grid grid-cols-3 gap-2 lg:gap-6">
-            {categories.map((cat) => (
-              <CategoryCard
-                key={cat.category}
-                metrics={cat}
-                compactOnMobile
-                onClick={() => {
-                  const params = new URLSearchParams({
-                    category: cat.category,
-                    month: currentMonth,
-                  })
-                  router.push(`/transactions?${params.toString()}`)
-                }}
+        {!overview || !summary ? (
+          isLoading ? <OverviewSkeleton /> : null
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
+            <div className="space-y-4">
+              <MonthSummaryCard
+                month={currentMonth}
+                view={summary}
+                onSetBudget={() => router.push(`/settings/budget?${monthQuery({ edit: "1" })}`)}
+                onCloseMonth={() => openCloseoutTray("close")}
+                onViewCloseout={() => openCloseoutTray("view")}
+                onReviewCloseout={() => openCloseoutTray("review")}
               />
-            ))}
-          </div>}
-
-          <div className={reviewEnabled && authority.isUnlocked && !authority.isLoading ? "grid grid-cols-2 gap-2 lg:gap-4" : ""}>
-            <FundsCta compact={reviewEnabled && authority.isUnlocked && !authority.isLoading} />
-            {reviewEnabled && authority.isUnlocked && !authority.isLoading && (
-              <Link href="/review" className="flex min-h-24 min-w-0 flex-col justify-between rounded-xl border border-border bg-card p-3 shadow-sm transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={`Open Review${authority.pendingGlobalCount > 0 ? `, ${authority.pendingGlobalCount} pending transactions` : ""}`}>
-                <span className="flex items-center justify-between gap-2">
-                  <ListChecks className="size-4 text-muted-foreground" aria-hidden="true" />
-                  {authority.pendingGlobalCount > 0 ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary" aria-hidden="true">{authority.pendingGlobalCount}</span> : <ArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" />}
-                </span>
-                <span className="text-sm font-semibold text-foreground">Review</span>
-              </Link>
-            )}
-          </div>
-
-          {!hasMonthTransactions && !isLoading && !error ? (
-            <Card className="items-center gap-3 border-0 p-6 text-center shadow-sm">
-              <p className="text-sm font-medium">
-                {pendingMonth && pendingMonth.count > 0 ? "No finalized transactions this month" : "No transactions this month"}
-              </p>
-              <Button type="button" size="sm" onClick={openCreate}>Add Transaction</Button>
-            </Card>
-          ) : <Tabs value={detailView} onValueChange={(value) => setDetailView(value as "tags" | "recent")} className="gap-3">
-            <div className="flex justify-end">
-              <TabsList aria-label="Overview details" className="h-9 rounded-full p-1">
-                <TabsTrigger value="tags" className="rounded-full px-3 text-xs lg:text-sm">Tags</TabsTrigger>
-                <TabsTrigger value="recent" className="rounded-full px-3 text-xs lg:text-sm">Recent</TabsTrigger>
-              </TabsList>
+              {summary.kind !== "no_budget" && (
+                <BudgetRows
+                  rows={rows}
+                  marker={marker}
+                  categoryHref={(category) => `/transactions?${monthQuery({ category })}`}
+                  editHref={`/settings/budget?${monthQuery({ edit: "1" })}`}
+                />
+              )}
             </div>
 
-            <TabsContent value="tags" className="mt-0">
-              <TagBreakdown
-                tags={tags}
-                emptyTitle="Your spending patterns will appear here"
-                emptyDescription="Add a transaction to start filling the page."
-                onEmptyAction={() => openCreate()}
-                onTagClick={(tagId) => {
-                  const params = new URLSearchParams({
-                    tag_id: tagId,
-                    month: currentMonth,
-                  })
-                  router.push(`/transactions?${params.toString()}`)
+            <div className="space-y-4">
+              <TodoCard
+                items={todo}
+                isRetrying={isLoading}
+                onOpenMonth={(month) => {
+                  setCurrentMonth(month)
+                  window.scrollTo({ top: 0, behavior: "smooth" })
                 }}
+                onRetryRecurring={() => void reload()}
+                onSetupTask={handleSetupTask}
               />
-            </TabsContent>
-
-            <TabsContent value="recent" className="mt-0">
               <TransactionList
-                transactions={recentTransactions}
-                title="Recent Transactions"
+                transactions={overview.recent_transactions}
+                title="Recent"
+                className="gap-0 py-0"
                 showViewAll
-                compact
-                showScrollHint
-                emptyTitle="No transactions this month"
-                emptyDescription="Add your first transaction to start tracking."
-                onEmptyAction={() => openCreate()}
-                onViewAll={() => {
-                  const params = new URLSearchParams({
-                    month: currentMonth,
-                  })
-                  router.push(`/transactions?${params.toString()}`)
-                }}
+                onViewAll={() => router.push(`/transactions?${monthQuery()}`)}
                 onTransactionClick={(transaction) => openEdit(transaction, handleTransactionUpdated)}
+                emptyTitle={pendingMonth && pendingMonth.count > 0 ? "No finalized transactions this month" : "No transactions this month"}
+                emptyDescription="Add a transaction to start filling the month."
+                onEmptyAction={() => openCreate()}
               />
-            </TabsContent>
-          </Tabs>}
-        </div>
+              <FundsRow summary={data.funds ? fundsSummary(data.funds) : null} />
+            </div>
+          </div>
+        )}
       </main>
 
       <FloatingAddButton />

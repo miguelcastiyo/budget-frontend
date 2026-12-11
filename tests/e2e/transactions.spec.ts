@@ -49,7 +49,6 @@ test("transactions support search, details, edit, deletion and saved view", asyn
   await editor.getByRole("button", { name: /Save changes/i }).click()
   await expect(ledger.getByRole("button", { name: /Market edited/ })).toBeVisible()
   await openOverview(page)
-  await page.getByRole("tab", { name: "Recent" }).click()
   await expect(page.getByText("Market edited").first()).toBeVisible()
   await expect(page.getByText("$20.00").first()).toBeVisible()
   await openActivity(page)

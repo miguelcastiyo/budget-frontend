@@ -50,6 +50,8 @@ export async function commitEncryptedCloseout(
     surplus_amount_cents: parseMoneyCents(computed.surplus_amount),
     deficit_amount_cents: parseMoneyCents(computed.deficit_amount),
     notes: payload.notes ?? null,
+    // Shown as "Closed Jan 2" on Overview and in the closeout tray. Older closeouts have none.
+    closed_at: new Date().toISOString(),
     is_reopened: false,
     is_deleted: false,
   }

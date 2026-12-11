@@ -1,0 +1,119 @@
+import { expect, test, type Page } from "@playwright/test"
+import { openOverview, openSettings, setupEncryptedFixture } from "./encrypted-fixture"
+
+test.use({ actionTimeout: 12000 })
+
+// A fixed clock keeps the pace and daily figures exact: Dec 11 is day 11 of 31, 21 days left counting today.
+const DEC_11 = new Date("2026-12-11T12:00:00")
+const JAN_5 = new Date("2027-01-05T12:00:00")
+
+async function setBudget(page: Page, income: string) {
+  await page.getByRole("button", { name: "Set budget" }).click()
+  const dialog = page.getByRole("dialog", { name: "Edit Budget" })
+  await dialog.getByLabel("Monthly take-home income").fill(income)
+  await dialog.getByRole("button", { name: /Save Budget Starting/ }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole("button", { name: "Back to settings" }).click()
+  await openOverview(page)
+}
+
+async function addNeedsTransaction(page: Page, description: string, amount: string) {
+  await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
+  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  await editor.getByLabel("Amount", { exact: true }).fill(amount)
+  await editor.getByLabel("Description", { exact: true }).fill(description)
+  await editor.getByRole("button", { name: "New tag" }).click()
+  await editor.getByPlaceholder("Tag name").fill("Groceries")
+  await editor.getByRole("button", { name: "Add tag" }).click()
+  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await expect(editor).toHaveCount(0)
+}
+
+test("the current month shows what is left, the daily amount, pace and the To do card", async ({ page }) => {
+  test.setTimeout(120000)
+  await page.clock.setFixedTime(DEC_11)
+  await setupEncryptedFixture(page, true)
+  await openSettings(page)
+  await openOverview(page)
+  await expect(page.getByRole("heading", { name: "December budget" })).toBeVisible()
+  await setBudget(page, "1000")
+
+  const summary = page.getByRole("region", { name: "Month summary" })
+  await expect(summary).toContainText("Left this month")
+  await expect(summary).toContainText("$1,000")
+  await expect(summary).toContainText("21 days to go")
+  await expect(summary).toContainText("About $47.61 a day")
+  await expect(summary).toContainText("$354.84 under today's pace")
+  await expect(page.getByRole("region", { name: "To do" })).toHaveCount(0)
+  await expect(page.getByText("Tags", { exact: true })).toHaveCount(0)
+
+  await addNeedsTransaction(page, "Market", "100.00")
+  await expect(summary).toContainText("$900")
+  await expect(summary).toContainText("About $42.85 a day")
+  const needs = page.getByRole("link", { name: /View Needs transactions/ })
+  await expect(needs).toContainText("$400 left")
+  await expect(needs).toContainText("$100 of $500")
+  await expect(needs).toContainText("$77.42 under pace")
+  await expect(page.getByRole("link", { name: /View Savings transactions/ })).toContainText("$70.97 behind plan")
+  await expect(page.getByRole("main").getByText("Market").first()).toBeVisible()
+
+  await page.getByRole("link", { name: /Review/ }).filter({ visible: true }).first().click()
+  const capture = page.getByRole("form", { name: "Quick Capture" })
+  await capture.getByLabel("Amount").fill("5")
+  await capture.getByRole("button", { name: "Save to Review" }).click()
+  await expect(page.getByRole("status")).toContainText("Saved to Review")
+  await openOverview(page)
+  const todo = page.getByRole("region", { name: "To do" })
+  await todo.getByRole("link", { name: /Review 1 transaction/ }).click()
+  await expect(page).toHaveURL(/\/review$/)
+
+  await openOverview(page)
+  await needs.click()
+  await expect(page).toHaveURL(/\/transactions\?.*category=needs/)
+  await expect(page).toHaveURL(/month=2026-12/)
+})
+
+test("a finished month is closed from Overview and then shows how it closed", async ({ page }) => {
+  test.setTimeout(150000)
+  await page.clock.setFixedTime(DEC_11)
+  await setupEncryptedFixture(page, true)
+  await openSettings(page)
+  await openOverview(page)
+  await setBudget(page, "1000")
+  await addNeedsTransaction(page, "Market", "100.00")
+
+  // Move to January: December is over and ready to close.
+  await page.clock.setFixedTime(JAN_5)
+  await openSettings(page)
+  await openOverview(page)
+  await expect(page.getByRole("heading", { name: "January 2027" })).toBeVisible()
+  const todo = page.getByRole("region", { name: "To do" })
+  const closeDecember = todo.getByRole("button", { name: /Close December/ })
+  await expect(closeDecember).toContainText("Ready to close")
+  await closeDecember.click()
+
+  await expect(page.getByRole("heading", { name: "December 2026" })).toBeVisible()
+  const summary = page.getByRole("region", { name: "Month summary" })
+  await expect(summary).toContainText("Month ended")
+  await expect(summary).toContainText("Spent $100 of $1,000")
+  await expect(page.getByRole("link", { name: /View Needs transactions/ })).toContainText("Under budget")
+  await summary.getByRole("button", { name: "Close December" }).click()
+
+  const tray = page.getByRole("dialog")
+  await expect(tray.getByRole("heading", { name: "Month closeout" })).toBeVisible()
+  await tray.getByRole("radio", { name: /Add to savings/ }).click()
+  await tray.getByRole("button", { name: "Close December" }).click()
+  await expect(tray).toHaveCount(0)
+
+  await expect(summary).toContainText("Closed Jan 5")
+  await expect(summary).toContainText("Where the $900 went")
+  await expect(summary).toContainText("Savings$900")
+  await expect(summary.getByRole("button", { name: "Close December" })).toHaveCount(0)
+  await summary.getByRole("button", { name: "View closeout" }).click()
+  await expect(page.getByRole("dialog").getByRole("heading", { name: /^December( 2026)? is closed$/ }).first()).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "Next month" }).click()
+  await expect(page.getByRole("heading", { name: "January 2027" })).toBeVisible()
+  await expect(page.getByRole("region", { name: "To do" })).toHaveCount(0)
+})

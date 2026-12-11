@@ -22,7 +22,7 @@ test("Classic Add defaults to Full Entry and can capture a shared draft for Revi
   await dialog.getByRole("button", { name: "Quick Add" }).click()
   await quick.getByRole("button", { name: "Save to Review" }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByRole("link", { name: "Open Review, 1 pending transactions" })).toBeVisible()
+  await expect(page.getByRole("region", { name: "To do" }).getByRole("link", { name: /Review 1 transaction/ })).toBeVisible()
   await expect(page.getByText("No finalized transactions this month")).toBeVisible()
 })
 

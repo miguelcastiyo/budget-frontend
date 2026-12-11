@@ -9,6 +9,7 @@ const checks = [
   ["Value helpers", "test:value-helpers"],
   ["Client fixture loader", "test:client-fixture-loader"],
   ["Financial domain", "test:financial-domain"],
+  ["Overview", "test:overview"],
   ["Recurring commands", "test:recurring-commands"],
   ["Pending rollout", "test:pending-rollout"],
   ["Review swipe", "test:review-swipe"],

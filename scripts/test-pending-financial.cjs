@@ -73,6 +73,15 @@ const { createEncryptedMonthCloseout } = require("../lib/privacy/encrypted-autho
   const spending = { id: "spend", userId: "user", date: "2026-01-04", expense: "Food", amountCents: 1500, category: "needs", isSplit: false, notes: null, source: "manual", recurringExpenseId: null, importFingerprint: null, tagId: null, contextId: null, cardId: null, isDeleted: false, createdSequence: 1 }
   const spentOverview = encryptedMonthOverview({ ...withBudget, transactions: [spending] }, "2026-01", "2026-01-10")
   assert.equal(spentOverview.summary.total_spent, "15.00")
+  // Days remaining counts today, and the daily amount spreads what is left over them (rounded down).
+  assert.equal(spentOverview.month_progress.days_elapsed, 10)
+  assert.equal(spentOverview.month_progress.days_remaining, 22)
+  assert.equal(spentOverview.month_progress.daily_available_remaining, "44.77")
+  assert.equal(encryptedMonthOverview(withBudget, "2026-01", "2026-01-31").month_progress.days_remaining, 1)
+  const endedOverview = encryptedMonthOverview(withBudget, "2026-01", "2026-02-10")
+  assert.equal(endedOverview.month_progress.days_remaining, 0)
+  assert.equal(endedOverview.month_progress.daily_available_remaining, null)
+  assert.equal(missingOverview.month_progress.daily_available_remaining, null)
   assert.equal(spentOverview.summary.left_this_month, "985.00")
   assert.equal(spentOverview.categories.find(item => item.category === "needs").remaining_amount, "485.00")
   assert.deepEqual(budgetOverview.summary, encryptedMonthOverview({ ...withBudget, pendingTransactions: [] }, "2026-01", "2026-01-10").summary)

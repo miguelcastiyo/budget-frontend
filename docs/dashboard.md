@@ -1,154 +1,126 @@
-# Dashboard
+# Overview (dashboard)
 
 Status: Active  
-Last reviewed: 2026-06-18
+Last reviewed: 2026-12-11
 
 ## UX Overview
 
-Dashboard remains the monthly home screen. The hierarchy is still:
+Overview (`/`) is the monthly home screen, designed phone-first. From top to bottom:
 
 1. Month selector
-2. Spend summary flip card
-3. Needs / Wants / Savings cards
-4. Drill-down tabs for tags and recent transactions
+2. Month summary card
+3. Budgets: Needs, Wants and Savings as bars
+4. To do, shown only when something needs the user
+5. Recent transactions, the last five
+6. Funds row
 
-Month closeout now lives inside the existing spend summary card instead of adding a new dashboard section. The front of the card continues to answer "How much have I spent?" and the back of the card now answers "What is left, or how did this month close?"
+On `lg` and wider the page uses two columns: summary and budgets on the left; To do, Recent and Funds on the right.
+
+On an iPhone the month selector, the summary and all three budget rows fit on the first screen above the floating nav.
+
+The page composes its sections in `app/page.tsx`. Loading lives in `app/_hooks/use-overview-data.ts`, the pure view models in `app/_lib/overview-view.ts`, and the sections in `app/_components/`.
 
 ## Data Sources
 
-Dashboard month loading now fetches these endpoints in parallel:
+`useOverviewData(month)` loads these in parallel through the financial authority. Every figure is computed in the browser from decrypted records.
 
-```text
-GET /me/months/{month}/overview
-GET /me/month-closeouts/{month}
-GET /me/funds?status=active&include_entries_summary=true
-```
+- `materializeRecurring(month)` then `getMonthOverview(month)`: the primary read. If it fails, the page shows an error card with Retry.
+- `getMonthCloseout(month)`: drives the summary card's ended, closed and changed-since-closing states. If it fails, the summary falls back to the overview totals and offers no closeout actions.
+- `getMonthCloseout(previous month)`: fetched only while the current calendar month is shown. It feeds the To do card's "Close [Month]" item.
+- `getFunds({ status: "active" })`: feeds the Funds row. If it fails, the row becomes a plain link to Funds.
 
-The overview response still drives:
+The month overview supplies:
 
-- spend ring totals
-- category cards
-- tags
-- recent transactions
-- current-month pacing information
+- `summary`: left this month, total spent, total budget
+- `month_progress`:
+  - `days_remaining` counts today on the current month (Dec 11 of 31 leaves 21 days).
+  - `days_elapsed` also counts today.
+  - `daily_available_remaining` is what is left divided by the days remaining, rounded down to the cent. It is null when nothing is left or the month is not the current one.
+- `categories`: budget, spent and remaining per category
+- `recent_transactions`: the five latest
 
-The month closeout response drives:
+## Month Summary Card
 
-- back-of-card state and copy
-- closeout CTAs
-- closeout detail / review tray
+The card has no flip. Its state comes from `summaryView(overview, closeout)`:
 
-The funds list response now drives:
+| State | When | Shows |
+|---|---|---|
+| `no_budget` | no budget resolves for the month | "[Month] budget · Not set" and Set budget, which deep-links to Settings → Budget with the month |
+| `future` | month not started | the month's budget and "[Month] hasn't started yet." |
+| `current` | the calendar month | what is left (or how much over, in red), "N days to go", "About $X a day", a spend bar with a Today marker, and the pace line |
+| `ended`, ready to close | past month, closeout `ready_to_close` | the closeout result ("Under plan", "Over plan" or "On plan"), spent of budget, and a full-width "Close [Month]" button |
+| `ended`, reopened | closeout `reopened` | the same, with "[Month] was reopened for review." |
+| `ended`, closed | closeout `closed` | a "✓ Closed [date]" label, the saved result, the allocations under "Where the $X went" (or "How the $X was covered"), and "View closeout" |
+| `ended`, changed since closing | closed and `is_stale` | an amber "Changed since closing" label and "Review closeout" |
 
-- the compact Funds dashboard card
-- active-fund count
-- total balance across active funds
-- the route into `/insights/funds`
+Notes on those states:
 
-Closeout writes use:
+- A closed month shows the saved result, not the current computation.
+- Zero-amount allocations are hidden.
+- An allocation shows its fund name, then its label, then its type label.
 
-```text
-GET /me/month-closeouts?date_from=YYYY-MM&date_to=YYYY-MM&status=closed|reopened
-POST /me/month-closeouts/{month}/close
-PATCH /me/month-closeouts/{month}
-POST /me/month-closeouts/{month}/reopen
-```
+Every closeout action opens the existing `MonthCloseoutTray` in mode `close`, `view` or `review`. After a closeout write the page stores the returned closeout and reloads the month.
 
-The list endpoint is supported in the API client for domain completeness, but it is not used by the current dashboard UI.
+## Pace
 
-## Spend Card Behavior
+`lib/domain/financial/pace.ts` compares what has been spent with an even spread of the budget by the end of today:
 
-The hero card is still the existing flip interaction. The front face keeps the spend ring and category legend. The card now adds a small muted footer hint with a subtle rotate affordance instead of a pill or badge, so the card still reads like dashboard data rather than a tutorial:
+- `monthPace` returns the expected amount, the difference and a status of `on`, `over` or `under`.
+- Within 2% of the budget, or $1 at the least, counts as on pace.
+- There is no pace without a budget, or outside the current month.
 
-- `open`: `$X left this month`
-- `ready_to_close`: `Ready to close [Month]`
-- `closed`: `[Month] closed`
-- `closed` with stale saved data: `Review closeout`
-- `reopened`: `[Month] reopened - ready to close`
-- `missing_budget`: `Add a budget to review this month`
-- `future`: `Future month preview`
+| Where | Wording |
+|---|---|
+| Summary | "On pace", "$X over today's pace", "$X under today's pace", with the pace amount on the right |
+| Needs and Wants rows | "On pace", "$X over pace", "$X under pace" |
+| Savings row | reads the other way: "On track", "Ahead of plan", "$X behind plan" |
+| Past months | "Under budget" or "Over budget"; for Savings, "Saved in full" or "Below plan" |
 
-The back face is closeout-aware:
+## Budgets
 
-- `open`: shows `Left this month`, daily remaining pace, and days remaining.
-- `future`: quiet future-month copy only.
-- `missing_budget`: prompts the user to go to Settings -> Budget.
-- `ready_to_close`: shows the computed closeout result and a `Close Month` CTA.
-- `closed`: shows the saved closeout result, allocated / unassigned totals, and a `View Closeout` CTA.
-- `closed` + stale: shows stored vs current result and a `Review Closeout` CTA.
-- `reopened`: prompts the user to close the month again.
+`budgetRows` builds one row per category. Each row shows:
 
-CTA buttons on the back face stop propagation so they do not accidentally flip the card while opening the tray. Close actions use month-specific labels such as `Close May`.
+- the figure on the right: "$X left", "$X over" in red, "$X to go" or "$X short" for Savings, "Saved", or "No budget"
+- a bar in the category color, red when over, with the Today marker on the current month
+- "$spent of $budget" and the pace or result note
 
-If the closeout read fails, Dashboard keeps the overview visible and falls back to the safe informational back face instead of blocking the whole page.
+Savings is never shown as over budget. Each row is a link to Activity filtered by category and month. Edit opens Settings → Budget for the month.
 
-## Closeout Tray
+## To do
 
-Dashboard uses the shared responsive dialog shell:
+`todoItems` returns up to four items, most urgent first. The card is not rendered when the list is empty.
 
-- mobile: bottom tray
-- desktop: centered modal
+1. **Review N transactions**, when pending capture is on and items are pending. Links to `/review`.
+2. **Close [previous month]**, when the previous month is `ready_to_close` or `reopened`. Switches the page to that month.
+3. **Recurring items couldn't post**, when posting this month's recurring items failed. Retry reloads the month. The failure covers the whole run and does not name the item that failed.
+4. **Setup steps**: each incomplete setup task, shown while the budget profile is complete and onboarding is not dismissed. A completed step drops out. The old `budget-first-month-progress-dismissed` localStorage flag still hides them.
 
-Supported modes:
+## Recent and Funds
 
-- `close`: create a closeout for `ready_to_close` or `reopened` months, and refresh a stale closeout snapshot
-- `view`: read-only detail for a closed month
-- `edit`: update notes and allocations on an existing closeout
-- `review`: stale-state review with stored vs current comparison
+Recent reuses `TransactionList`. It shows the five latest transactions grouped by day, with See All leading to Activity for the month. Tapping a row opens the shared edit sheet. With no transactions it shows the empty state with Add Transaction. That empty state reads "No finalized transactions this month" when only pending items exist.
 
-The tray supports:
+The Funds row shows the total balance of active funds and how many there are, and links to `/insights/funds`.
 
-- planned vs actual summary for close actions
-- collapsible planned vs actual details to reduce first-screen density on mobile
-- surplus or deficit allocation editing
-- partial allocation with live remaining amount
-- fund allocation rows with active-fund selection
-- rollover target month entry
-- notes
-- reopen confirmation
+Tags are not on Overview; the tag breakdown lives on Insights.
 
-Balanced closeouts do not expose allocation editing. Allocation rows now use a standard compact money field instead of the large hero-style amount input so the tray reads more like a calm monthly review than a form wizard.
+## Loading
 
-## Allocation Rules
+The first load shows `OverviewSkeleton`. That is the summary and budget layout with category names in place and pulsing placeholders where amounts go. Switching months keeps the current content and shows "Loading [Month]..." under the month selector.
 
-The frontend enforces these closeout rules before submit:
+## Tests
 
-- allocations cannot exceed the closeout surplus or deficit amount
-- zero-value rows are not submitted
-- fund rows require `fund_id`
-- rollover rows require `target_month`
-- non-rollover rows clear `target_month`
-- balanced months submit notes only
-
-Surplus quick actions:
-
-- `Send all to savings`
-- `Keep as buffer`
-- `Split it up`
-
-Deficit quick actions:
-
-- `Covered by buffer`
-- `Covered by savings`
-- `Split it up`
-
-## Implementation Notes
-
-- Dashboard treats overview as the primary load and closeout as a secondary load.
-- If overview fails, the page shows the existing error card.
-- If closeout fails, the page renders without closeout CTAs.
-- After closeout writes, Dashboard updates local closeout state and reloads the selected month so the spend card, category cards, and transaction-derived summaries stay in sync.
-- The current Settings -> Budget navigation remains a generic route push; dashboard does not yet deep-link the selected month into budget settings.
+- `npm run test:overview`: pace, daily amount, and every view model state.
+- `npm run test:pending-financial`: `days_remaining` and `daily_available_remaining` from the encrypted overview.
+- `tests/e2e/overview.spec.ts` (`test:e2e:ui`) runs with a fixed clock and covers:
+  - the current month's figures and pace notes
+  - the Review item in To do
+  - category drill-down
+  - closing a finished month from the To do card, and the closed state with View closeout
 
 ## QA Checklist
 
-- Flip the hero card on mobile and desktop.
-- Confirm CTA taps on the back face open the tray without flipping the card again.
-- Check `open`, `future`, `missing_budget`, `ready_to_close`, `closed`, `closed stale`, and `reopened` states.
-- Close a month with no allocations.
-- Close a month with partial allocations.
-- Save a rollover allocation and confirm a target month is required.
-- View a closed closeout, then edit notes and allocations.
-- Reopen a month from the tray and confirm the hero card updates to reopened state.
-- Review a stale closeout and confirm `Update Closeout`, `Keep Current Closeout`, and `Reopen Month` all work.
-- Confirm closeout read failures do not block the rest of Dashboard.
+- On an iPhone, check that the summary and all three budget rows fit above the nav.
+- Check every summary state: no budget, future, current, over budget, ready to close, reopened, closed, and changed since closing.
+- Close a month with and without allocations, then View closeout and reopen it.
+- Confirm a closeout read failure still shows the month without closeout actions.
+- Confirm a funds read failure leaves a plain Funds link.
