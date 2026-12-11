@@ -35,8 +35,6 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import { useAuth } from "@/components/auth/auth-provider"
 import { csvOperationConfirmed, prepareEncryptedCsvImport, prepareEncryptedCsvRollback } from "@/lib/privacy/encrypted-authority/import-operations"
 import { clearDataOperation, forgetPreparedDataOperation, preparedDataOperation, readDataRecovery, rememberDataOperation, type DataRecoveryMarker } from "./_lib/data-recovery"
-import { useInterfacePreference } from "@/components/layout/interface-preference"
-import styles from "../v2-settings.module.css"
 import {
   bestCategorySource,
   createEmptyImportState,
@@ -81,7 +79,6 @@ function importPlanSignature(plan: CsvImportPlan): string {
 }
 
 export default function DataSettingsPage() {
-  const { version } = useInterfacePreference()
   const { profile } = useAuth()
   const account = profile?.id == null ? "" : String(profile.id)
   const router = useRouter()
@@ -627,7 +624,7 @@ export default function DataSettingsPage() {
   const currentImportStepIndex = useMemo(() => importStepIndex(importStep), [importStep])
 
   return (
-    <div className={cn("min-h-screen bg-background pb-mobile-nav", version === "v2" && styles.data)}>
+    <div className="min-h-screen bg-background pb-mobile-nav">
       <header className="sticky top-0 z-40 bg-background/80 pt-safe-header backdrop-blur-xl">
         <div className="mx-auto flex max-w-lg items-center gap-4 px-5 py-4 lg:max-w-6xl lg:px-8">
           <Link href="/settings">
@@ -637,7 +634,7 @@ export default function DataSettingsPage() {
           </Link>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xl font-bold">Data Import / Export</h1>
-            {version !== "v2" && <p className="hidden text-sm text-muted-foreground sm:block">Move transaction data in and out of Budget.</p>}
+            <p className="hidden text-sm text-muted-foreground sm:block">Move transaction data in and out of Budget.</p>
           </div>
         </div>
       </header>
@@ -834,7 +831,7 @@ export default function DataSettingsPage() {
         showCloseButton={!isPreviewing && !isValidating && !isImporting && !recoveryBlocked}
         closeDisabled={isPreviewing || isValidating || isImporting || recoveryBlocked}
         desktopClassName="sm:!max-w-5xl"
-        contentClassName={cn("!max-w-none rounded-2xl sm:max-h-[min(820px,calc(100dvh-2rem))]", version === "v2" && styles.portal)}
+        contentClassName="!max-w-none rounded-2xl sm:max-h-[min(820px,calc(100dvh-2rem))]"
         headerClassName="border-border/70 p-4 sm:p-5"
         bodyClassName="p-4 pb-28 sm:p-5 sm:pb-28"
         bodyMaxWidthClassName="mx-auto max-w-4xl space-y-4"
@@ -1089,7 +1086,6 @@ export default function DataSettingsPage() {
         confirmVariant="destructive"
         confirmDisabled={!!rollingBackImportId || recoveryBlocked}
         closeDisabled={!!rollingBackImportId || recoveryBlocked}
-        contentClassName={version === "v2" ? styles.portal : undefined}
         onConfirm={() => void handleRollbackImport()}
       >
         <>
@@ -1114,7 +1110,6 @@ export default function DataSettingsPage() {
             setRepairError(null)
           }
         }}
-        contentClassName={version === "v2" ? styles.portal : undefined}
         title="Repair rollback history?"
         description="This will restore the encrypted import markers needed to roll back this historical import. No transaction or taxonomy content will be changed."
         confirmLabel={repairingImportId ? "Repairing..." : "Repair history"}

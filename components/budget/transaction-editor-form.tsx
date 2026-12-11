@@ -48,14 +48,11 @@ import { TransactionCategoryPicker } from "./transaction-category-picker"
 import { canonicalIsoDate, canonicalMoney, canonicalNullableId, canonicalText, equalCanonicalSnapshots } from "@/lib/form-state/canonical-snapshot"
 import { useQuickCapture } from "@/components/review/use-quick-capture"
 import { getLocalDateKey } from "@/lib/date-filters"
-import styles from "./v2-editor.module.css"
 import { useAuth } from "@/components/auth/auth-provider"
 import { clearRememberedCapture, getRememberedCapture } from "@/components/review/capture-recovery"
-import { useInterfacePreference } from "@/components/layout/interface-preference"
 
 import type { AddTransactionSheetProps } from "./transaction-editor-types"
 
-function getYesterdayKey() { const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1); return format(yesterday, "yyyy-MM-dd") }
 export function TransactionEditorForm({
   open,
   onOpenChange,
@@ -63,15 +60,12 @@ export function TransactionEditorForm({
   onTransactionUpdated,
   mode = "create",
   transaction = null,
-  v2Create = false,
   initialCapture = false,
 }: AddTransactionSheetProps) {
   const financialAuthority = useFinancialAuthority()
   const { profile } = useAuth()
-  const { version } = useInterfacePreference()
-  const v2Style = v2Create || (mode === "edit" && version === "v2")
   const isEditMode = mode === "edit" && transaction !== null
-  const classicQuickAdd = !v2Create && !isEditMode && version === "classic"
+  const classicQuickAdd = !isEditMode
   const transactionAlreadyRecurring = transaction?.recurring_expense_id != null
   const editor = useTransactionEditor({ mode, transaction })
   const {
@@ -90,33 +84,25 @@ export function TransactionEditorForm({
     canCreateRecurringRule,
   } = editor
   const [captureMode, setCaptureMode] = useState(initialCapture)
-  const [v2Picker, setV2Picker] = useState<"tag" | "card" | null>(null)
-  const [v2PickerQuery, setV2PickerQuery] = useState("")
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   const [captureBusy, setCaptureBusy] = useState(false)
   const [captureError, setCaptureError] = useState("")
   const [captureNotice, setCaptureNotice] = useState("")
   const [visibleViewport, setVisibleViewport] = useState<{ height: number; bottomInset: number; mobile: boolean } | null>(null)
   const captureDescriptionRef = useRef<HTMLInputElement>(null)
-  const saveAndNew = useRef(false)
-  const v2Initialized = useRef(false)
   const initializedEditorKey = useRef<string | null>(null)
   const getTransactionReferences = financialAuthority.getTransactionReferences
   const quick = useQuickCapture({
-    authority: v2Create || classicQuickAdd ? financialAuthority.authority : null,
+    authority: classicQuickAdd ? financialAuthority.authority : null,
     busy: captureBusy,
     setBusy: setCaptureBusy,
     onError: setCaptureError,
     onNotice: setCaptureNotice,
-    draft: v2Create || classicQuickAdd ? { amount, setAmount, description: expense, setDescription: setExpense, date: format(date, "yyyy-MM-dd"), setDate: (value) => { const next = parseDateValue(value); if (next) setDate(next) } } : undefined,
-    onSaved: () => { onTransactionCreated?.(); if (!saveAndNew.current) onOpenChange(false) },
-    accountId: v2Create || classicQuickAdd ? profile?.id : undefined,
+    draft: classicQuickAdd ? { amount, setAmount, description: expense, setDescription: setExpense, date: format(date, "yyyy-MM-dd"), setDate: (value) => { const next = parseDateValue(value); if (next) setDate(next) } } : undefined,
+    onSaved: () => { onTransactionCreated?.(); onOpenChange(false) },
+    accountId: classicQuickAdd ? profile?.id : undefined,
   })
-  const closeV2Picker = () => { setV2Picker(null); setV2PickerQuery("") }
-  const filteredV2Tags = tags.filter(item => item.name.toLocaleLowerCase().includes(v2PickerQuery.trim().toLocaleLowerCase()))
-  const filteredV2Cards = cards.filter(item => item.name.toLocaleLowerCase().includes(v2PickerQuery.trim().toLocaleLowerCase()))
   const transitionBlocked = isSubmitting || isCreatingTag || isCreatingCard || isCreatingContext || captureBusy || Boolean(quick.captureBatch)
-  const dirty = Boolean(amount || expense || category !== "needs" || tagId || cardId || contextId || notes || isSplit || makeRecurring || showNewTag || newTagName || newTagIconKey || showNewCard || newCardName || format(date, "yyyy-MM-dd") !== getLocalDateKey())
   const synchronizeCapture = async () => {
     const account = profile?.id ?? ""
     const id = getRememberedCapture(account)
@@ -162,7 +148,6 @@ export function TransactionEditorForm({
   const requestOpenChange = (next: boolean) => {
     if (next) { onOpenChange(next); return }
     if (transitionBlocked) return
-    if (v2Create && dirty && !window.confirm("Discard this unfinished transaction?")) return
     onOpenChange(false)
   }
 
@@ -178,14 +163,14 @@ export function TransactionEditorForm({
 
   const focusAmountInput = () => {
     window.requestAnimationFrame(() => {
-      if ((v2Create || classicQuickAdd) && captureMode) quick.amountRef.current?.focus()
+      if (classicQuickAdd && captureMode) quick.amountRef.current?.focus()
       else amountInputRef.current?.focus()
     })
   }
 
   const focusExpenseInput = () => {
     window.requestAnimationFrame(() => {
-      if ((v2Create || classicQuickAdd) && captureMode) captureDescriptionRef.current?.focus()
+      if (classicQuickAdd && captureMode) captureDescriptionRef.current?.focus()
       else expenseInputRef.current?.focus()
     })
   }
@@ -282,7 +267,7 @@ export function TransactionEditorForm({
       return
     }
 
-    if (!v2Create || !v2Initialized.current) { resetForm(); v2Initialized.current = true }
+    resetForm()
   }, [isEditMode, loadTaxonomy, open, transaction])
 
   useEffect(() => {
@@ -297,10 +282,9 @@ export function TransactionEditorForm({
 
     didAutoFocusOnOpenRef.current = true
     const timeoutId = window.setTimeout(() => {
-      if (!v2Create && window.innerWidth < 640) return
+      if (window.innerWidth < 640) return
       if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) return
-      if (v2Create && captureMode) quick.amountRef.current?.focus()
-      else amountInputRef.current?.focus()
+      amountInputRef.current?.focus()
     }, 200)
 
     return () => window.clearTimeout(timeoutId)
@@ -691,7 +675,6 @@ export function TransactionEditorForm({
   const hasValidRecurringConfig = hasRecurringSchedule(makeRecurring, recurringBillingType, recurringBillingDay)
   const submitButtonLabel = submitLabel({ isEditMode, isSubmitting, recurringEditScope, normalizedAmount, tagId })
   const detailControls = <TransactionDetailsSection
-    compact={v2Create}
     isSplit={isSplit}
     onSplitChange={setIsSplit}
     notes={notes}
@@ -728,8 +711,7 @@ export function TransactionEditorForm({
         {...swipeDismiss}
         showCloseButton={false}
         style={visibleViewport ? ({
-          "--v2-viewport-height": `${visibleViewport.height}px`,
-          ...(!v2Style && visibleViewport.mobile ? {
+          ...(visibleViewport.mobile ? {
             height: `min(calc(${visibleViewport.height}px - env(safe-area-inset-top) - .75rem),${classicQuickAdd && captureMode ? "30rem" : "44rem"})`,
             bottom: `${visibleViewport.bottomInset}px`,
           } : {}),
@@ -737,9 +719,6 @@ export function TransactionEditorForm({
         className={cn(
           "flex h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),44rem)] w-full grid-rows-none gap-0 overflow-hidden p-0 sm:bottom-auto sm:h-auto sm:max-h-[min(90dvh,44rem)] sm:w-[min(calc(100dvw-2rem),36rem)] sm:max-w-[36rem] sm:rounded-2xl sm:border",
           mobileDrawerDialogClassName,
-          v2Style && styles.surface,
-          v2Style && styles.dialog,
-          v2Create && captureMode && styles.captureDialog,
           classicQuickAdd && captureMode && "h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),30rem)] sm:max-w-md"
         )}
       >
@@ -762,30 +741,7 @@ export function TransactionEditorForm({
           </div>
           <div className="shrink-0 border-t border-border/50 bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"><Button type="submit" className="h-11 w-full" disabled={captureBusy || !financialAuthority.pendingCaptureEnabled || !financialAuthority.authority}>Save to Review</Button></div>
         </form>}
-        {v2Create && captureMode && <form onSubmit={quick.capture} className={styles.capture} aria-label="Quick Capture">
-          <div className={styles.captureHeader}>
-            <DialogTitle>Quick add</DialogTitle>
-            <div className={styles.headerActions}>
-              <button type="button" disabled={transitionBlocked} onClick={() => setCaptureMode(false)}>Full details</button>
-              <DialogClose aria-label="Close" disabled={transitionBlocked}><X size={20} /></DialogClose>
-            </div>
-          </div>
-          <div className={styles.captureBody}>
-            <label className={styles.amountLabel} htmlFor="quick-capture-amount">Amount</label>
-            <AmountInput ref={quick.amountRef} id="quick-capture-amount" name="capture_amount" value={amount} onValueChange={setAmount} onEnter={focusExpenseInput} label="" maxDigits={8} readOnly={transitionBlocked} className={styles.captureAmount} />
-            <label className={styles.captureDescription}><span>Description</span><input ref={captureDescriptionRef} value={expense} disabled={transitionBlocked} onChange={(event) => setExpense(event.target.value)} placeholder="Description (optional)" enterKeyHint="done" /></label>
-            <div className={styles.quickDates} role="group" aria-label="Date">
-              <button type="button" disabled={Boolean(quick.captureBatch)} aria-pressed={format(date, "yyyy-MM-dd") === getLocalDateKey()} onClick={() => setDate(new Date())}>Today</button>
-              <button type="button" disabled={Boolean(quick.captureBatch)} aria-pressed={format(date, "yyyy-MM-dd") === getYesterdayKey()} onClick={() => { const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1); setDate(yesterday) }}>Yesterday</button>
-              <label className={styles.dateOther}>{format(date, "yyyy-MM-dd") !== getLocalDateKey() && format(date, "yyyy-MM-dd") !== getYesterdayKey() ? format(date, "MMM d") : "Other"}<input aria-label="Choose date" type="date" max={getLocalDateKey()} value={format(date, "yyyy-MM-dd")} disabled={Boolean(quick.captureBatch)} onChange={(event) => { const next = parseDateValue(event.target.value); if (next) setDate(next) }} /></label>
-            </div>
-            {quick.captureBatch && <p className={styles.hint}>The save outcome is uncertain. Retry the same save or synchronize.</p>}
-            {captureError && <p role="alert" className={styles.error}>{captureError}</p>}{captureNotice && <p role="status" className={styles.notice}>{captureNotice}</p>}
-            {quick.captureBatch && <button type="button" disabled={captureBusy || !financialAuthority.authority} onClick={() => void synchronizeCapture()}>Sync Review</button>}
-          </div>
-          <div className={styles.actions}><button type="submit" disabled={captureBusy || !financialAuthority.authority} onClick={() => { saveAndNew.current = false }}>Save to Review</button><button type="submit" disabled={captureBusy || !financialAuthority.authority} onClick={() => { saveAndNew.current = true }}>Save &amp; New</button></div>
-        </form>}
-        <form onSubmit={handleSubmit} className={cn("flex min-h-0 min-w-0 w-full flex-1 flex-col", v2Create && styles.fullEntry, (v2Create || classicQuickAdd) && captureMode && "hidden")} autoComplete="off" data-form-type="other">
+        <form onSubmit={handleSubmit} className={cn("flex min-h-0 min-w-0 w-full flex-1 flex-col", classicQuickAdd && captureMode && "hidden")} autoComplete="off" data-form-type="other">
           <div className="shrink-0 border-b border-border/50 bg-background/95 px-4 pb-3 pt-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6 sm:py-4">
             <div data-swipe-handle="true" className={cn(mobileDrawerHandleClassName, "mb-3 sm:hidden")} aria-hidden="true" />
             <div className="flex items-center justify-between gap-3">
@@ -793,7 +749,6 @@ export function TransactionEditorForm({
                 <DialogTitle className="truncate text-lg font-semibold sm:text-xl">
                   {isEditMode ? "Edit Transaction" : "New Transaction"}
                 </DialogTitle>
-                {v2Create && financialAuthority.pendingCaptureEnabled && <button type="button" className={styles.backToCapture} aria-label="Quick add" disabled={transitionBlocked} onClick={() => { closeV2Picker(); setCaptureMode(true) }}>← Quick add</button>}
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 {classicQuickAdd && financialAuthority.pendingCaptureEnabled && <button type="button" disabled={transitionBlocked} onClick={() => setCaptureMode(true)} className="min-h-10 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Quick Add</button>}
@@ -872,12 +827,12 @@ export function TransactionEditorForm({
                   <div className="min-w-0 space-y-2 sm:col-span-2">
                     <div className="min-w-0 max-w-full space-y-2 sm:col-span-2">
                     <Label className="text-sm font-medium">Category</Label>
-                    <TransactionCategoryPicker value={category} onChange={setCategory} className={v2Create ? styles.categoryPicker : undefined} />
+                    <TransactionCategoryPicker value={category} onChange={setCategory} />
                   </div>
 
                   <div className="flex items-center justify-between">
                       <Label className="text-sm font-medium">Tag</Label>
-                      {!showNewTag && !v2Create && (
+                      {!showNewTag && (
                         <button
                           type="button"
                           onClick={() => {
@@ -905,14 +860,11 @@ export function TransactionEditorForm({
                         }}
                         onSubmit={() => void handleCreateTag()}
                         isSubmitting={isCreatingTag}
-                        subtitle={v2Create ? undefined : "It will be selected for this transaction."}
+                        subtitle="It will be selected for this transaction."
                       />
                     ) : (
                       <div className="min-w-0 max-w-full overflow-hidden">
-                        {v2Create ? <div className={styles.fieldPicker}>
-                          <button type="button" aria-haspopup="listbox" aria-expanded={v2Picker === "tag"} onClick={() => { setV2Picker(v2Picker === "tag" ? null : "tag"); setV2PickerQuery("") }}><span>{tags.find(item => item.id === tagId)?.name ?? "Choose a tag"}</span><ChevronDown size={16} /></button>
-                          {v2Picker === "tag" && <div className={styles.pickerPanel}><input aria-label="Search tags" value={v2PickerQuery} onChange={event => setV2PickerQuery(event.target.value)} placeholder="Search tags" />{filteredV2Tags.map(item => <button type="button" key={item.id} onClick={() => { setTagId(item.id); closeV2Picker() }}>{item.name}{item.id === tagId && <Check size={16} />}</button>)}<button type="button" onClick={() => { closeV2Picker(); setNewTagIconKey(""); setShowNewTag(true) }}><Plus size={16} /> New tag</button></div>}
-                        </div> : displayedQuickPickTags.length > 0 ? (
+                        {displayedQuickPickTags.length > 0 ? (
                           <FormChipRail
                             items={displayedQuickPickTags.map((tag) => {
                               const QuickPickIcon = getTagIcon(tag.name, tag.icon_key)
@@ -973,7 +925,7 @@ export function TransactionEditorForm({
                             </span>
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent className={cn("w-auto p-0", v2Style && styles.surface)} align="end">
+                        <PopoverContent className="w-auto p-0" align="end">
                           <Calendar
                             mode="single"
                             selected={date}
@@ -989,19 +941,7 @@ export function TransactionEditorForm({
                   </div>
                 </div>
 
-                {v2Create && <div className={styles.secondaryFields}>
-                  <div className={styles.fieldPicker}>
-                    <button type="button" aria-haspopup="listbox" aria-expanded={v2Picker === "card"} onClick={() => { setV2Picker(v2Picker === "card" ? null : "card"); setV2PickerQuery("") }}><span>Card</span><span>{cards.find(item => item.id === cardId)?.name ?? "None"}</span><ChevronDown size={16} /></button>
-                    {v2Picker === "card" && <div className={styles.pickerPanel}><input aria-label="Search cards" value={v2PickerQuery} onChange={event => setV2PickerQuery(event.target.value)} placeholder="Search cards" /><button type="button" onClick={() => { setCardId(""); closeV2Picker() }}>No card</button>{filteredV2Cards.map(item => <button type="button" key={item.id} onClick={() => { setCardId(item.id); closeV2Picker() }}>{item.name}{item.id === cardId && <Check size={16} />}</button>)}<button type="button" onClick={() => { closeV2Picker(); setShowNewCard(true) }}><Plus size={16} /> New card</button></div>}
-                  </div>
-                  {showNewCard && <InlineCreateCardControl name={newCardName} onNameChange={setNewCardName} onCancel={() => { setShowNewCard(false); setNewCardName("") }} onSubmit={() => void handleCreateCard()} isSubmitting={isCreatingCard} surfaceClassName="bg-background" />}
-                  <div className={styles.fieldPicker}><button type="button" aria-haspopup="dialog" onClick={() => setContextPickerOpen(true)}><span>Context</span><span>{contexts.find(item => item.id === contextId)?.name ?? "None"}</span><ChevronDown size={16} /></button></div>
-                  <div className={styles.advanced}>
-                    <button type="button" className={styles.advancedToggle} aria-expanded={showMoreDetails} onClick={() => setShowMoreDetails(current => !current)}>More options <ChevronDown size={16} aria-hidden="true" /></button>
-                    {showMoreDetails && <div className={styles.advancedBody}>{detailControls}</div>}
-                  </div>
-                </div>}
-                {!v2Create && <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/60 bg-card">
+                <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/60 bg-card">
                   <button
                     type="button"
                     onClick={() => setShowMoreDetails((current) => !current)}
@@ -1048,7 +988,7 @@ export function TransactionEditorForm({
                       <div className="min-w-0 max-w-full space-y-2">
                         <div className="flex items-center justify-between">
                             <Label className="text-sm font-medium">Card</Label>
-                          {!showNewCard && !v2Create && (
+                          {!showNewCard && (
                             <button
                               type="button"
                               onClick={() => setShowNewCard(true)}
@@ -1073,10 +1013,7 @@ export function TransactionEditorForm({
                             subtitle="It will be selected for this transaction."
                             surfaceClassName="bg-background"
                           />
-                        ) : v2Create ? <div className={styles.fieldPicker}>
-                            <button type="button" aria-haspopup="listbox" aria-expanded={v2Picker === "card"} onClick={() => { setV2Picker(v2Picker === "card" ? null : "card"); setV2PickerQuery("") }}><span>{cards.find(item => item.id === cardId)?.name ?? "No card"}</span><ChevronDown size={16} /></button>
-                            {v2Picker === "card" && <div className={styles.pickerPanel}><input aria-label="Search cards" value={v2PickerQuery} onChange={event => setV2PickerQuery(event.target.value)} placeholder="Search cards" /><button type="button" onClick={() => { setCardId(""); closeV2Picker() }}>No card</button>{filteredV2Cards.map(item => <button type="button" key={item.id} onClick={() => { setCardId(item.id); closeV2Picker() }}>{item.name}{item.id === cardId && <Check size={16} />}</button>)}<button type="button" onClick={() => { closeV2Picker(); setShowNewCard(true) }}><Plus size={16} /> New card</button></div>}
-                          </div> : <FormChipRail
+                        ) : <FormChipRail
                             items={[
                               {
                                 value: "",
@@ -1114,7 +1051,7 @@ export function TransactionEditorForm({
                       {detailControls}
                     </div>
                   )}
-                </div>}
+                </div>
 
                 {error && (
                   <p className="rounded-lg bg-destructive/10 p-2 text-sm text-destructive">{error}</p>
@@ -1136,7 +1073,6 @@ export function TransactionEditorForm({
       </DialogContent>
       </Dialog>
       <ContextPickerSheet
-      contentClassName={v2Style ? styles.surface : undefined}
       open={contextPickerOpen}
       onOpenChange={setContextPickerOpen}
       contexts={contexts}

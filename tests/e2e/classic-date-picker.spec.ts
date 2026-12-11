@@ -2,13 +2,10 @@ import { expect, test } from "@playwright/test"
 import { format } from "date-fns"
 import { setupEncryptedFixture } from "./encrypted-fixture"
 
-test.skip(process.env.NEXT_PUBLIC_BUDGET_V2_ENABLED !== "true", "Requires interface switching")
-
 test("Classic mobile calendar closes after selecting a date without changing the draft", async ({ page }) => {
   test.setTimeout(90000)
   await setupEncryptedFixture(page, false)
-  await page.getByRole("link", { name: "More", exact: true }).first().click()
-  await page.getByRole("switch", { name: "Use v2 interface" }).click()
+  await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first().click()
   await page.setViewportSize({ width: 375, height: 667 })
   await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Log transaction" }).click()
 

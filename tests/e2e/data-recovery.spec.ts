@@ -1,8 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { setupEncryptedFixture } from "./encrypted-fixture"
 
-test.skip(process.env.NEXT_PUBLIC_BUDGET_V2_ENABLED !== "true", "Requires v2 availability")
-
 async function readyToImport(page: Page) {
   await page.getByRole("link", { name: "Settings", exact: true }).first().click()
   await page.locator('main a[href="/settings/data"]').click()

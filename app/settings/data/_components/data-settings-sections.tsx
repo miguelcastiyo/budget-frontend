@@ -21,8 +21,6 @@ import type {
 import { formatDateTimeValue, formatDateValue, parseIsoDate, toIsoDate } from "@/lib/date-filters"
 import { getTagIcon } from "@/lib/tag-icons"
 import { cn } from "@/lib/utils"
-import { useInterfacePreference } from "@/components/layout/interface-preference"
-import styles from "../../v2-settings.module.css"
 import {
   activityStatusClassName,
   activityStatusLabel,
@@ -42,13 +40,11 @@ import {
 } from "../_lib/import-export"
 
 function DataSelectContent(props: React.ComponentProps<typeof SelectContent>) {
-  const { version } = useInterfacePreference()
-  return <SelectContent {...props} className={cn(props.className, version === "v2" && styles.portal)} />
+  return <SelectContent {...props} className={cn(props.className)} />
 }
 
 function DataPopoverContent(props: React.ComponentProps<typeof PopoverContent>) {
-  const { version } = useInterfacePreference()
-  return <PopoverContent {...props} className={cn(props.className, version === "v2" && styles.portal)} />
+  return <PopoverContent {...props} className={cn(props.className)} />
 }
 
 export function ResultSummary({ result, mode }: { result: CsvImportResponse; mode: "review" | "complete" }) {

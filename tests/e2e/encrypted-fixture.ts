@@ -4,58 +4,29 @@ export async function enterQuickCaptureAmount(form: Locator, amount: string) {
   await form.getByLabel("Amount", { exact: true }).fill(amount)
 }
 
-export async function openInsightsFromMore(page: Page) {
-  if (!(await currentInterfaceIsV2(page))) {
-    await page.getByRole("link", { name: "Insights", exact: true }).filter({ visible: true }).first().click()
-    await expect(page).toHaveURL(/\/insights$/)
-    return
-  }
-  await page.getByRole("navigation", { name: "Primary desktop" }).getByRole("link", { name: "More" }).click()
-  await expect(page).toHaveURL(/\/settings$/)
-  await page.getByRole("link", { name: "Insights", exact: true }).first().click()
+export async function openInsights(page: Page) {
+  await page.getByRole("link", { name: "Insights", exact: true }).filter({ visible: true }).first().click()
   await expect(page).toHaveURL(/\/insights$/)
 }
 
 export async function openSettings(page: Page) {
-  if (await currentInterfaceIsV2(page)) await page.getByRole("navigation", { name: "Primary desktop" }).getByRole("link", { name: "More" }).click()
-  else await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first().click()
+  await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first().click()
   await expect(page).toHaveURL(/\/settings$/)
 }
 
 export async function openActivity(page: Page) {
-  if (await currentInterfaceIsV2(page)) await page.getByRole("navigation", { name: "Primary desktop" }).getByRole("link", { name: "Activity" }).click()
-  else await page.getByRole("link", { name: /^(Transactions|Activity)$/ }).filter({ visible: true }).first().click()
+  await page.getByRole("link", { name: /^(Transactions|Activity)$/ }).filter({ visible: true }).first().click()
   await expect(page).toHaveURL(/\/transactions/)
 }
 
 export async function openOverview(page: Page) {
-  if (await currentInterfaceIsV2(page)) await page.getByRole("navigation", { name: "Primary desktop" }).getByRole("link", { name: "Home" }).click()
-  else await page.getByRole("link", { name: "Overview", exact: true }).filter({ visible: true }).first().click()
+  await page.getByRole("link", { name: "Overview", exact: true }).filter({ visible: true }).first().click()
   await expect(page).toHaveURL(/\/$/)
 }
 
 export async function openReview(page: Page) {
-  if (await currentInterfaceIsV2(page)) await page.getByRole("navigation", { name: "Primary desktop" }).getByRole("link", { name: /Review/ }).click()
-  else await page.getByRole("link", { name: /Review/ }).filter({ visible: true }).first().click()
+  await page.getByRole("link", { name: /Review/ }).filter({ visible: true }).first().click()
   await expect(page).toHaveURL(/\/review$/)
-}
-
-export async function openFundsFromMore(page: Page) {
-  await openSettings(page)
-  await page.getByRole("link", { name: "Funds", exact: true }).click()
-  await expect(page).toHaveURL(/\/insights\/funds$/)
-}
-
-async function currentInterfaceIsV2(page: Page) {
-  const v2 = await page.evaluate(() => localStorage.getItem("budget.interface-version") === "v2")
-  if (v2) {
-    await expect(page.locator("html")).toHaveClass(/v2-theme/)
-    await expect(page.getByRole("navigation", { name: "Primary desktop" })).toBeVisible()
-  } else {
-    await expect(page.locator("html")).not.toHaveClass(/v2-theme/)
-    await expect(page.getByRole("navigation", { name: "Primary desktop" })).toHaveCount(0)
-  }
-  return v2
 }
 
 export async function setupEncryptedFixture(page: Page, capture: boolean) {
@@ -66,7 +37,7 @@ export async function setupEncryptedFixture(page: Page, capture: boolean) {
   const batches = new Map<string, Record<string, unknown>[]>()
   let failRequests = 0
   let failBeforeCommit = 0
-  await page.addInitScript(() => { localStorage.setItem("budget.csrf_token", "test-token"); localStorage.setItem("budget.interface-version", "v2") })
+  await page.addInitScript(() => { localStorage.setItem("budget.csrf_token", "test-token") })
   await page.route("**/api/pending-capabilities", route => route.fulfill({ json: { capture, recovery: capture } }))
   await page.route("**/api/v1/**", async route => {
     const req = route.request()
@@ -124,12 +95,11 @@ export async function setupEncryptedFixture(page: Page, capture: boolean) {
   await page.getByRole("button", { name: "Continue", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Vault status" })).toBeVisible()
   await page.goto("/settings", { waitUntil: "domcontentloaded" })
-  await expect(page.getByRole("switch", { name: "Use v2 interface" })).toBeVisible({ timeout: 20000 })
+  await expect(page.getByText("Appearance", { exact: true })).toBeVisible({ timeout: 20000 })
   await page.goto("/")
   await page.getByRole("button", { name: "Use Vault passphrase" }).click()
   await page.getByLabel("Vault passphrase", { exact: true }).fill("test v2 vault password 2026")
   await page.getByRole("button", { name: "Unlock Vault" }).click()
-  await expect(page.getByRole("navigation", { name: "Primary desktop" })).toBeVisible()
-  await expect(page.getByTestId("v2-overview")).toBeVisible({ timeout: 20000 })
+  await expect(page.getByRole("link", { name: "Overview", exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 20000 })
   return { records, bodies, failNext: (count: number) => { failRequests = count }, failBeforeNext: (count: number) => { failBeforeCommit = count } }
 }
