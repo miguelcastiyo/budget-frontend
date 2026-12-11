@@ -25,25 +25,6 @@ export function isMonthWithinRecurringWindow(rule: RecurringExpense, selectedMon
   return rule.ends_month === null || rule.ends_month >= selectedMonth
 }
 
-export function getRecurringLifecycleStatus(
-  rule: RecurringExpense,
-  selectedMonth: string
-): CommitmentLifecycleStatus {
-  if (selectedMonth < rule.starts_month) {
-    return "starts_later"
-  }
-
-  if (rule.ends_month && selectedMonth > rule.ends_month) {
-    return "ended"
-  }
-
-  if (!rule.is_active) {
-    return "paused"
-  }
-
-  return "active"
-}
-
 export function getRecurringOccurrenceStatus(
   rule: RecurringExpense,
   selectedMonth: string,
@@ -104,8 +85,6 @@ export function getVersionForMonth(
 
   return current
 }
-
-export const getActiveVersionForMonth = getVersionForMonth
 
 export function getNextScheduledVersion(
   seriesItems: RecurringExpense[],
@@ -172,17 +151,6 @@ export function getOccurrenceStatusLabel(status: CommitmentOccurrenceStatus): st
       return "Upcoming"
     case "due":
       return "Due"
-  }
-}
-
-export function getSeriesStateLabel(state: CommitmentSeriesState): string {
-  switch (state) {
-    case "current":
-      return "Current"
-    case "has_scheduled_change":
-      return "Scheduled change"
-    case "changed_this_month":
-      return "Changed this month"
   }
 }
 

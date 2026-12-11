@@ -10,11 +10,9 @@ import { MonthSelector } from "@/components/budget/month-selector"
 import { formatSavingsCurrency } from "@/lib/formatters"
 import { formatMonthLabel, formatMonthValue, getCurrentMonthKey } from "@/lib/date-filters"
 import { useReplaceSavingsPlan, useSavingsPlan } from "@/lib/savings-plan"
-import type { SavingsPlanFundItem, SavingsPlanResponse } from "@/lib/api/types"
+import type { SavingsPlanFundItem } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
-import { Header } from "@/components/layout/header"
-import { BottomNav } from "@/components/layout/bottom-nav"
 
 function amount(value: string | null | undefined) {
   return Number.parseFloat(value ?? "0") || 0
@@ -67,8 +65,8 @@ function FundPlanRow({ item, editing, value, onChange, onRemove }: { item: Savin
 
 export function SavingsPlanInlineSummary({ month = getCurrentMonthKey() }: { month?: string }) {
   const financialAuthority = useFinancialAuthority()
-  if (financialAuthority.isLoading) return null
   const { data, isLoading } = useSavingsPlan(month)
+  if (financialAuthority.isLoading) return null
   if (isLoading) return <div className="space-y-3 border-y border-border/70 py-5"><div className="h-3 w-24 animate-pulse rounded bg-muted" /><div className="h-7 w-44 animate-pulse rounded bg-muted" /></div>
   if (!data) return null
   const budget = data.budget.savings_budget
@@ -86,8 +84,8 @@ export function SavingsPlanInlineSummary({ month = getCurrentMonthKey() }: { mon
 
 export function SavingsPlanFundContext({ fundId, month = getCurrentMonthKey() }: { fundId: string; month?: string }) {
   const financialAuthority = useFinancialAuthority()
-  if (financialAuthority.isLoading) return null
   const { data, isLoading } = useSavingsPlan(month)
+  if (financialAuthority.isLoading) return null
   const item = data?.funds.find((entry) => entry.fund.id === fundId)
   if (isLoading || !item) return null
   const monthName = formatMonthValue(month, { month: "long" }) ?? month

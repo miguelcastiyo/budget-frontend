@@ -1,6 +1,6 @@
 import { monthKey } from "./clock"
 import { FinancialDomainError } from "./errors"
-import { allocateByPercent, formatMoneyCents, parseMoneyCents, roundHalfUp } from "./money"
+import { allocateByPercent, formatMoneyCents, roundHalfUp } from "./money"
 import type { BudgetSettingsRecord } from "./types"
 
 export function hourlyMonthlyIncome(rateCents: number, hoursHundredths: number): number { return roundHalfUp(rateCents * hoursHundredths * 52, 12 * 100) }
@@ -34,5 +34,3 @@ export function resolvedAmounts(settings: BudgetSettingsRecord): { needs: string
   const [needs, wants, savings] = allocateByPercent(settings.monthlyIncomeCents, [settings.needsPercentHundredths ?? 0, settings.wantsPercentHundredths ?? 0, settings.savingsPercentHundredths ?? 0])
   return { needs: formatMoneyCents(needs), wants: formatMoneyCents(wants), savings: formatMoneyCents(savings) }
 }
-
-export function moneyInput(value: string): number { return parseMoneyCents(value) }

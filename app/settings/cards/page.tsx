@@ -15,7 +15,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { ApiError, apiClient } from "@/lib/api/client"
+import { ApiError } from "@/lib/api/client"
 import { sortCards } from "@/lib/cards"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 

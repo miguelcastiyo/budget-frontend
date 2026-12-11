@@ -1,17 +1,5 @@
 export interface Clock { now(): Date }
 
-export class SystemClock implements Clock { now(): Date { return new Date() } }
-
-export class FixedClock implements Clock {
-  private readonly value: Date
-  constructor(isoUtc: string) {
-    const parsed = new Date(isoUtc)
-    if (Number.isNaN(parsed.getTime())) throw new Error("VALIDATION_FAILED")
-    this.value = new Date(parsed.getTime())
-  }
-  now(): Date { return new Date(this.value.getTime()) }
-}
-
 export function dateOnly(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("VALIDATION_FAILED")
   const [year, month, day] = value.split("-").map(Number)

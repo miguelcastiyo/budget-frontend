@@ -1,6 +1,5 @@
-import type { Card, Context, FundEntry, FundListItem, Transaction } from "@/lib/api/types"
+import type { FundEntry, Transaction } from "@/lib/api/types"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
-import type { SourceRecord } from "@/lib/domain/financial/transaction-fund-diff"
 import { EncryptedFinancialAuthority } from "./authority"
 import type { DecryptedFinancialRecord } from "./record-store"
 
@@ -35,10 +34,6 @@ export function resolveFundEntryRecord(authority: EncryptedFinancialAuthority, e
   return resolveRecord(authority, "fund_ledger_entry", entry.id)
 }
 
-export function resolveRecurringRecord(authority: EncryptedFinancialAuthority, id: string): DecryptedFinancialRecord | undefined {
-  return resolveRecord(authority, "recurring_series", id)
-}
-
 export function transactionData(record: { amountCents: number; isSplit: boolean; tagId: string | null; contextId: string | null; cardId: string | null; recurringExpenseId: string | null; importFingerprint: string | null; isDeleted: boolean }): Record<string, unknown> {
   return {
     ...record,
@@ -51,10 +46,6 @@ export function transactionData(record: { amountCents: number; isSplit: boolean;
     import_fingerprint: record.importFingerprint,
     is_deleted: record.isDeleted,
   }
-}
-
-export function transactionSource(record: DecryptedFinancialRecord): SourceRecord {
-  return { id: record.envelope.record_id, family: record.family, data: record.data }
 }
 
 export function uiTransaction(authority: EncryptedFinancialAuthority, record: { sourceId: string; data: Record<string, unknown> }): Transaction {

@@ -13,14 +13,6 @@ export type RangePreset =
   | "last_12_months"
   | "custom"
 
-export const rangePresets: { value: Exclude<RangePreset, "custom">; label: string }[] = [
-  { value: "year_to_date", label: "YTD" },
-  { value: "last_1_month", label: "1M" },
-  { value: "last_3_months", label: "3M" },
-  { value: "last_6_months", label: "6M" },
-  { value: "last_12_months", label: "12M" },
-]
-
 export const categoryColors: Record<Category, string> = {
   needs: "var(--color-needs)",
   wants: "var(--color-wants)",

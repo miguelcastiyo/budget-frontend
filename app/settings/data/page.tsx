@@ -35,27 +35,7 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import { useAuth } from "@/components/auth/auth-provider"
 import { csvOperationConfirmed, prepareEncryptedCsvImport, prepareEncryptedCsvRollback } from "@/lib/privacy/encrypted-authority/import-operations"
 import { clearDataOperation, forgetPreparedDataOperation, preparedDataOperation, readDataRecovery, rememberDataOperation, type DataRecoveryMarker } from "./_lib/data-recovery"
-import {
-  bestCategorySource,
-  createEmptyImportState,
-  currentImportYear,
-  dateProfileForHeader,
-  defaultCategoryMap,
-  defaultTagValueMap,
-  HEADER_IMPORT_FIELDS,
-  importRunIdFromDataRun,
-  importStepIndex,
-  nextImportStep,
-  plannedImportCount,
-  previousImportStep,
-  pluralize,
-  profileForHeader,
-  resolveImportCategory,
-  type CategorySetupMode,
-  type ExportDateMode,
-  type HeaderImportField,
-  type ImportStep,
-} from "./_lib/import-export"
+import { createEmptyImportState, currentImportYear, dateProfileForHeader, defaultCategoryMap, defaultTagValueMap, HEADER_IMPORT_FIELDS, importRunIdFromDataRun, importStepIndex, nextImportStep, plannedImportCount, previousImportStep, pluralize, profileForHeader, resolveImportCategory, type CategorySetupMode, type ExportDateMode, type HeaderImportField, type ImportStep } from "./_lib/import-export"
 
 function parseCsvText(text: string): { headers: string[]; rows: Record<string, string>[] } {
   const rows: string[][] = []

@@ -9,11 +9,6 @@ export interface EncryptedRecordEnvelope {
   deleted: boolean
 }
 
-export interface EncryptedRecordMutation {
-  envelope: EncryptedRecordEnvelope
-  idempotency_key: string
-}
-
 export interface EncryptedRecordSyncResponse {
   changes: EncryptedRecordEnvelope[]
   next_cursor: string

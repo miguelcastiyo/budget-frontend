@@ -1,8 +1,5 @@
 import type { SourceMutationDiff } from "./transaction-fund-diff"
 import type { DecryptedFinancialRecord } from "../../privacy/encrypted-authority/record-store"
-import { planCsvImport, type CsvRow } from "./csv"
-import { duplicateFingerprint } from "./transactions"
-import { formatMoneyCents } from "./money"
 
 export type ImportLineageRepairStatus = "not_needed" | "repairable_automatically" | "source_file_required" | "ambiguous" | "repaired"
 export type ImportLineageEvidence = "stable_marker" | "legacy_run_marker" | "legacy_row_id" | "source_file" | "none"
@@ -73,44 +70,6 @@ export function analyzeImportLineage(authority: ImportLineageRepairAuthority, im
   const revisionSnapshot: Record<string, number> = {}
   for (const record of [...candidates, ...(run ? [run] : [])]) revisionSnapshot[record.envelope.record_id] = record.envelope.record_revision
   return { importRunId, status, evidenceMethod, expectedImportedRows, alreadyMarkedTransactionCount, exactCandidateCount: candidates.length, missingCount, ambiguousCount, deletedCandidateCount, rolledBack, canCommit: status === "repairable_automatically" && Boolean(run), transactionRecordIds: candidates.map((record) => record.envelope.record_id), runRecordId: run?.envelope.record_id ?? null, revisionSnapshot }
-}
-
-export function previewImportLineageRepair(authority: ImportLineageRepairAuthority, importRunId: string): ImportLineageRepairAnalysis {
-  return analyzeImportLineage(authority, importRunId)
-}
-
-export function previewImportLineageRepairFromCsv(
-  authority: ImportLineageRepairAuthority,
-  importRunId: string,
-  rows: CsvRow[],
-  options: { year: number; tags?: Array<{ id: string; name: string }>; cards?: Array<{ id: string; name: string }>; contexts?: Array<{ id: string; name: string }>; tagValueMap?: Record<string, { mode?: "existing" | "new"; tag_id?: string; name?: string }> }
-): ImportLineageRepairAnalysis {
-  const base = analyzeImportLineage(authority, importRunId)
-  if (base.status === "not_needed" || base.status === "repairable_automatically") return base
-  const plan = planCsvImport(rows, [], { year: options.year, userId: "authority-user", batchId: importRunId, tags: options.tags, cards: options.cards, contexts: options.contexts, tagValueMap: options.tagValueMap })
-  const transactions = authority.store.values().filter(isTransaction)
-  const selected = new Map<string, DecryptedFinancialRecord>()
-  let ambiguousCount = 0
-  for (const candidate of plan.accepted) {
-    const fingerprint = candidate.importFingerprint ?? duplicateFingerprint({ date: candidate.date, amount: formatMoneyCents(candidate.amountCents), expense: candidate.expense, category: candidate.category, isSplit: candidate.isSplit, tagId: candidate.tagId, cardId: candidate.cardId })
-    const matches = transactions.filter((record) => {
-      if (stableMarker(record) !== "" && stableMarker(record) !== importRunId) return false
-      const exactRow = record.sourceId === candidate.id || stringValue(record.data.id) === candidate.id
-      const recordFingerprint = stringValue(record.data.import_fingerprint ?? record.data.importFingerprint)
-      const valueFingerprint = duplicateFingerprint({ date: stringValue(record.data.date ?? record.data.transaction_date), amount: formatMoneyCents(Number(record.data.amount_cents ?? record.data.amount ?? 0)), expense: stringValue(record.data.expense), category: stringValue(record.data.category) as "needs" | "wants" | "savings", isSplit: record.data.is_split === true, tagId: stringValue(record.data.tag_id) || null, cardId: stringValue(record.data.card_id) || null })
-      return exactRow || recordFingerprint === fingerprint || valueFingerprint === fingerprint
-    })
-    if (matches.length !== 1) { ambiguousCount += matches.length > 1 ? 1 : 0; continue }
-    selected.set(matches[0].envelope.record_id, matches[0])
-  }
-  const expected = base.expectedImportedRows
-  const missingCount = Math.max(expected - selected.size, 0)
-  const complete = expected > 0 && selected.size === expected && plan.accepted.length === expected && ambiguousCount === 0 && plan.errors.length === 0
-  const revisionSnapshot: Record<string, number> = {}
-  for (const record of selected.values()) revisionSnapshot[record.envelope.record_id] = record.envelope.record_revision
-  const run = authority.store.values().find((record) => runMatches(record, importRunId))
-  if (run) revisionSnapshot[run.envelope.record_id] = run.envelope.record_revision
-  return { ...base, status: complete ? "repairable_automatically" : ambiguousCount > 0 ? "ambiguous" : "source_file_required", evidenceMethod: "source_file", exactCandidateCount: selected.size, missingCount, ambiguousCount, canCommit: complete && Boolean(run), transactionRecordIds: [...selected.keys()], runRecordId: run?.envelope.record_id ?? null, revisionSnapshot }
 }
 
 export async function applyImportLineageRepair(authority: ImportLineageRepairAuthority, preview: ImportLineageRepairAnalysis): Promise<{ status: "repaired" | "not_needed"; repairedTransactionCount: number }> {

@@ -22,7 +22,7 @@ import {
 import { cn } from "@/lib/utils"
 import { formatCurrency } from "@/lib/formatters"
 import { mergeTransactionPages, replaceTransaction } from "@/lib/transaction-collection"
-import { ApiError, apiClient } from "@/lib/api/client"
+import { ApiError } from "@/lib/api/client"
 import { formatMonthLabel, getLocalDateKey, getMonthDateRange, getPresetDateRange } from "@/lib/date-filters"
 import type { DateRangeFilter } from "@/lib/date-filters"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
@@ -309,8 +309,12 @@ export default function TransactionsPage() {
         }
       }
 
-      const response = await financialAuthority.getTransactionsPage(activeTransactionFilters, 1)
-      setTransactions(response.items); setCurrentPage(response.page); setTotalItems(response.total_items); setSummary(response.summary); setHasAnyTransactions(response.total_items > 0); return
+      const [response, oldestTransactionDate] = await Promise.all([
+        financialAuthority.getTransactionsPage(activeTransactionFilters, 1),
+        // Unfiltered existence check: a filter that matches nothing must not read as "no transactions yet".
+        financialAuthority.getOldestTransactionDate(),
+      ])
+      setTransactions(response.items); setCurrentPage(response.page); setTotalItems(response.total_items); setSummary(response.summary); setHasAnyTransactions(oldestTransactionDate !== null); return
     } catch (err) {
       setError(transactionError(err, "Unable to load transactions"))
     } finally {
@@ -429,6 +433,8 @@ export default function TransactionsPage() {
     setSelectedContexts([])
     setSelectedCards([])
     setSplitFilter("all")
+    setSearchQuery("")
+    setDebouncedSearchQuery("")
     if (searchParams.get("month")) {
       clearMonthFilter()
     }
@@ -477,7 +483,6 @@ export default function TransactionsPage() {
   }
 
   const remainingTransactions = Math.max(totalItems - transactions.length, 0)
-  const openCreate = () => setShowAddTransaction(true)
 
   const transactionFiltersProps = useMemo(
     () => ({

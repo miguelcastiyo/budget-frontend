@@ -34,3 +34,31 @@ test("Classic keeps a transaction draft when an inline card is created", async (
   await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
   await expect(editor).toHaveCount(0)
 })
+
+test("an unsaved transaction draft survives dismissing the editor and clears after saving", async ({ page }) => {
+  test.setTimeout(90000)
+  await setupEncryptedFixture(page, false)
+  const openEditor = async () => {
+    await page.getByRole("button", { name: "Add Transaction" }).filter({ visible: true }).first().click()
+    return page.getByRole("dialog", { name: "New Transaction" })
+  }
+
+  let editor = await openEditor()
+  await editor.getByLabel("Amount", { exact: true }).fill("18.40")
+  await editor.getByLabel("Description", { exact: true }).fill("Bakery")
+  await page.keyboard.press("Escape")
+  await expect(editor).toHaveCount(0)
+
+  editor = await openEditor()
+  await expect(editor.getByLabel("Amount", { exact: true })).toHaveValue("18.40")
+  await expect(editor.getByLabel("Description", { exact: true })).toHaveValue("Bakery")
+  await editor.getByRole("button", { name: "New tag" }).click()
+  await editor.getByPlaceholder("Tag name").fill("Food")
+  await editor.getByRole("button", { name: "Add tag" }).click()
+  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await expect(editor).toHaveCount(0)
+
+  editor = await openEditor()
+  await expect(editor.getByLabel("Amount", { exact: true })).toHaveValue("")
+  await expect(editor.getByLabel("Description", { exact: true })).toHaveValue("")
+})

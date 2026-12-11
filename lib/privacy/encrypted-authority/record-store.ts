@@ -1,4 +1,4 @@
-import type { EncryptedRecordEnvelope } from "../encrypted-records/types"
+
 import type { EncryptedRecordFamily, TypedEncryptedRecord } from "../encrypted-records/record-types"
 
 export type DecryptedFinancialRecord = TypedEncryptedRecord

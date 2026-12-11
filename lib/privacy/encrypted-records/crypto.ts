@@ -16,7 +16,6 @@ function mutationId(): string {
 }
 
 export function createEncryptedRecordId(): string { return recordId() }
-export function createEncryptedRecordMutationId(): string { return mutationId() }
 
 async function deterministicToken(prefix: string, value: string): Promise<string> {
   const digest = await webCrypto().subtle.digest("SHA-256", new TextEncoder().encode(value))

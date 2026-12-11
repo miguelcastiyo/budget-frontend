@@ -46,9 +46,6 @@ export default function ReviewPage() {
   }, [authority, authorityVersion, enabled, api.getTransactionReferences])
   const queue = authority ? [...authority.getState().pendingTransactions].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id)) : []
   const current = protectedItem ?? queue.find((item) => !skipped.has(item.id))
-  const skippedCount = queue.filter((item) => skipped.has(item.id)).length
-  const total = finalizedCount + queue.length + (protectedItem && !queue.some(item => item.id === protectedItem.id) ? 1 : 0)
-  const position = current ? Math.min(total, finalizedCount + skippedCount + 1) : finalizedCount + skippedCount
   const deps = authority ? { authority, isAuthenticated: true } : null
   useEffect(() => { if (!authority || !accountId) return; const id = getRememberedReview(accountId); if (id) setRecoveryId(id) }, [authority, accountId])
   async function checkRecovery() {

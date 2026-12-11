@@ -4,13 +4,7 @@ import {
   hydrateBudgetAllocationForm,
   type BudgetAllocationFormState,
 } from "@/lib/budget-allocation"
-import {
-  asNumber,
-  calculateHourlyMonthlyIncome,
-  hydrateIncomeForm,
-  toDecimalString,
-  type IncomeFormState,
-} from "@/lib/income-breakdown"
+import { asNumber, calculateHourlyMonthlyIncome, hydrateIncomeForm, type IncomeFormState } from "@/lib/income-breakdown"
 
 export type AllocationKey = "needs" | "wants" | "savings"
 
@@ -63,14 +57,6 @@ export function getAllocationPercent(
   }
 
   return (getAllocationTarget(income, allocationForm, key) / income) * 100
-}
-
-export function getAllocationPercentDisplay(
-  income: number,
-  allocationForm: BudgetAllocationFormState,
-  key: AllocationKey
-): string {
-  return toDecimalString(getAllocationPercent(income, allocationForm, key))
 }
 
 export function getPercentAllocationSummary(allocationForm: BudgetAllocationFormState): string {

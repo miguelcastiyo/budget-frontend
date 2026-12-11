@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { safeReturnTo } from "@/lib/auth-routes"
 import { useRouter, useSearchParams } from "next/navigation"
 import { CredentialResponse, GoogleLogin } from "@react-oauth/google"
 import { useTheme } from "next-themes"
@@ -215,9 +216,7 @@ function SignInPageContent() {
     setAuthenticatedUser(result.user)
     const nextSetupStatus = await apiClient.getSetupStatus()
     setSetupStatus(nextSetupStatus)
-    const returnTo = searchParams.get("returnTo")
-    const safeReturnTo = returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : null
-    router.push(safeReturnTo ?? "/")
+    router.push(safeReturnTo(searchParams.get("returnTo")) ?? "/")
   }
 
   const handleEmailSignIn = async (e: React.FormEvent) => {

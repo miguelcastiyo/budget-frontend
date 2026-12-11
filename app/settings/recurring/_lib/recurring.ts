@@ -106,14 +106,6 @@ export function formatProjectedDateLong(date: string): string {
   })
 }
 
-export function formatRecurringGroupDate(date: string): string {
-  return formatDateValue(date, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  })
-}
-
 export function formatAddedMonth(month: string): string {
   return formatMonthValue(month, { month: "long", year: "numeric" }) ?? month
 }
@@ -124,20 +116,6 @@ export function formatBillingSchedule(item: RecurringExpense): string {
   }
 
   return `Day ${item.billing_day} monthly`
-}
-
-export function groupRecurringByProjectedDate(items: RecurringExpense[]): Map<string, RecurringExpense[]> {
-  const groups = new Map<string, RecurringExpense[]>()
-
-  items.forEach((item) => {
-    const dateKey = item.projected_date_for_month
-    if (!groups.has(dateKey)) {
-      groups.set(dateKey, [])
-    }
-    groups.get(dateKey)!.push(item)
-  })
-
-  return groups
 }
 
 export function sortRecurringItems(items: RecurringExpense[], sort: RecurringSort): RecurringExpense[] {

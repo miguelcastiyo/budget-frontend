@@ -66,10 +66,6 @@ export const transactionFilterPresets: { value: Preset | "all"; label: string }[
   { value: "quarter_to_date", label: "This Quarter" },
 ]
 
-export const transactionExportPresets: { value: Preset; label: string }[] = transactionFilterPresets.filter(
-  (preset): preset is { value: Preset; label: string } => preset.value !== "all"
-)
-
 export function parseIsoDate(value: string): Date | null {
   if (!ISO_DATE_PATTERN.test(value)) {
     return null

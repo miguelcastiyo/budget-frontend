@@ -45,14 +45,7 @@ import {
   type RecurringFormState,
   type RecurringSort,
 } from "./_lib/recurring"
-import {
-  buildRecurringSeriesEntries,
-  formatCommitmentRowSubtitle,
-  getOccurrenceStatusLabel,
-  getNextScheduledVersion,
-  type CommitmentOccurrenceStatus,
-  type RecurringSeriesEntry,
-} from "./_lib/recurring-series"
+import { buildRecurringSeriesEntries, formatCommitmentRowSubtitle, getNextScheduledVersion, type RecurringSeriesEntry } from "./_lib/recurring-series"
 
 type RecurringFilter = "all" | "upcoming" | "logged" | "changes" | "paused"
 type DetailTrayMode = "details" | "schedule_change"

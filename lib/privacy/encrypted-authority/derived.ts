@@ -4,7 +4,7 @@ import { resolvedAmounts, resolvedBudget } from "@/lib/domain/financial/budgets"
 import { insights } from "@/lib/domain/financial/insights"
 import { resolveRules, dueDate, generatedTransaction, recurringRuleFromRaw, type RecurringOccurrence } from "@/lib/domain/financial/recurring"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
-import { ledgerBalance, sourceBreakdown, type Fund, type FundLedgerEntry } from "@/lib/domain/financial/funds"
+import { ledgerBalance, type Fund, type FundLedgerEntry } from "@/lib/domain/financial/funds"
 import { planSummary, type SavingsPlan } from "@/lib/domain/financial/savings"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { monthDateRange } from "@/lib/domain/financial/clock"
@@ -50,7 +50,6 @@ export function encryptedMonthOverview(state: RehydratedFinancialState, month: s
   const projectedRecurring = rules.map((rule) => generatedTransaction(rule, { id: `${rule.id}:${month}`, recurringExpenseId: rule.id, occurrenceMonth: `${month}-01`, dueDate: dueDate(rule, month), transactionId: `projected:${rule.id}:${month}` } as RecurringOccurrence))
   const result: any = monthOverview({ transactions: state.transactions, budgets: state.budgets, occurrences: state.recurringOccurrences as any, projectedRecurring, month, currentDate })
   const budgetAmounts = result.budget?.allocations ?? { needs: "0.00", wants: "0.00", savings: "0.00" }
-  const totalSpendCents = cents(result.summary.totalSpent)
   const categories = result.categories.map((item: any) => {
     const budget = budgetAmounts[item.category as keyof typeof budgetAmounts] ?? "0.00"
     const spent = cents(item.total), target = cents(budget)

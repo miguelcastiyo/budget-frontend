@@ -1,8 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { ApiError, apiClient } from "@/lib/api/client"
-import { sortCards } from "@/lib/cards"
+import { ApiError } from "@/lib/api/client"
 import type { Card, RecurringExpensesResponse, Tag } from "@/lib/api/types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 
