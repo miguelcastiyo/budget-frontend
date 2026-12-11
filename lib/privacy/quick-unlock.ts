@@ -64,12 +64,22 @@ export function serializeAssertionCredential(credential: PublicKeyCredential): R
   return { id: credential.id, type: credential.type, rawId: bytesToBase64Url(new Uint8Array(credential.rawId)), response: { clientDataJSON: bytesToBase64Url(new Uint8Array(response.clientDataJSON)), authenticatorData: bytesToBase64Url(new Uint8Array(response.authenticatorData)), signature: bytesToBase64Url(new Uint8Array(response.signature)), userHandle: response.userHandle ? bytesToBase64Url(new Uint8Array(response.userHandle)) : null } }
 }
 
+/**
+ * Quick Unlock is enrolled per device: its passkey lives in this device's built-in authenticator
+ * (Touch ID, Face ID, Windows Hello), never on a phone or security key. The WebAuthn `hints` value
+ * "client-device" asks the browser to lead with that authenticator; browsers that do not know
+ * `hints` ignore it.
+ */
+export const QUICK_UNLOCK_HINTS = ["client-device"] as const
+/** Unlock may only use the authenticator built into this device, so a phone (QR code) is never offered. */
+export const QUICK_UNLOCK_TRANSPORTS = ["internal"] as const
+
 export function registrationOptionsForBrowser(options: Record<string, any>): PublicKeyCredentialCreationOptions {
-  return { ...options, challenge: base64UrlToBytes(options.challenge), user: { ...options.user, id: base64UrlToBytes(options.user.id) }, excludeCredentials: (options.excludeCredentials ?? []).map((item: any) => ({ ...item, id: base64UrlToBytes(item.id) })), extensions: browserPrfExtensions(options.extensions) } as unknown as PublicKeyCredentialCreationOptions
+  return { ...options, hints: [...QUICK_UNLOCK_HINTS], challenge: base64UrlToBytes(options.challenge), user: { ...options.user, id: base64UrlToBytes(options.user.id) }, excludeCredentials: (options.excludeCredentials ?? []).map((item: any) => ({ ...item, id: base64UrlToBytes(item.id) })), extensions: browserPrfExtensions(options.extensions) } as unknown as PublicKeyCredentialCreationOptions
 }
 
 export function assertionOptionsForBrowser(options: Record<string, any>): PublicKeyCredentialRequestOptions {
-  return { ...options, challenge: base64UrlToBytes(options.challenge), allowCredentials: (options.allowCredentials ?? []).map((item: any) => ({ ...item, id: base64UrlToBytes(item.id) })), extensions: browserPrfExtensions(options.extensions) }
+  return { ...options, hints: [...QUICK_UNLOCK_HINTS], challenge: base64UrlToBytes(options.challenge), allowCredentials: (options.allowCredentials ?? []).map((item: any) => ({ ...item, id: base64UrlToBytes(item.id), transports: [...QUICK_UNLOCK_TRANSPORTS] })), extensions: browserPrfExtensions(options.extensions) } as unknown as PublicKeyCredentialRequestOptions
 }
 
 function browserPrfExtensions(extensions: Record<string, any> | undefined): Record<string, any> | undefined {

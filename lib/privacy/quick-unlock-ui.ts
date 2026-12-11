@@ -1,3 +1,6 @@
+/** Shown after a cancelled Quick Unlock, which is also how a browser reports a missing passkey. */
+export const QUICK_UNLOCK_MISSING_HINT = "No fingerprint or face prompt? Quick Unlock may need to be turned on again for this device. Unlock with your passphrase, then go to Settings > Vault > Quick Unlock."
+
 export function isQuickUnlockCancellation(error: unknown): boolean {
   return error instanceof DOMException && error.name === "NotAllowedError" || error instanceof Error && ["NotAllowedError", "USER_CANCELLED", "QUICK_UNLOCK_CANCELLED"].includes(error.name || error.message)
 }

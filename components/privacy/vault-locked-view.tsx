@@ -8,21 +8,28 @@ import { Card } from "@/components/ui/card"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { VaultRecoveryPanel } from "./vault-recovery-panel"
 import { useFinancialAuthority } from "./financial-authority-provider"
-import { isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
+import { QUICK_UNLOCK_MISSING_HINT, isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
 
 export function VaultLockedView() {
   const authority = useFinancialAuthority()
   const [passphraseOpen, setPassphraseOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
+  const [quickHint, setQuickHint] = useState(false)
   const quickButtonRef = useRef<HTMLButtonElement>(null)
   const quickAvailable = authority.quickUnlockCapability === "supported" && authority.quickUnlockStatus === "enrolled"
 
   async function quickUnlock() {
     if (busy) return
-    setBusy(true); setMessage("")
+    setBusy(true); setMessage(""); setQuickHint(false)
     try { await authority.unlockWithQuickUnlock() }
-    catch (error) { if (!isQuickUnlockCancellation(error)) setMessage(quickUnlockErrorMessage(error)); requestAnimationFrame(() => quickButtonRef.current?.focus()) }
+    catch (error) {
+      // Browsers report "no passkey for this site on this device" the same way as a cancel, so a
+      // cancel gets a gentle pointer to re-enabling Quick Unlock instead of an error.
+      if (isQuickUnlockCancellation(error)) setQuickHint(true)
+      else setMessage(quickUnlockErrorMessage(error))
+      requestAnimationFrame(() => quickButtonRef.current?.focus())
+    }
     finally { setBusy(false) }
   }
 
@@ -32,6 +39,7 @@ export function VaultLockedView() {
         <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-secondary text-muted-foreground"><LockKeyhole className="size-6" aria-hidden="true" /></div>
         <div><h1 className="text-lg font-semibold">{authority.isVaultSetupRequired ? "Vault setup required" : "Your Vault is locked"}</h1><p className="mt-2 text-sm text-muted-foreground">{authority.isVaultSetupRequired ? "Create your Vault to protect and use your financial data." : "Unlock to view and update your financial data."}</p></div>
         {message && <p role="status" className="text-sm text-destructive">{message}</p>}
+        {quickHint && <p role="status" className="text-sm text-muted-foreground">{QUICK_UNLOCK_MISSING_HINT}</p>}
         {!authority.isVaultSetupRequired && quickAvailable && <Button ref={quickButtonRef} type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void quickUnlock()}>{busy ? "Unlocking…" : "Quick Unlock"}</Button>}
         {authority.isVaultSetupRequired ? <Button asChild className="min-h-11 w-full"><Link href="/settings/vault">Set up your Vault</Link></Button> : <button type="button" className="min-h-11 px-3 text-sm font-medium text-muted-foreground underline underline-offset-4" onClick={() => setPassphraseOpen(true)}>Use Vault passphrase</button>}
       </Card>

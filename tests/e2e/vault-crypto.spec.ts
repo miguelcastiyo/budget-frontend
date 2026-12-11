@@ -5,6 +5,7 @@ import { quickUnlockErrorMessage } from "../../lib/privacy/quick-unlock-ui"
 import { unwrapVaultKeyWithQuickUnlock, wrapVaultKeyForQuickUnlock } from "../../lib/privacy/quick-unlock"
 import { unwrapVaultKeyFromGrace, wrapVaultKeyForGrace } from "../../lib/privacy/unlock-grace"
 import { bytesToBase64Url } from "../../lib/privacy/encoding"
+import { setupEncryptedFixture } from "./encrypted-fixture"
 
 test("new Vault passphrases reject trivial weak patterns while allowing strong choices", () => {
   expect(validateNewPassphrase("123456123456")).toContain("unique")
@@ -18,6 +19,16 @@ test("Quick Unlock converts PRF extension inputs to browser byte arrays", () => 
   const assertion = assertionOptionsForBrowser({ challenge: first, allowCredentials: [], extensions: { prf: { evalByCredential: { credential: { first } } } } })
   expect((registration.extensions as any)?.prf?.eval?.first).toBeInstanceOf(Uint8Array)
   expect((assertion.extensions as any)?.prf?.evalByCredential?.credential?.first).toBeInstanceOf(Uint8Array)
+})
+
+test("Quick Unlock asks for this device's own authenticator, so no phone QR code is offered", () => {
+  const id = "AQID"
+  const registration = registrationOptionsForBrowser({ challenge: id, user: { id }, authenticatorSelection: { authenticatorAttachment: "platform" } }) as unknown as { hints: string[] }
+  expect(registration.hints).toEqual(["client-device"])
+  const assertion = assertionOptionsForBrowser({ challenge: id, allowCredentials: [{ type: "public-key", id, transports: ["hybrid", "internal"] }, { type: "public-key", id }] }) as unknown as { hints: string[]; allowCredentials: Array<{ transports: string[]; id: Uint8Array }> }
+  expect(assertion.hints).toEqual(["client-device"])
+  expect(assertion.allowCredentials.map((item) => item.transports)).toEqual([["internal"], ["internal"]])
+  expect(Array.from(assertion.allowCredentials[0].id)).toEqual([1, 2, 3])
 })
 
 test("Quick Unlock accepts Safari-compatible PRF byte views", () => {
@@ -135,4 +146,31 @@ test("Quick Unlock unwraps an extractable copy only when asked, for wrapping it 
   expect(extractable.extractable).toBe(true)
   const graceKey = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)))
   expect((await unwrapVaultKeyFromGrace(await wrapVaultKeyForGrace(extractable, graceKey), graceKey)).extractable).toBe(false)
+})
+
+test("Quick Unlock on the lock screen asks for this device's authenticator and explains a missing passkey", async ({ page }) => {
+  test.setTimeout(90000)
+  // A device with a fingerprint sensor whose browser finds no passkey, which browsers report like a cancel.
+  await page.addInitScript(() => {
+    const api = window.PublicKeyCredential as unknown as Record<string, unknown>
+    api.isUserVerifyingPlatformAuthenticatorAvailable = async () => true
+    api.getClientCapabilities = async () => ({ prf: true })
+    navigator.credentials.get = async (options?: CredentialRequestOptions) => {
+      ;(window as unknown as { quickUnlockRequest: unknown }).quickUnlockRequest = options?.publicKey
+      throw new DOMException("No passkey for this site on this device", "NotAllowedError")
+    }
+  })
+  await setupEncryptedFixture(page, false)
+  await page.route("**/api/v1/me/vault/quick-unlock", (route) => route.fulfill({ json: { status: "enrolled", quick_unlock_id: "quick-1", profile_version: 1 } }))
+  await page.route("**/api/v1/me/vault/quick-unlock/assertion/options", (route) => route.fulfill({ json: { challenge_id: 1, challenge: "AQID", rpId: "127.0.0.1", userVerification: "required", allowCredentials: [{ type: "public-key", id: "BAUG", transports: ["hybrid", "internal"] }] } }))
+
+  // A reload locks the Vault.
+  await page.reload()
+  await page.getByRole("button", { name: "Quick Unlock", exact: true }).click()
+  await expect(page.getByRole("status").filter({ hasText: "Quick Unlock may need to be turned on again for this device" })).toBeVisible()
+  const request = await page.evaluate(() => {
+    const publicKey = (window as unknown as { quickUnlockRequest: { hints: string[]; allowCredentials: Array<{ transports: string[] }> } }).quickUnlockRequest
+    return { hints: publicKey.hints, transports: publicKey.allowCredentials.map((item) => item.transports) }
+  })
+  expect(request).toEqual({ hints: ["client-device"], transports: [["internal"]] })
 })

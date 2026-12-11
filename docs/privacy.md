@@ -106,6 +106,17 @@ recovery flow. Quick Unlock status is scoped
 to the current Budget device authorization and can be revoked from Privacy &
 Vault settings.
 
+Its passkey lives in the device's built-in authenticator (Touch ID, Face ID,
+Windows Hello). `lib/privacy/quick-unlock.ts` sends the WebAuthn hint
+`client-device` when creating and using it, and limits unlock to the
+`internal` transport, so browsers go straight to the fingerprint or face prompt
+and never offer a phone QR code, which could not hold this device's passkey.
+Browsers report "no passkey for this site on this device" the same way as a
+cancel, so after a cancelled Quick Unlock the lock screen suggests turning
+Quick Unlock on again for this device. In Chrome on a Mac the passkey may be
+stored in the Chrome profile, Google Password Manager, or iCloud Keychain; if
+Chrome later cannot reach it, re-enabling Quick Unlock creates a new one.
+
 The frontend must not log authentication material, complete API payloads,
 transaction descriptions or notes, income, Fund names or balances, Savings
 Plan data, session identifiers, Vault keys, Recovery Codes, or decrypted
