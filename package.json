@@ -31,6 +31,7 @@
     "test:pending-lifecycle": "node scripts/test-pending-lifecycle.cjs",
     "test:authority-operations": "node scripts/test-authority-operations.cjs",
     "test:quick-unlock-recent-auth": "node scripts/test-quick-unlock-recent-auth.cjs",
+    "test:unlock-grace": "node scripts/test-unlock-grace.cjs",
     "test:compatibility-audit": "node scripts/test-compatibility-audit.cjs",
     "test:encrypted-record-adapters": "node scripts/test-encrypted-record-adapters.cjs",
     "test:client-parity": "node scripts/client-parity-runner.cjs",

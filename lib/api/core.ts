@@ -46,7 +46,7 @@ export class ApiClientCore {
     }
   }
 
-  private async apiErrorFromResponse(response: Response): Promise<ApiError> {
+  private async apiErrorFromResponse(response: Response, notifyServerError = true): Promise<ApiError> {
     const requestId = response.headers.get("X-Request-ID") ?? undefined
 
     let message = `Request failed with status ${response.status}`
@@ -74,7 +74,7 @@ export class ApiClientCore {
     if (apiError.status === 401 && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent<ApiError>(GLOBAL_AUTH_ERROR_EVENT, { detail: apiError }))
     }
-    notifyGlobalApiError(apiError)
+    if (notifyServerError) notifyGlobalApiError(apiError)
     return apiError
   }
 
@@ -161,9 +161,15 @@ export class ApiClientCore {
     return text.includes("csrf")
   }
 
-  async request<T>(endpoint: string, options: RequestInit = {}, allowCsrfRetry = true): Promise<T> {
+  /**
+   * `suppressGlobalError` keeps a server failure out of the global error dialog.
+   * Use it only for background calls whose failure the caller handles silently.
+   * A 401 still signals the global auth handler.
+   */
+  async request<T>(endpoint: string, requestOptions: RequestInit & { suppressGlobalError?: boolean } = {}, allowCsrfRetry = true): Promise<T> {
     this.ensureCsrfTokenLoaded()
 
+    const { suppressGlobalError = false, ...options } = requestOptions
     const method = options.method || "GET"
     const headers: HeadersInit = {
       "Content-Type": "application/json",
@@ -180,11 +186,11 @@ export class ApiClientCore {
       if (response.status === 401) {
         this.setCsrfToken(null)
       }
-      const error = await this.apiErrorFromResponse(response)
+      const error = await this.apiErrorFromResponse(response, !suppressGlobalError)
       if (allowCsrfRetry && this.isCsrfFailure(error, method)) {
         try {
           await this.refreshCsrfToken(true)
-          return this.request<T>(endpoint, options, false)
+          return this.request<T>(endpoint, requestOptions, false)
         } catch {
           // Preserve the original write failure if token recovery also fails.
         }

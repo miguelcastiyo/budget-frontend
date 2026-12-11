@@ -63,7 +63,8 @@ export default function VaultDevicesPage() {
       setDevices((current) => current.filter((item) => item.id !== removeId))
       setRemoveId(null)
       if (result.current_device) {
-        authority.lock()
+        // This session was just revoked with the device; the server already ended its grace.
+        authority.lock({ endServerGrace: false })
         clearBudgetDeviceId()
         await auth.signOut()
       }

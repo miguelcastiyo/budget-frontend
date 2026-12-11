@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test"
 import { validateNewPassphrase } from "../../lib/privacy/vault-crypto"
 import { assertionOptionsForBrowser, extractPrfResult, registrationOptionsForBrowser } from "../../lib/privacy/quick-unlock"
 import { quickUnlockErrorMessage } from "../../lib/privacy/quick-unlock-ui"
+import { unwrapVaultKeyWithQuickUnlock, wrapVaultKeyForQuickUnlock } from "../../lib/privacy/quick-unlock"
+import { unwrapVaultKeyFromGrace, wrapVaultKeyForGrace } from "../../lib/privacy/unlock-grace"
+import { bytesToBase64Url } from "../../lib/privacy/encoding"
 
 test("new Vault passphrases reject trivial weak patterns while allowing strong choices", () => {
   expect(validateNewPassphrase("123456123456")).toContain("unique")
@@ -97,4 +100,39 @@ test("Quick Unlock wraps a temporary extractable copy while keeping the runtime 
   expect(result.runtimeExtractable).toBe(false)
   expect(result.runtimeWrapRejected).toBe(true)
   expect(result.temporaryWrapSucceeded).toBe(true)
+})
+
+test("unlock grace round-trips the Vault key as a non-extractable runtime key", async () => {
+  const vaultKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"])
+  const graceKey = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)))
+  const wrapped = await wrapVaultKeyForGrace(vaultKey, graceKey)
+  const runtime = await unwrapVaultKeyFromGrace(wrapped, graceKey)
+
+  expect(runtime.extractable).toBe(false)
+  expect(runtime.usages.sort()).toEqual(["decrypt", "encrypt"])
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, vaultKey, new TextEncoder().encode("grace"))
+  expect(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, runtime, ciphertext))).toBe("grace")
+  // The stored half alone reveals nothing: it is neither the raw key nor the grace key.
+  const raw = bytesToBase64Url(new Uint8Array(await crypto.subtle.exportKey("raw", vaultKey)))
+  expect(wrapped).not.toContain(raw)
+  expect(wrapped).not.toBe(graceKey)
+})
+
+test("unlock grace rejects a different grace key and malformed grace keys", async () => {
+  const vaultKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"])
+  const wrapped = await wrapVaultKeyForGrace(vaultKey, bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32))))
+  await expect(unwrapVaultKeyFromGrace(wrapped, bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32))))).rejects.toThrow("UNLOCK_GRACE_UNWRAP_FAILED")
+  await expect(wrapVaultKeyForGrace(vaultKey, bytesToBase64Url(new Uint8Array(16)))).rejects.toThrow("UNLOCK_GRACE_KEY_INVALID")
+})
+
+test("Quick Unlock unwraps an extractable copy only when asked, for wrapping it for unlock grace", async () => {
+  const vaultKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"])
+  const prf = crypto.getRandomValues(new Uint8Array(32)).buffer
+  const wrapped = await wrapVaultKeyForQuickUnlock(vaultKey, prf)
+  expect((await unwrapVaultKeyWithQuickUnlock(wrapped, prf)).extractable).toBe(false)
+  const extractable = await unwrapVaultKeyWithQuickUnlock(wrapped, prf, true)
+  expect(extractable.extractable).toBe(true)
+  const graceKey = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)))
+  expect((await unwrapVaultKeyFromGrace(await wrapVaultKeyForGrace(extractable, graceKey), graceKey)).extractable).toBe(false)
 })

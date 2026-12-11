@@ -1,8 +1,8 @@
 "use client"
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { useAuth } from "@/components/auth/auth-provider"
-import { apiClient } from "@/lib/api/client"
+import { ApiError, apiClient } from "@/lib/api/client"
 import { EncryptedFinancialAuthority } from "@/lib/privacy/encrypted-authority"
 import { VaultManager } from "@/lib/privacy/vault-manager"
 import { createPassphraseWrapper, createRecoveryWrapper, generateRecoverySecret, type VaultInitializationPayload } from "@/lib/privacy/vault-crypto"
@@ -25,7 +25,8 @@ import type { CsvImportPlan, CsvRow } from "@/lib/domain/financial/csv"
 import { materializeEncryptedRecurring, type RecurringMaterializationResult } from "@/lib/privacy/encrypted-authority/recurring-mutation"
 import { tagQuickPicksFromState, taxonomyFromState, transactionsPageFromState } from "@/lib/domain/financial/view-models"
 import { getLocalDateKey } from "@/lib/date-filters"
-import { enrollQuickUnlock as enrollQuickUnlockClient, quickUnlockCapability, resolveQuickUnlockCapability, unlockWithQuickUnlock as unlockWithQuickUnlockClient } from "@/lib/privacy/quick-unlock"
+import { enrollQuickUnlock as enrollQuickUnlockClient, quickUnlockCapability, resolveQuickUnlockCapability, unlockWithQuickUnlockKeys } from "@/lib/privacy/quick-unlock"
+import { UNLOCK_GRACE_ACTIVITY_INTERVAL_MS, clearStoredUnlockGrace, establishUnlockGrace, redeemStoredUnlockGrace } from "@/lib/privacy/unlock-grace"
 
 interface FinancialAuthorityContextValue {
   isVaultSetupRequired: boolean
@@ -37,7 +38,8 @@ interface FinancialAuthorityContextValue {
   unlockWithRecovery: (recoverySecret: string, newPassphrase: string) => Promise<void>
   changePassphrase: (newPassphrase: string) => Promise<void>
   rotateRecoverySecret: () => Promise<string>
-  lock: () => void
+  /** Locks now. Ends unlock grace on this device and, unless `endServerGrace` is false, on the server. */
+  lock: (options?: { endServerGrace?: boolean }) => void
   quickUnlockCapability: "supported" | "unsupported"
   quickUnlockStatus: "unknown" | "not_enrolled" | "enrolled"
   unlockWithQuickUnlock: () => Promise<void>
@@ -117,7 +119,7 @@ const zeroVersion = () => 0
 function unavailableFinancialOperation(): never { throw new Error("ENCRYPTED_AUTHORITY_LOCKED") }
 
 export function FinancialAuthorityProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, profile } = useAuth()
+  const { isAuthenticated, isLoading: isAuthLoading, profile } = useAuth()
   const [localPendingEnabled, setLocalPendingEnabled] = useState(false)
   const [rollout, setRollout] = useState<{ account: string; capture: boolean; recovery: boolean } | null>(null)
   const [isVaultSetupRequired, setIsVaultSetupRequired] = useState(false)
@@ -126,6 +128,11 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
   const [quickUnlockStatus, setQuickUnlockStatus] = useState<"unknown" | "not_enrolled" | "enrolled">("unknown")
   const [quickUnlockSupported, setQuickUnlockSupported] = useState(() => quickUnlockCapability().supported)
   const vaultManager = useMemo(() => new VaultManager(), [])
+  const [graceId, setGraceId] = useState<string | null>(null)
+  // Grace creation is async; these let a lock or a newer unlock invalidate a
+  // create that is still in flight.
+  const graceCreateSeq = useRef(0)
+  const graceEndSeq = useRef(0)
   const accountId = profile?.id == null ? "" : String(profile.id)
   const validRollout = isAuthenticated && rollout?.account === accountId ? rollout : null
   const captureEnabled = localPendingEnabled || Boolean(validRollout?.capture && validRollout.recovery)
@@ -163,12 +170,61 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     return () => { active = false }
   }, [])
 
+  const endLocalGrace = useCallback((graceIdToEnd?: string) => {
+    graceEndSeq.current += 1
+    setGraceId((current) => (graceIdToEnd === undefined || current === graceIdToEnd ? null : current))
+    void clearStoredUnlockGrace(graceIdToEnd)
+  }, [])
+
+  const bootstrapAuthority = useCallback(async (runtimeKey: CryptoKey, vaultId?: string) => {
+    const metadata = vaultId ? null : await apiClient.getVault()
+    const nextAuthority = new EncryptedFinancialAuthority(apiClient, runtimeKey, vaultId ?? metadata!.vault_id)
+    try { await nextAuthority.bootstrap() } catch (error) { vaultManager.lock(); throw error }
+    setAuthority(nextAuthority)
+  }, [vaultManager])
+
+  /**
+   * After a real unlock, best effort: wrap the Vault key for unlock grace and
+   * store only the wrapped copy. The extractable key is dropped once wrapped.
+   */
+  const startUnlockGrace = useCallback((extractableVaultKey: CryptoKey | null, vaultId: string) => {
+    if (!extractableVaultKey || !accountId) return
+    const createSeq = ++graceCreateSeq.current
+    const endSeq = graceEndSeq.current
+    void establishUnlockGrace(apiClient, { accountId, vaultId }, extractableVaultKey).then((createdGraceId) => {
+      if (createSeq !== graceCreateSeq.current) return void clearStoredUnlockGrace(createdGraceId)
+      if (endSeq !== graceEndSeq.current) {
+        // Locked or signed out while this grace was being created.
+        void clearStoredUnlockGrace(createdGraceId)
+        void apiClient.deleteUnlockGrace().catch(() => {})
+        return
+      }
+      setGraceId(createdGraceId)
+    }).catch(() => { /* Disabled on this server or unavailable: reloads use the normal lock screen. */ })
+  }, [accountId])
+
+  const reopenFromUnlockGrace = useCallback(async () => {
+    if (!accountId) return
+    const redeemed = await redeemStoredUnlockGrace(apiClient, accountId, async () => (await apiClient.getVault()).vault_id)
+    if (!redeemed) return
+    try {
+      await vaultManager.installRuntimeKey(redeemed.runtimeKey)
+      await bootstrapAuthority(redeemed.runtimeKey, redeemed.vaultId)
+      setGraceId(redeemed.graceId)
+    } catch {
+      vaultManager.lock()
+      endLocalGrace(redeemed.graceId)
+    }
+  }, [accountId, bootstrapAuthority, endLocalGrace, vaultManager])
+
   const refresh = useCallback(async () => {
     if (!isAuthenticated) {
       setIsVaultSetupRequired(false)
       setAuthority(null)
       setQuickUnlockStatus("unknown")
       vaultManager.lock()
+      // Signed out (not merely still loading auth): the device half must go.
+      if (!isAuthLoading) endLocalGrace()
       return
     }
     setIsLoading(true)
@@ -180,25 +236,16 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
         setAuthority(null)
         setQuickUnlockStatus("unknown")
         vaultManager.lock()
+        endLocalGrace()
       } else {
         try { setQuickUnlockStatus((await apiClient.getQuickUnlockStatus()).status) } catch { setQuickUnlockStatus("unknown") }
+        // A reloaded page reopens from unlock grace before the lock screen shows.
+        if (!vaultManager.getRuntimeKey()) await reopenFromUnlockGrace()
       }
     } finally {
       setIsLoading(false)
     }
-  }, [isAuthenticated, vaultManager])
-
-  const bootstrapAuthority = useCallback(async (runtimeKey: CryptoKey, vaultId?: string) => {
-    const metadata = vaultId ? null : await apiClient.getVault()
-    const nextAuthority = new EncryptedFinancialAuthority(apiClient, runtimeKey, vaultId ?? metadata!.vault_id)
-    try { await nextAuthority.bootstrap() } catch (error) { vaultManager.lock(); throw error }
-    setAuthority(nextAuthority)
-  }, [vaultManager])
-
-  const installAuthority = useCallback(async (runtimeKey: CryptoKey) => {
-    await vaultManager.installRuntimeKey(runtimeKey)
-    await bootstrapAuthority(runtimeKey)
-  }, [bootstrapAuthority, vaultManager])
+  }, [isAuthenticated, isAuthLoading, vaultManager, endLocalGrace, reopenFromUnlockGrace])
 
   const unlock = useCallback(async (passphrase: string) => {
     const status = await apiClient.getPrivacyStatus()
@@ -207,14 +254,24 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     const payload: VaultInitializationPayload = { crypto_profile_version: metadata.crypto_profile_version, passphrase_wrap: metadata.passphrase, recovery_wrap: metadata.recovery }
     const runtimeKey = await vaultManager.unlockWithPassphrase(passphrase, payload)
     await bootstrapAuthority(runtimeKey, metadata.vault_id)
-  }, [bootstrapAuthority, vaultManager])
+    startUnlockGrace(vaultManager.getQuickUnlockWrapKey(), metadata.vault_id)
+  }, [bootstrapAuthority, startUnlockGrace, vaultManager])
 
-  const lock = useCallback(() => { vaultManager.lock(); setAuthority(null) }, [vaultManager])
+  const lock = useCallback((options?: { endServerGrace?: boolean }) => {
+    endLocalGrace()
+    if (options?.endServerGrace !== false) void apiClient.deleteUnlockGrace().catch(() => {})
+    vaultManager.lock()
+    setAuthority(null)
+  }, [endLocalGrace, vaultManager])
 
   const unlockWithQuickUnlock = useCallback(async () => {
     if (isVaultSetupRequired || !quickUnlockSupported) throw new Error("QUICK_UNLOCK_UNSUPPORTED")
-    await installAuthority(await unlockWithQuickUnlockClient(apiClient))
-  }, [installAuthority, isVaultSetupRequired, quickUnlockSupported])
+    const { runtimeKey, extractableKey } = await unlockWithQuickUnlockKeys(apiClient)
+    const metadata = await apiClient.getVault()
+    await vaultManager.installRuntimeKey(runtimeKey)
+    await bootstrapAuthority(runtimeKey, metadata.vault_id)
+    startUnlockGrace(extractableKey, metadata.vault_id)
+  }, [bootstrapAuthority, isVaultSetupRequired, quickUnlockSupported, startUnlockGrace, vaultManager])
 
   const enrollQuickUnlock = useCallback(async () => {
     const runtimeKey = vaultManager.getRuntimeKey()
@@ -237,7 +294,9 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     if (!authority || !vaultManager.getRuntimeKey()) throw new Error("ENCRYPTED_AUTHORITY_LOCKED")
     if (!wrappingKey) throw new Error("VAULT_PASSPHRASE_UNLOCK_REQUIRED")
     await apiClient.replacePassphraseWrapper(await createPassphraseWrapper(wrappingKey, newPassphrase))
-  }, [authority, vaultManager])
+    // The server ends the grace when the passphrase wrapper changes.
+    endLocalGrace()
+  }, [authority, endLocalGrace, vaultManager])
 
   const unlockWithRecovery = useCallback(async (recoverySecret: string, newPassphrase: string) => {
     const status = await apiClient.getPrivacyStatus()
@@ -249,7 +308,8 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     if (!wrappingKey) throw new Error("VAULT_PASSPHRASE_UNLOCK_REQUIRED")
     await apiClient.replacePassphraseWrapper(await createPassphraseWrapper(wrappingKey, newPassphrase))
     await bootstrapAuthority(runtimeKey, metadata.vault_id)
-  }, [bootstrapAuthority, vaultManager])
+    startUnlockGrace(wrappingKey, metadata.vault_id)
+  }, [bootstrapAuthority, startUnlockGrace, vaultManager])
 
   const rotateRecoverySecret = useCallback(async () => {
     if (!authority || !vaultManager.getRuntimeKey()) throw new Error("ENCRYPTED_AUTHORITY_LOCKED")
@@ -257,8 +317,10 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     if (!wrappingKey) throw new Error("VAULT_PASSPHRASE_UNLOCK_REQUIRED")
     const secret = generateRecoverySecret()
     await apiClient.replaceRecoveryWrapper(await createRecoveryWrapper(wrappingKey, secret))
+    // The server ends the grace when the recovery wrapper changes.
+    endLocalGrace()
     return secret
-  }, [authority, vaultManager])
+  }, [authority, endLocalGrace, vaultManager])
 
   const operationDeps = useMemo<EncryptedOperationDependencies | null>(() => authority ? { authority, isAuthenticated } : null, [authority, isAuthenticated])
   const runEncrypted = useCallback(<T,>(operation: (deps: EncryptedOperationDependencies) => T): T => operationDeps ? operation(operationDeps) : unavailableFinancialOperation(), [operationDeps])
@@ -388,6 +450,24 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     replaceSavingsPlan: (month, request) => runEncrypted((deps) => replaceEncryptedSavingsPlan(deps, month, request)),
     ...closeoutOperations,
   }), [authority, authorityVersion, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, rotateRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
+
+  // Keep the grace alive only while the page is visible. iOS suspends timers in
+  // the background, which is what makes the server idle timeout measure time away.
+  useEffect(() => {
+    if (!graceId || !authority) return
+    let active = true
+    const sendActivity = () => {
+      if (document.visibilityState !== "visible") return
+      void apiClient.sendUnlockGraceActivity(graceId).catch((error) => {
+        // The Vault stays unlocked in memory; only the device half goes.
+        if (active && error instanceof ApiError && error.status === 404) endLocalGrace(graceId)
+      })
+    }
+    const onVisibilityChange = () => { if (document.visibilityState === "visible") sendActivity() }
+    const interval = window.setInterval(sendActivity, UNLOCK_GRACE_ACTIVITY_INTERVAL_MS)
+    document.addEventListener("visibilitychange", onVisibilityChange)
+    return () => { active = false; window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisibilityChange) }
+  }, [authority, endLocalGrace, graceId])
 
   useEffect(() => { void refresh(); return () => { vaultManager.lock() } }, [refresh, vaultManager])
 

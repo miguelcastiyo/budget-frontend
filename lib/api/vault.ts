@@ -2,6 +2,18 @@ import type { VaultMetadata } from "./types"
 import type { ApiClientCore } from "./core"
 import type { VaultInitializationPayload } from "../privacy/vault-crypto"
 
+/** Server half of the unlock-grace split key. `grace_key` is 32 bytes, Base64URL without padding. */
+export interface UnlockGraceGrant {
+  grace_id: string
+  grace_key: string
+  idle_timeout_seconds: number
+  expires_at: string
+}
+
+// Unlock-grace calls are best-effort background work: failures fall back to the
+// normal lock screen, so they never raise the global error dialog.
+const quiet = { suppressGlobalError: true } as const
+
 export function createVaultApi(core: ApiClientCore) {
   return {
     getVault: () => core.request<VaultMetadata>("/me/vault"),
@@ -14,5 +26,9 @@ export function createVaultApi(core: ApiClientCore) {
     getQuickUnlockStatus: () => core.request<{ status: "enrolled" | "not_enrolled"; quick_unlock_id: string | null; profile_version: 1 }>("/me/vault/quick-unlock"),
     completeQuickUnlockAssertion: (payload: Record<string, unknown>) => core.request<Record<string, unknown>>("/me/vault/quick-unlock/assertion/complete", { method: "POST", body: JSON.stringify(payload) }),
     revokeQuickUnlock: (quickUnlockId: string) => core.request<void>(`/me/vault/quick-unlock/${encodeURIComponent(quickUnlockId)}`, { method: "DELETE" }),
+    createUnlockGrace: () => core.request<UnlockGraceGrant>("/me/vault/unlock-grace", { method: "POST", body: "{}", ...quiet }),
+    redeemUnlockGrace: (graceId: string) => core.request<UnlockGraceGrant>(`/me/vault/unlock-grace/${encodeURIComponent(graceId)}/redeem`, { method: "POST", body: "{}", ...quiet }),
+    sendUnlockGraceActivity: (graceId: string) => core.request<void>(`/me/vault/unlock-grace/${encodeURIComponent(graceId)}/activity`, { method: "POST", body: "{}", ...quiet }),
+    deleteUnlockGrace: () => core.request<void>("/me/vault/unlock-grace", { method: "DELETE", ...quiet }),
   }
 }

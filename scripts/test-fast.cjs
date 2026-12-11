@@ -14,6 +14,7 @@ const checks = [
   ["Pending lifecycle", "test:pending-lifecycle"],
   ["Authority operations", "test:authority-operations"],
   ["Quick Unlock recent auth", "test:quick-unlock-recent-auth"],
+  ["Unlock grace", "test:unlock-grace"],
   ["Compatibility audit", "test:compatibility-audit"],
   ["Encrypted-record adapters", "test:encrypted-record-adapters"],
   ["Client parity", "test:client-parity"],

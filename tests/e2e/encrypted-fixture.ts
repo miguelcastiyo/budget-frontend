@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto"
 import { expect, type Locator, type Page } from "@playwright/test"
 
 export async function enterQuickCaptureAmount(form: Locator, amount: string) {
@@ -29,7 +30,23 @@ export async function openReview(page: Page) {
   await expect(page).toHaveURL(/\/review$/)
 }
 
-export async function setupEncryptedFixture(page: Page, capture: boolean) {
+export type UnlockGraceServer = {
+  /** Calls in order, e.g. "create", "redeem:<id>", "activity:<id>", "delete". */
+  calls: string[]
+  /** Server-side expiry (idle timeout, max age, session end): redeem and activity then answer 404. */
+  expire: () => void
+  /** The grace key the server issued last, to assert it never reaches device storage. */
+  lastGraceKey: () => string | null
+}
+
+/**
+ * `unlockGrace: true` mocks the unlock-grace endpoints. Without it they answer
+ * 404 like a server with the feature disabled.
+ */
+export async function setupEncryptedFixture(page: Page, capture: boolean, options: { unlockGrace?: boolean } = {}) {
+  const grace = { calls: [] as string[], current: null as { id: string; key: string } | null, lastKey: null as string | null, sequence: 0 }
+  const graceUnavailable = { status: 404, json: { error: { code: "UNLOCK_GRACE_UNAVAILABLE", message: "Unlock grace is unavailable." } } }
+  const graceBody = (current: { id: string; key: string }) => ({ grace_id: current.id, grace_key: current.key, idle_timeout_seconds: 600, expires_at: "2099-01-01T00:00:00Z" })
   let metadata: Record<string, unknown> | null = null
   let sequence = 0
   const records: Record<string, unknown>[] = []
@@ -47,6 +64,22 @@ export async function setupEncryptedFixture(page: Page, capture: boolean) {
     if (pathname === "/api/v1/me/setup-status") return route.fulfill({ json: { budget_profile_complete: false, onboarding_dismissed: true, setup_tasks: [] } })
     if (pathname === "/api/v1/me/privacy") return route.fulfill({ json: { financial_privacy_state: metadata ? "encrypted" : "vault_setup_required" } })
     if (pathname === "/api/v1/me/vault/quick-unlock") return route.fulfill({ json: { status: "not_enrolled" } })
+    if (pathname.startsWith("/api/v1/me/vault/unlock-grace")) {
+      if (!options.unlockGrace) return route.fulfill(graceUnavailable)
+      const [, graceId, action] = pathname.slice("/api/v1/me/vault/unlock-grace".length).split("/")
+      if (!graceId && req.method() === "POST") {
+        grace.calls.push("create")
+        grace.current = { id: `grace-${++grace.sequence}`, key: randomBytes(32).toString("base64url") }
+        grace.lastKey = grace.current.key
+        return route.fulfill({ status: 201, json: graceBody(grace.current) })
+      }
+      if (!graceId && req.method() === "DELETE") { grace.calls.push("delete"); grace.current = null; return route.fulfill({ status: 204 }) }
+      grace.calls.push(`${action}:${graceId}`)
+      if (!grace.current || grace.current.id !== graceId) return route.fulfill(graceUnavailable)
+      if (action === "redeem") return route.fulfill({ json: graceBody(grace.current) })
+      if (action === "activity") return route.fulfill({ status: 204 })
+      return route.fulfill(graceUnavailable)
+    }
     if (pathname === "/api/v1/me/vault" && req.method() === "POST") {
       const body = req.postDataJSON()
       metadata = { vault_id: "test-vault", crypto_profile_version: body.crypto_profile_version, passphrase: body.passphrase_wrap, recovery: body.recovery_wrap }
@@ -101,5 +134,6 @@ export async function setupEncryptedFixture(page: Page, capture: boolean) {
   await page.getByLabel("Vault passphrase", { exact: true }).fill("test v2 vault password 2026")
   await page.getByRole("button", { name: "Unlock Vault" }).click()
   await expect(page.getByRole("link", { name: "Overview", exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 20000 })
-  return { records, bodies, failNext: (count: number) => { failRequests = count }, failBeforeNext: (count: number) => { failBeforeCommit = count } }
+  const unlockGrace: UnlockGraceServer = { calls: grace.calls, expire: () => { grace.current = null }, lastGraceKey: () => grace.lastKey }
+  return { records, bodies, unlockGrace, failNext: (count: number) => { failRequests = count }, failBeforeNext: (count: number) => { failBeforeCommit = count } }
 }

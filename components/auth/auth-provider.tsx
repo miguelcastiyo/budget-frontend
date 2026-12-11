@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useTheme } from "next-themes"
 import { ApiError, apiClient, GLOBAL_AUTH_ERROR_EVENT } from "@/lib/api/client"
 import { clearTransactionViewStates } from "@/lib/transaction-view-state"
+import { clearStoredUnlockGrace } from "@/lib/privacy/unlock-grace"
 import type { AuthMethod, AuthUser, Profile, SetupStatus, ThemePreference } from "@/lib/api/types"
 
 interface AuthContextValue {
@@ -143,6 +144,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const handleGlobalAuthError = () => {
+      // The session is gone, so its unlock grace is too; drop the device half.
+      void clearStoredUnlockGrace()
       clearTransactionViewStates()
       setProfile(null)
       setSetupStatus(null)
@@ -161,6 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw error
       }
     } finally {
+      void clearStoredUnlockGrace()
       clearTransactionViewStates()
       setProfile(null)
       setSetupStatus(null)

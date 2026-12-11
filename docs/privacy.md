@@ -37,12 +37,16 @@ legacy financial mutations cannot bypass the privacy boundary.
    the same Vault key.
 5. Passphrase and Recovery Code rotation replace only the selected wrapper.
 6. Locking clears the runtime key and removes the active encrypted authority.
+   Privacy & Vault settings has **Lock now**, which also ends unlock grace on
+   the device and the server.
 
 The provider locks during unauthenticated state, provider unmount, failed
 unlock/bootstrap, and explicit sign-out/lock flows. Raw secrets are cleared
 from the relevant form state after successful operations. The encrypted
 record store is an in-memory `Map`; it is not persisted to localStorage,
-sessionStorage, IndexedDB, Cache Storage, or a service-worker cache.
+sessionStorage, IndexedDB, Cache Storage, or a service-worker cache. The only
+Vault material written to the device is the unlock-grace wrapped key described
+below.
 
 ## Client financial authority
 
@@ -95,9 +99,10 @@ verification to recover the existing Vault key locally. It does not create an
 account session, replace the Vault passphrase or Recovery Code, change the
 financial encryption format, or persist the decrypted Vault key.
 
-Runtime destruction or refresh still leaves the Vault locked. An approved
-unlock method is then required: Quick Unlock when enrolled and available, the
-Vault passphrase, or the existing recovery flow. Quick Unlock status is scoped
+Runtime destruction or refresh leaves the Vault locked unless unlock grace
+reopens it (below). Otherwise an approved unlock method is required: Quick
+Unlock when enrolled and available, the Vault passphrase, or the existing
+recovery flow. Quick Unlock status is scoped
 to the current Budget device authorization and can be revoked from Privacy &
 Vault settings.
 
@@ -105,6 +110,47 @@ The frontend must not log authentication material, complete API payloads,
 transaction descriptions or notes, income, Fund names or balances, Savings
 Plan data, session identifiers, Vault keys, Recovery Codes, or decrypted
 financial records.
+
+## Unlock grace
+
+iOS often discards a backgrounded home-screen web app, so returning after a few
+seconds reloads the page and loses the in-memory Vault key. Unlock grace lets a
+reloaded page reopen the Vault without unlocking again, if the user was away
+for less than the server's idle timeout (default 10 minutes) and the last real
+unlock was less than its maximum age ago (default 12 hours).
+
+It is a split key (`lib/privacy/unlock-grace.ts`):
+
+- After a successful passphrase, Recovery Code, or Quick Unlock unlock, the
+  client asks the server for a per-session `grace_key`, wraps the Vault key with
+  it (AES-KW), stores `{account_id, vault_id, grace_id, wrapped_vault_key}` in
+  IndexedDB (`budget-vault` / `unlock-grace`), and discards `grace_key`.
+  Wrapping needs an extractable copy of the Vault key for that one call: the
+  passphrase and recovery paths already hold one in `VaultManager`; Quick Unlock
+  unwraps a one-time extractable copy that is dropped after wrapping.
+- On page load, before the lock screen, the provider redeems the stored grace.
+  The server returns `grace_key` only for the same live session within the idle
+  timeout and maximum age, judged by its own clock. The client unwraps a
+  non-extractable runtime key and bootstraps as usual. A refusal, a mismatched
+  account or Vault, an unwrap failure, or any other error removes the stored
+  grace and shows the normal lock screen.
+- While the page is visible, the client reports activity every 60 seconds and
+  when the page becomes visible. It sends nothing while hidden, so the idle
+  timeout measures time away. A refused activity removes the stored grace; the
+  Vault stays unlocked in memory until the page goes away.
+
+The device never stores `grace_key` and the server never receives the wrapped
+Vault key, so neither half alone recovers the Vault key. The device half is
+removed on Lock now, sign-out, session loss (401), account switch, and Vault
+passphrase or Recovery Code replacement; Lock now also ends the server grace.
+Sign-out, device removal, password reset, account deletion, and session expiry
+end it on the server.
+
+Trade-off: within the window, someone holding the unlocked, signed-in device can
+reopen the Vault without Quick Unlock. That is the same exposure as the page
+still being in memory. If the server has the feature disabled, creation fails
+silently and reloads use the normal lock screen. Grace calls never raise the
+global error dialog.
 
 ## Recovery and cross-device behavior
 

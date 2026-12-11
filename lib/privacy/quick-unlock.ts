@@ -98,10 +98,10 @@ export async function wrapVaultKeyForQuickUnlock(wrappingVaultKey: CryptoKey, pr
   return bytesToBase64Url(new Uint8Array(wrapped))
 }
 
-export async function unwrapVaultKeyWithQuickUnlock(wrapped: string, prfOutput: ArrayBuffer): Promise<CryptoKey> {
+export async function unwrapVaultKeyWithQuickUnlock(wrapped: string, prfOutput: ArrayBuffer, extractable = false): Promise<CryptoKey> {
   try {
     const key = await deriveQuickUnlockKey(prfOutput)
-    return await crypto.subtle.unwrapKey("raw", base64UrlToBytes(wrapped), key, "AES-KW", vaultKeyAlgorithm, false, ["encrypt", "decrypt"])
+    return await crypto.subtle.unwrapKey("raw", base64UrlToBytes(wrapped), key, "AES-KW", vaultKeyAlgorithm, extractable, ["encrypt", "decrypt"])
   } catch {
     throw new Error("QUICK_UNLOCK_UNWRAP_FAILED")
   }
@@ -137,6 +137,15 @@ export async function enrollQuickUnlock(api: QuickUnlockApi, wrappingVaultKey: C
 }
 
 export async function unlockWithQuickUnlock(api: QuickUnlockApi, runtimeVaultKey?: CryptoKey): Promise<CryptoKey> {
+  return (await unlockWithQuickUnlockKeys(api, runtimeVaultKey)).runtimeKey
+}
+
+/**
+ * Quick Unlock that also returns a one-time extractable copy of the Vault key,
+ * for wrapping it for unlock grace. Callers must drop `extractableKey` as soon
+ * as that wrap is done; only `runtimeKey` may be kept.
+ */
+export async function unlockWithQuickUnlockKeys(api: QuickUnlockApi, runtimeVaultKey?: CryptoKey): Promise<{ runtimeKey: CryptoKey; extractableKey: CryptoKey }> {
   const options = await api.getQuickUnlockAssertionOptions()
   const credential = await navigator.credentials.get(quickUnlockAssertionCredentialOptions(options))
   if (!(credential instanceof PublicKeyCredential)) throw new Error("QUICK_UNLOCK_ASSERTION_FAILED")
@@ -145,5 +154,9 @@ export async function unlockWithQuickUnlock(api: QuickUnlockApi, runtimeVaultKey
   const assertionPayload: Record<string, unknown> = { challenge_id: options.challenge_id, credential: serializeAssertionCredential(credential) }
   if (runtimeVaultKey) assertionPayload.wrapped_vault_key = await wrapVaultKeyForQuickUnlock(runtimeVaultKey, prfOutput)
   const result = await api.completeQuickUnlockAssertion(assertionPayload)
-  return unwrapVaultKeyWithQuickUnlock(result.wrapped_vault_key, prfOutput)
+  const [runtimeKey, extractableKey] = await Promise.all([
+    unwrapVaultKeyWithQuickUnlock(result.wrapped_vault_key, prfOutput),
+    unwrapVaultKeyWithQuickUnlock(result.wrapped_vault_key, prfOutput, true),
+  ])
+  return { runtimeKey, extractableKey }
 }

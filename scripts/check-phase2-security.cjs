@@ -25,6 +25,7 @@ const forbidden = [
   /postMessage\s*\(/,
   /serviceWorker/,
   /localStorage\.(setItem|getItem)\([^)]*(?:passphrase|recovery|vault|crypto|wrapped)/i,
+  /(?:localStorage|sessionStorage)\.(setItem|getItem)\([^)]*grace/i,
 ]
 const findings = forbidden.filter((pattern) => pattern.test(text)).map(String)
 if (findings.length) {
