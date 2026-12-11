@@ -1120,7 +1120,7 @@ function AllocationEditorRow({
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor={`allocation-fund-${allocation.id}`}>Fund</Label>
               <Button variant="ghost" size="sm" className="h-auto px-0 text-sm" asChild>
-                <Link href="/insights/funds?create=1">Create new fund</Link>
+                <Link href="/funds?create=1">Create new fund</Link>
               </Button>
             </div>
             <select

@@ -19,10 +19,13 @@ export function FundDialog({
   fund,
   onOpenChange,
   onSaved,
+  initialName = "",
 }: {
   open: boolean
   mode: FundActionMode
   fund: FundListItem | FundDetail | null
+  /** Prefills the name when creating, from the quick-start buttons. */
+  initialName?: string
   onOpenChange: (open: boolean) => void
   onSaved: () => void
 }) {
@@ -33,10 +36,10 @@ export function FundDialog({
 
   useEffect(() => {
     if (open) {
-      setValues(getFundFormState(fund))
+      setValues(fund ? getFundFormState(fund) : { ...getFundFormState(null), name: initialName })
       setError(null)
     }
-  }, [open, fund])
+  }, [open, fund, initialName])
 
   const submit = async () => {
     if (!values.name.trim()) {

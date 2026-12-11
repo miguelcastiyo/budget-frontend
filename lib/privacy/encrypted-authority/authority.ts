@@ -121,8 +121,27 @@ export class EncryptedFinancialAuthority {
     if (!this.pendingAllowed("finalize")) throw new Error("PENDING_TRANSACTION_WRITES_DISABLED")
     const pending = this.store.get(pendingId)
     const transactionId = await createDeterministicEncryptedRecordId(`pending-finalization:v1:${pendingId}`)
-    if (pending?.family !== "pending_transaction" || diff.updates.length || diff.tombstones.length !== 1 || diff.tombstones[0].id !== pendingId || diff.creates.length !== 1 || diff.creates[0].family !== "transaction" || diff.creates[0].id !== transactionId || diff.creates[0].data.pending_transaction_id !== pendingId) throw new Error("PENDING_BATCH_INVALID")
+    if (pending?.family !== "pending_transaction" || diff.tombstones.length !== 1 || diff.tombstones[0].id !== pendingId || diff.creates.length < 1 || diff.creates.length > 2) throw new Error("PENDING_BATCH_INVALID")
+    const transaction = diff.creates.find((record) => record.family === "transaction")
+    if (!transaction || transaction.id !== transactionId || transaction.data.pending_transaction_id !== pendingId) throw new Error("PENDING_BATCH_INVALID")
+    if (diff.creates.length === 1 ? diff.updates.length !== 0 : !this.pendingFundContribution(diff, transaction, pendingId, await createDeterministicEncryptedRecordId(`pending-finalization-fund:v1:${pendingId}`))) throw new Error("PENDING_BATCH_INVALID")
     return this.prepareScopedDiff(diff, "finalize", undefined, { expectedRevisionOverrides: { [pendingId]: expectedRevision } })
+  }
+
+  /**
+   * A Savings capture can go to a fund when finalized: besides the transaction, the batch may
+   * create one contribution entry linked to it (with its own deterministic id) and carry the
+   * active fund, unchanged, as the compare-and-swap boundary. Nothing else.
+   */
+  private pendingFundContribution(diff: SourceMutationDiff, transaction: SourceMutationDiff["creates"][number], pendingId: string, entryId: string): boolean {
+    const entry = diff.creates.find((record) => record !== transaction)
+    if (!entry) return false
+    const fundUpdate = diff.updates[0]
+    const fund = fundUpdate ? this.store.get(fundUpdate.id) : undefined
+    return entry.family === "fund_ledger_entry" && entry.id === entryId && entry.data.source_transaction_id === transaction.id && entry.data.source_type === "transaction" && entry.data.direction === "in" && entry.data.entry_type === "contribution"
+      && entry.data.amount_cents === transaction.data.amount_cents && transaction.data.category === "savings" && transaction.data.pending_transaction_id === pendingId
+      && diff.updates.length === 1 && fund?.family === "fund" && fundUpdate.family === "fund" && String(fund.data.id ?? fund.sourceId) === entry.data.fund_id
+      && (fund.data.status ?? "active") === "active" && fund.data.is_deleted !== true && JSON.stringify(fundUpdate.data) === JSON.stringify(fund.data)
   }
 
   /** Deletes one pending capture, for duplicates and mistakes. Allowed whenever Review recovery is on, like finalize. */

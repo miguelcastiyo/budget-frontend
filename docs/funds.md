@@ -3,173 +3,86 @@
 Status: Active  
 Last reviewed: 2026-12-11
 
-## UX Overview
-
-Funds is the dedicated savings-goals and reserved-money surface.
-
-Product rule: a Fund is a container for intentionally saved money. A Goal is an optional property of a Fund and is determined by the presence of `goal_amount`.
-
-It covers:
-
-- fund overview
-- fund detail
-- create and edit fund flows
-- archive and restore
-- manual add-money and use-money flows
-- fund-only ledger entries
-- savings-transaction creation during a contribution
-- linking an existing savings transaction to a fund contribution
-- closeout allocations into active funds
-
-Funds is reachable from:
-
-- `Dashboard` via the compact Funds card
-- `Insights` via the Funds notebook card
-- direct routes under `/insights/funds`
+A fund holds money saved for one thing. A goal is optional: a fund with a `goal_amount` is a goal, one without is open-ended. The balance is the sum of the fund's ledger entries.
 
 ## Routes
 
-- `/insights/funds`
-- `/insights/funds/[fundId]`
+- `/funds`: the list. `?create=1` opens the create dialog (the closeout tray links here); `?view=archived` lists archived funds.
+- `/funds/[fundId]`: one fund.
+- Old addresses redirect with a 307 in `next.config.mjs`: `/insights/funds` → `/funds`, `/insights/funds/:fundId` → `/funds/:fundId`, and `/funds/savings-plan` → `/funds` (the plan is a sheet now). Query strings carry over.
 
-The app keeps Funds under Insights instead of Settings so it reads as an active money-management workflow, not configuration.
+Funds is reached from the Funds row on Overview and the Funds link row on Insights. Overview stays the active tab in the bottom nav and header on `/funds` pages.
+
+## Funds list
+
+- Header: "Funds" and a New fund button.
+- **Total in funds**: the total of active funds, then the current month's Savings budget: "$X of $Y to save", a bar, what is still to put away, and **Plan**, which opens the plan sheet. With no Savings budget for the month it says so and links to Set budget.
+- **Goals**: goal funds sorted by target month (none last). Each row shows balance of goal, a bar, and a status line. When this month has a plan for the fund, the bar carries a marker at where the balance would be once the plan is saved (hidden at 0% or once the goal is reached).
+- **Open-ended**: funds without a goal, with their balance and this month's plan.
+- **Archived · N** links to the archived view.
+- Empty state: "Give your savings a job", one-tap starters (Emergency fund and others in `QUICK_START_FUNDS`) that open the create dialog with the name filled in, and New fund.
+
+## Pace
+
+`fundPace` in `lib/domain/financial/funds.ts` gives each goal fund a status:
+
+- `open_ended`: no goal. `no_target`: a goal without a target month. `reached`: balance at or above the goal.
+- `on_track` or `behind`. The pace line runs from the 1st of the month of the fund's first entry to the end of the target month. It is checked at the start of the current month, so a fund is never behind in the month it starts. Behind means at least $1 short; the gap is rounded up to whole dollars.
+- `neededPerMonthCents`: what is left of the goal divided by the months left, this month included, rounded up to whole dollars. `finishMonth`: when this month's plan would reach the goal if kept up.
+
+`fund-copy.ts` turns this into the sentences on the screens, for example "At $300 a month you reach $6,000 in April 2027." or "Save $215 a month to reach $6,000 by June 2027."
+
+## Fund page
+
+- Back link to Funds, and a "Fund options for <name>" menu: Edit fund, Archive fund or Restore fund.
+- **Balance**: name (Archived badge when archived), balance, "of $goal goal · N%", a bar, a status with the pace sentence, and Add money and Use money (disabled while archived).
+- **This month** (active funds): "$X of $Y planned" with Change, or "$X added · nothing planned" with Plan. Both open the plan sheet. The starting balance doesn't count as added.
+- **Activity**: every entry, newest first. Entries made from a transaction show the transaction's description and "Savings transaction" or "counted as spending", with a link icon; closeout entries read "November leftover" with "from closing November"; the rest say "fund only". Manual, starting-balance and correction entries have an "Entry actions" menu (edit, delete). Entries made from a transaction or a closeout change with their source and have no menu.
+
+## Add money and Use money
+
+One sheet (`fund-entry-dialog.tsx`), titled with the fund and its balance.
+
+- **Count it in <Month>’s budget** (Add) or **Count it as spending** (Use) is on by default.
+  - Add, counted: saves a Savings transaction "<Fund> transfer" and a fund entry linked to it, in one write. The tag starts on the tag of the latest Savings transaction (`lastTagFor`); with no tags, a "Tag" field (default "Savings") creates one on save.
+  - Use, counted: saves a Needs or Wants transaction (Category rail, tag rail, "What was it for?", note "Paid from <fund>") and a linked withdrawal entry, in one write (`prepareFundSpending`).
+  - Off: a fund-only entry; only the fund changes.
+- **Already logged it? Pick the transaction** (Add only) lists Savings transactions not yet in a fund and links the chosen one.
+- The save button names the action: "Add $75", "Use $40", "Link transaction". Editing an entry uses "Save changes".
+
+## Fund row in the transaction sheet
+
+When the category is Savings and active funds exist, the Add and Edit transaction sheet shows a **Fund** rail ("No fund" plus each active fund), with a line such as "Adds $200 to Emergency fund ($0 → $200).".
+
+- New transactions start on the last fund picked on this device (`localStorage` key `budget.add-sheet-fund`; only the fund's id is stored).
+- Saving with a fund writes the transaction and its fund entry together (`createEncryptedTransaction` with `fund_id`). Editing can move the money to another fund or take it out (`fundLinkChange`). A "future" recurring-scope edit doesn't change funds.
+- Review's Details tray has the same row for Savings captures; filing writes the transaction and the fund entry together (see `docs/review.md`).
+- Spending paid from a fund keeps its fund. Its edit sheet shows "Paid from <fund>" instead of the rail, and it must stay in Needs or Wants.
+
+## Plan sheet
+
+`plan-sheet.tsx`, opened from the list's Plan and the fund page's Plan or Change. It plans the current month only.
+
+- **Savings budget**: "$X of $Y assigned" with a bar and what is left. Unassigned savings stays in the budget.
+- One row per active fund (earliest target month first) with its need ("Needs $215 a month for Jun 2027", "No target month", "No goal", "Goal reached", "Target month passed"), − and + buttons that step by $25, and a typed amount. A warning dot marks funds planned below their need.
+- **Split it for me** (`splitSavings` in `lib/domain/financial/savings.ts`): covers each fund's need in order until the budget runs out, then spreads the remaining whole dollars evenly, extra dollars to the first funds.
+- Over the budget, the sheet shows "$N over your <Month> Savings budget" and Save plan is disabled. Without a Savings budget it links to Set budget; a closed month is read-only.
+- A plan is a target. It never moves money.
+
+## Closeout
+
+The month closeout tray can assign leftover money to an active fund (`allocation_type: "fund"` with `fund_id`) and links "Create new fund" to `/funds?create=1`. Those entries appear in Activity as "<Month> leftover".
 
 ## Code
 
-- `app/insights/funds/page.tsx` and `app/insights/funds/[fundId]/page.tsx` render the pages; `app/funds/savings-plan/page.tsx` renders the Savings Plan.
-- `app/funds/_components/`: `funds-overview-page`, `fund-list-card`, `fund-detail-page`, `fund-ledger`, `fund-dialog` (create and edit), `fund-target-month-picker`, `fund-entry-dialog` (Add money, Use money, edit entry), `savings-plan`, and `fund-shell` (header and bottom nav).
-- `app/funds/_lib/fund-view.ts`: pure helpers for money parsing, presentation state and grouping, entry labels, the balance breakdown, and dialog form state and payloads.
-- `app/funds/_lib/fund-actions.ts`: archive or restore a fund, and delete an entry.
-- Domain and records: `lib/domain/financial/funds.ts`, `lib/privacy/encrypted-authority/fund-operations.ts`, `lib/privacy/encrypted-authority/savings-plan-operations.ts`.
-
-## Data Sources
-
-Primary endpoints:
-
-```text
-GET /me/funds
-POST /me/funds
-GET /me/funds/{fund_id}
-PATCH /me/funds/{fund_id}
-POST /me/funds/{fund_id}/archive
-POST /me/funds/{fund_id}/restore
-GET /me/funds/{fund_id}/entries
-POST /me/funds/{fund_id}/entries
-PATCH /me/funds/{fund_id}/entries/{entry_id}
-DELETE /me/funds/{fund_id}/entries/{entry_id}
-GET /me/funds/closeout-summary?year=YYYY
-```
-
-Supporting endpoints:
-
-```text
-GET /me/tags
-GET /me/cards
-GET /me/transactions?categories=savings
-```
-
-## Overview Page
-
-The overview page shows:
-
-- total balance across active funds
-- active fund state summary
-- yearly closeout contributions
-- filter chips for `active` and `archived`
-- per-fund cards with progress, target month, remaining amount, and contribution count
-
-Fund cards use full-card navigation to the fund detail route. Management actions stay secondary in the overflow menu, currently `Edit fund` plus archive or restore depending on fund status. Goal badges and progress UI are derived from `goal_amount`; open-ended Funds do not expose legacy type labels or goal placeholders.
-
-Active funds are grouped by frontend-derived presentation state, with no persisted lifecycle state:
-
-- no goal amount -> Open-ended
-- goal amount and balance at or below zero -> Not started
-- goal amount and balance between zero and the goal -> In progress
-- goal amount and balance at or above the goal -> Goal reached
-
-`Not started` and `In progress` funds render together under `In progress`, sorted by target month when present. `Open-ended` and `Goals reached` render as separate sections only when those states exist. Archived funds keep the existing archived view and are not grouped by presentation state.
-
-Goal reached is not the same as Archived. A reached goal remains active until the user explicitly archives it, and spending money below the goal automatically returns it to the in-progress presentation state.
-
-The overview sidebar is supporting context rather than a dashboard card. It presents compact active-fund totals and separates month-closeout context with a thin divider. Closeout copy is conditional: zero year-to-date closeout contributions says there are no closeout contributions yet, while non-zero totals say the money moved into funds from closed months.
-
-On mobile, `At a glance` is compact inline context instead of mirroring the desktop sidebar. Month Closeouts is also rendered as an inline section with a divider rather than a full card, and the page shell keeps explicit bottom padding so content clears the fixed bottom navigation.
-
-Create and edit fund dialogs no longer expose Fund Type. The form is goal-first: name, optional Savings Goal, optional Target Month, create-only Starting Balance, then optional Notes. Goal Amount is always visible and optional; blank or zero values create an open-ended Fund, while a positive value creates a goal Fund. Starting Balance is secondary and represents money already set aside before the Fund is created.
-
-Target Month belongs to the Savings Goal section. It is disabled until Goal Amount is positive, is cleared when Goal Amount is cleared, and is only sent when `goal_amount` exists. The target month picker uses app-native controls instead of free-form `YYYY-MM` typing.
-
-If no funds exist, the empty state drives the user into `Create fund`.
-
-## Fund Detail
-
-The detail page shows:
-
-- `Add money` and `Use money` actions for active funds
-- a strong fund summary card with name, optional `Goal` badge, optional notes preview, saved balance, and primary actions
-- goal amount, progress, remaining amount, and target month only when `goal_amount` exists
-- a balance breakdown section with non-zero source totals and an explicit current balance row
-- a full, flattened ledger list as the primary activity history
-
-Fund management actions are secondary and live in the summary overflow menu: `Edit fund` plus archive or restore depending on status. Open-ended funds do not show a goal badge, goal placeholder, progress bar, remaining amount, or target month.
-
-The previous standalone Closeout Summary card was removed. Closeout totals now appear only as part of Balance Breakdown and closeout-linked activity appears in the ledger.
-
-Balance Breakdown uses derived source totals with user-facing labels: Starting balance, Contributions, Withdrawals, Month closeouts, Corrections, and Current balance. Zero-value source rows are hidden by default, and the ledger entry count does not appear in this section.
-
-Ledger entries render as flat rows directly on the page background on mobile, with subtle dividers instead of nested cards. The Ledger heading owns the entry count and uses compact helper text. Editable ledger actions are intentionally limited to manual, starting-balance, and correction entries and are exposed through each row's overflow menu. Transaction-linked and closeout-linked entries stay source-of-truth driven and do not expose edit/delete actions from the fund detail screen.
-
-The Funds shell uses bottom-navigation-safe page padding on mobile so the Ledger heading, rows, row overflow menus, and final content can scroll fully above the fixed bottom navigation and safe-area inset.
-
-## Entry Flows
-
-Supported contribution tracking modes:
-
-- `fund_only`
-- `create_transaction`
-- `link_existing_transaction`
-
-`Use money` currently stays fund-only and creates an outflow ledger entry without manufacturing a transaction.
-
-When creating a savings transaction from the fund dialog, the frontend collects:
-
-- expense label
-- tag
-- optional card
-- optional note
-
-When linking an existing transaction, the picker only lists savings-category transactions from the current month query window.
-
-## Closeout Integration
-
-Month closeout allocation editing now supports `allocation_type: "fund"` and sends `fund_id` in the payload.
-
-The closeout tray:
-
-- loads active funds for the picker
-- requires a fund selection for fund allocations
-- shows the linked fund name in the saved ledger
-- provides a `Create new fund` jump to `/insights/funds?create=1`
+- Routes: `app/funds/page.tsx`, `app/funds/[fundId]/page.tsx`.
+- `app/funds/_components/`: `funds-list-page`, `fund-detail-page`, `fund-parts` (card, section, goal bar, status), `fund-dialog` (create and edit), `fund-target-month-picker`, `fund-entry-dialog`, `plan-sheet`, `fund-shell`.
+- `app/funds/_lib/fund-copy.ts`: money and month formatting, row and entry views, and the pace sentences. `fund-view.ts`: amount parsing, sorting, entry form state and payloads, `lastTagFor`. `fund-actions.ts`: archive, restore, delete entry.
+- `components/budget/transaction-fund-field.tsx`: the Fund row and `useTransactionFund`.
+- Domain and records: `lib/domain/financial/funds.ts` (`fundPace`), `lib/domain/financial/savings.ts` (`splitSavings`), `lib/privacy/encrypted-authority/fund-operations.ts` (`prepareFundSpending`, `transactionFundLink`), `transaction-operations.ts` (fund links on transactions), `savings-plan-operations.ts`.
 
 ## Tests
 
-- Fast check `npm run test:funds` (`scripts/test-funds.cjs`) covers `fund-view.ts`.
-- Browser spec `tests/e2e/funds.spec.ts` (in `test:e2e:ui`): the empty state; grouping goal and open-ended funds; archive, restore and edit; Add money as fund only, with a new Savings transaction and by linking one; Use money; editing and deleting an entry; and that linked entries have no edit or delete actions.
-
-## QA Checklist
-
-- Create a fund with and without a goal amount.
-- Create a fund with a starting balance.
-- Create a fund without choosing a type.
-- Edit a fund name, goal, target month, and notes.
-- Add and remove a savings goal on an existing fund without changing its contribution history.
-- Archive and restore a fund.
-- Add money with `fund_only`.
-- Add money with `create_transaction`.
-- Add money with `link_existing_transaction`.
-- Use money from a fund.
-- Edit a manual ledger entry.
-- Delete a manual ledger entry.
-- Confirm transaction-linked and closeout-linked entries do not show edit/delete controls.
-- Allocate closeout surplus to a fund and confirm it appears in the fund ledger.
-- Open `/insights/funds?create=1` and confirm the create dialog opens directly.
+- `npm run test:funds` (`scripts/test-funds.cjs`): pace, the screen sentences, entry views, payloads, `lastTagFor`, `splitSavings`.
+- `npm run test:authority-operations`: fund spending, and creating, keeping, moving and removing a transaction's fund.
+- `tests/e2e/funds.spec.ts` (in `test:e2e:ui`): the redirects; the list (empty state, goals and open-ended, archive, restore, edit); the fund page (every Add and Use mode, balance and pace copy, editing and deleting entries); the Fund row in the transaction sheet; the plan sheet. `tests/e2e/review.spec.ts` covers filing a capture into a fund; `test:pending-rollout` and `test:pending-lifecycle` cover the finalize batch.

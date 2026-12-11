@@ -36,14 +36,16 @@ export function Header() {
         <div className="flex-1">
           <nav className="hidden lg:flex items-center gap-1">
             {(reviewEnabled ? [...navItems.slice(0, 2), { href: "/review", icon: ListChecks, label: "Review" }, ...navItems.slice(2)] : navItems).map((item) => {
-              const isActive = pathname === item.href || 
-                (item.href !== "/" && pathname.startsWith(item.href))
+              const isActive = pathname === item.href ||
+                (item.href !== "/" && pathname.startsWith(item.href)) ||
+                (item.href === "/" && (pathname === "/funds" || pathname.startsWith("/funds/")))
               const href = item.href === "/transactions" ? transactionsHref : item.href
               
               return (
                 <Link
                   key={item.href}
                   href={href}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors",
                     isActive 

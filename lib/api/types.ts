@@ -357,6 +357,8 @@ export interface CreateTransactionRequest {
   context?: { name: string; icon_key?: string | null }
   card_id?: string | null
   card?: { name: string }
+  /** Savings only: the fund this money goes to. Saved together with the fund entry. */
+  fund_id?: string | null
 }
 
 export interface UpdateTransactionRequest {
@@ -372,6 +374,8 @@ export interface UpdateTransactionRequest {
   context?: { name: string; icon_key?: string | null } | null
   card_id?: string | null
   card?: { name: string }
+  /** Savings only: move the money to this fund, or out of any fund with null. Leave out to keep the current fund. */
+  fund_id?: string | null
 }
 
 export interface TransactionsPage {
@@ -509,6 +513,8 @@ export interface Fund {
 
 export interface FundListItem extends Fund {
   entries_count: number
+  /** Date of the earliest entry (YYYY-MM-DD), the start of the goal's pace line. */
+  first_entry_date?: string | null
 }
 
 export interface FundEntry {
@@ -525,6 +531,8 @@ export interface FundEntry {
   note: string | null
   created_at: string
   updated_at: string
+  /** Description of the linked transaction, when there is one. */
+  transaction_expense?: string | null
 }
 
 export interface FundDetail extends Fund {

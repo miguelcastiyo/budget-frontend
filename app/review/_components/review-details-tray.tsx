@@ -3,6 +3,7 @@
 import { Trash2 } from "lucide-react"
 import type { PendingTransaction } from "@/lib/domain/financial/pending-transactions"
 import { FormChipRail } from "@/components/budget/form-chip-rail"
+import { TransactionFundField } from "@/components/budget/transaction-fund-field"
 import { Button } from "@/components/ui/button"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { Switch } from "@/components/ui/switch"
@@ -21,7 +22,7 @@ interface Props {
 
 const NONE = "__none__"
 
-/** The less common fields of a pending capture: date, card, context, split and notes. */
+/** The less common fields of a pending capture: the fund (Savings only), date, card, context, split and notes. */
 export function ReviewDetailsTray({ open, onOpenChange, review, item, draft }: Props) {
   const { references, busy, blocked, prepared } = review
   const locked = blocked || prepared
@@ -37,6 +38,9 @@ export function ReviewDetailsTray({ open, onOpenChange, review, item, draft }: P
       footer={<Button type="button" className="h-11 w-full rounded-full" onClick={() => onOpenChange(false)}>Done</Button>}
     >
       <fieldset disabled={locked} className="min-w-0 space-y-4">
+        {draft.category === "savings" && (
+          <TransactionFundField funds={review.funds} fundId={review.fundFor(draft)} onChange={(fundId) => review.updateDraft(item, { fundId })} amount={draft.amount} showEffect />
+        )}
         <label className="flex min-h-12 items-center justify-between gap-3 border-b border-border/60 text-[15px] font-medium">
           Date
           <input type="date" aria-label="Date" max={getLocalDateKey()} value={draft.date} onChange={(event) => { if (event.target.value) review.updateDraft(item, { date: event.target.value }) }} className="h-10 rounded-lg bg-transparent text-right text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />

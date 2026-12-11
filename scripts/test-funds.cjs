@@ -1,5 +1,5 @@
-// Funds screens: money parsing, presentation state and grouping, entry labels,
-// the balance breakdown, and the payloads the entry dialog sends.
+// Funds: the pace math (on track, behind, needed per month, finish month), what the
+// screens say about funds and entries, and the payloads the entry dialog sends.
 const fs = require("node:fs")
 const Module = require("node:module")
 const path = require("node:path")
@@ -10,106 +10,158 @@ const originalResolve = Module._resolveFilename
 Module._resolveFilename = function (request, parent, isMain, options) { return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
 require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
 const view = require("../app/funds/_lib/fund-view.ts")
+const copy = require("../app/funds/_lib/fund-copy.ts")
+const funds = require("../lib/domain/financial/funds.ts")
+const savings = require("../lib/domain/financial/savings.ts")
 
 const fund = (id, balance, goal = null, extra = {}) => ({ id, name: id, status: "active", goal_amount: goal, target_month: null, notes: null, current_balance: balance, percent_funded: goal ? String((Number(balance) / Number(goal)) * 100) : null, entries_count: 0, ...extra })
-const entry = (amount, extra = {}) => ({ id: `e${amount}`, fund_id: "f", entry_date: "2026-12-01", entry_type: "contribution", direction: "in", amount, source_type: "manual", source_month: null, source_transaction_id: null, source_closeout_id: null, note: null, created_at: "", updated_at: "", ...extra })
+const entry = (amount, extra = {}) => ({ id: extra.id ?? `e${amount}`, fund_id: "f", entry_date: "2026-12-01", entry_type: "contribution", direction: "in", amount, source_type: "manual", source_month: null, source_transaction_id: null, source_closeout_id: null, note: null, created_at: "", updated_at: "", ...extra })
 
-// --- Money parsing ------------------------------------------------------------
+// --- Parsing and ordering -----------------------------------------------------
 {
-  assert.equal(view.moneyToCents("12.5"), 1250)
-  assert.equal(view.moneyToCents("$1,200.999"), 120099, "extra decimals are cut, not rounded")
-  assert.equal(view.moneyToCents("-3"), -300)
-  assert.equal(view.moneyToCents("abc"), 0)
-  assert.equal(view.moneyToCents(null), 0)
   assert.equal(view.parseAmount("7.25"), 7.25)
   assert.equal(view.parseAmount(""), 0)
-  assert.equal(view.hasPositiveAmount("0.00"), false)
-  assert.equal(view.hasPositiveAmount(4), true)
-  assert.equal(view.fundProgressWidth("140"), "100%")
-  assert.equal(view.fundProgressWidth(null), "0%")
-  assert.equal(view.numberLabel(1, "entry", "entries"), "1 entry")
-  assert.equal(view.numberLabel(2, "entry", "entries"), "2 entries")
-}
-
-// --- Presentation state and grouping -----------------------------------------
-{
-  assert.equal(view.getFundPresentationState(fund("a", "50")), "open_ended")
-  assert.equal(view.getFundPresentationState(fund("a", "0", "100")), "not_started")
-  assert.equal(view.getFundPresentationState(fund("a", "40", "100")), "in_progress")
-  assert.equal(view.getFundPresentationState(fund("a", "100.00", "100")), "goal_reached")
-
   const funds = [
     fund("trip", "10", "400", { target_month: "2027-09" }),
-    fund("car", "30"),
-    fund("done", "500", "500"),
-    fund("emergency", "0", "6000", { target_month: "2027-06" }),
     fund("laptop", "5", "900"),
+    fund("emergency", "0", "6000", { target_month: "2027-06" }),
   ]
-  const groups = view.groupActiveFunds(funds)
-  assert.deepEqual(groups.map((group) => group.key), ["in_progress", "open_ended", "goal_reached"])
-  assert.deepEqual(groups[0].funds.map((item) => item.id), ["emergency", "trip", "laptop"], "in progress: earliest target month first, no target last")
-  assert.deepEqual(groups[1].funds.map((item) => item.id), ["car"])
-  assert.equal(view.activeFundStateSummary(funds), "3 in progress · 1 ongoing · 1 goal reached")
-  assert.equal(view.activeFundStateSummary([]), "0 active")
-  assert.deepEqual(view.groupActiveFunds([fund("car", "1")]).map((group) => group.key), ["open_ended"], "empty groups are left out")
+  assert.deepEqual(view.sortWorkingFunds(funds).map((item) => item.id), ["emergency", "trip", "laptop"], "earliest target month first, no target last")
 }
 
-// --- Entry labels and editability ---------------------------------------------
+// --- Editability ----------------------------------------------------------------
 {
-  assert.equal(view.entryTypeLabel(entry("5", { source_type: "month_closeout" })), "Month closeout")
-  assert.equal(view.entryTypeLabel(entry("5", { source_type: "transaction" })), "Savings transaction")
-  assert.equal(view.entryTypeLabel(entry("5", { source_type: "transaction", direction: "out" })), "Transaction-linked use")
-  assert.equal(view.entryTypeLabel(entry("5", { source_type: "starting_balance", entry_type: "starting_balance" })), "Starting balance")
-  assert.equal(view.entryTypeLabel(entry("5", { entry_type: "adjustment", source_type: "correction" })), "Adjustment")
-  assert.equal(view.entryTypeLabel(entry("5")), "Added money")
-  assert.equal(view.entryTypeLabel(entry("5", { direction: "out", entry_type: "withdrawal" })), "Used money")
   assert.equal(view.canEditEntry(entry("5")), true)
   assert.equal(view.canEditEntry(entry("5", { source_type: "starting_balance" })), true)
   assert.equal(view.canEditEntry(entry("5", { source_type: "transaction" })), false, "linked entries change from their transaction")
   assert.equal(view.canEditEntry(entry("5", { source_type: "month_closeout" })), false)
 }
 
-// --- Balance breakdown ----------------------------------------------------------
+// --- Pace: on track, behind, needed per month, finish month -----------------------
 {
-  const detail = { ...fund("f", "735", "1000"), source_breakdown: { starting_balance: "500", transaction: "200", manual: "75", month_closeout: "0", correction: "0" }, recent_entries: [] }
-  const rows = view.buildBalanceBreakdownRows(detail, [entry("75"), entry("40", { direction: "out", entry_type: "withdrawal" }), entry("200", { source_type: "transaction" })])
-  assert.deepEqual(rows, [
-    { label: "Starting balance", amount: 500 },
-    { label: "Contributions", amount: 275 },
-    { label: "Withdrawals", amount: -40 },
-  ], "manual + linked contributions combine; zero rows are hidden")
+  const pace = (input) => funds.fundPace({ balanceCents: 0, goalCents: 600000, targetMonth: null, startDate: "2026-01-03", today: "2026-12-11", monthlyCents: 0, ...input })
+  assert.equal(pace({ goalCents: null }).status, "open_ended")
+  assert.equal(pace({ balanceCents: 600000 }).status, "reached")
+
+  const noTarget = pace({ balanceCents: 450000, monthlyCents: 30000 })
+  assert.equal(noTarget.status, "no_target")
+  assert.equal(noTarget.finishMonth, "2027-04", "$1,500 left at $300 a month: Dec, Jan, Feb, Mar, Apr")
+  assert.equal(noTarget.neededPerMonthCents, null)
+
+  // Jan 1 2026 to the end of Jun 2027 is 546 days; the check is at Dec 1, day 334.
+  const onTrack = pace({ balanceCents: 450000, targetMonth: "2027-06", monthlyCents: 30000 })
+  assert.equal(onTrack.status, "on_track")
+  assert.equal(onTrack.expectedCents, Math.round(600000 * 334 / 546))
+  assert.equal(onTrack.monthsLeft, 7)
+  assert.equal(onTrack.neededPerMonthCents, 21500, "$1,500 over 7 months is $214.29, rounded up to $215")
+  assert.equal(onTrack.finishMonth, "2027-04")
+
+  const behind = pace({ balanceCents: 120000, goalCents: 400000, targetMonth: "2027-09", startDate: "2026-06-20" })
+  // Jun 1 2026 to Oct 1 2027 is 487 days; Dec 1 is day 183: expected $1,503.08, gap $303.08 → $304.
+  assert.equal(behind.status, "behind")
+  assert.equal(behind.gapCents, 30400)
+  assert.equal(behind.neededPerMonthCents, 28000, "$2,800 over 10 months")
+
+  const late = pace({ balanceCents: 100000, goalCents: 200000, targetMonth: "2026-10" })
+  assert.equal(late.status, "behind", "a passed target month without the goal is behind")
+  assert.equal(late.monthsLeft, 0)
+  assert.equal(late.neededPerMonthCents, null)
+  assert.equal(late.gapCents, 100000)
+
+  assert.equal(pace({ balanceCents: 0, targetMonth: "2027-06", startDate: null }).status, "on_track", "no one is behind in their first month")
 }
 
-// --- Entry payloads -------------------------------------------------------------
+// --- Copy: rows, summary, activity entries -------------------------------------------
+{
+  assert.equal(copy.money(150000), "$1,500")
+  assert.equal(copy.money(1250), "$12.50")
+  assert.equal(copy.monthShort("2027-06"), "Jun 2027")
+  assert.equal(copy.monthLong("2027-06"), "June 2027")
+
+  const emergency = { ...fund("Emergency fund", "4500", "6000", { target_month: "2027-06" }), first_entry_date: "2026-01-03" }
+  const row = copy.fundRowView(emergency, 30000, "2026-12-11")
+  assert.equal(row.percent, 75)
+  assert.equal(row.meta, "$300 a month")
+  assert.equal(row.status, "On track · Jun 2027")
+  assert.equal(row.behind, false)
+  assert.equal(row.markerPercent, 61)
+  assert.equal(copy.fundSummary(row, 30000, "2027-06"), "At $300 a month you reach $6,000 in April 2027.")
+  assert.equal(copy.fundSummary(copy.fundRowView(emergency, 0, "2026-12-11"), 0, "2027-06"), "Save $215 a month to reach $6,000 by June 2027.")
+
+  const trip = { ...fund("Japan trip", "1200", "4000", { target_month: "2027-09" }), first_entry_date: "2026-06-20" }
+  const tripRow = copy.fundRowView(trip, 0, "2026-12-11")
+  assert.equal(tripRow.meta, "Sep 2027 · needs $280 a month")
+  assert.equal(tripRow.status, "Behind $304")
+  assert.equal(tripRow.behind, true)
+
+  const reached = copy.fundRowView(fund("Laptop", "900", "900"), 0, "2026-12-11")
+  assert.equal(reached.status, "Reached")
+  assert.equal(reached.markerPercent, null)
+  assert.equal(copy.fundRowView(fund("Bike", "10", "500"), 0, "2026-12-11").meta, "No target month")
+
+  assert.deepEqual(copy.entryView(entry("2500", { source_type: "starting_balance", entry_date: "2026-01-01" })), { title: "Starting balance", meta: "Jan 1", amountCents: 250000, linked: false })
+  assert.deepEqual(copy.entryView(entry("150", { source_type: "month_closeout", source_month: "2026-11", entry_date: "2026-12-01" })), { title: "November leftover", meta: "Dec 1 · from closing November", amountCents: 15000, linked: false })
+  assert.deepEqual(copy.entryView(entry("200", { source_type: "transaction", transaction_expense: "Savings transfer", entry_date: "2026-12-05" })), { title: "Savings transfer", meta: "Dec 5 · Savings transaction", amountCents: 20000, linked: true })
+  assert.deepEqual(copy.entryView(entry("400", { source_type: "transaction", direction: "out", transaction_expense: "Vet bill", entry_date: "2026-10-14" })), { title: "Vet bill", meta: "Oct 14 · counted as spending", amountCents: -40000, linked: true })
+  assert.equal(copy.entryView(entry("40", { direction: "out", entry_type: "withdrawal", entry_date: "2026-12-02" })).title, "Used money")
+  assert.equal(copy.entryView(entry("40", { note: "Birthday money", entry_date: "2026-12-02" })).meta, "Dec 2 · fund only")
+
+  const list = [entry("1", { id: "a", entry_date: "2026-11-02" }), entry("2", { id: "b", entry_date: "2026-12-01" }), entry("3", { id: "c", entry_date: "2026-12-01" })]
+  assert.deepEqual(copy.sortEntries(list).map((item) => item.id), ["c", "b", "a"], "newest first; later-recorded first within a day")
+  assert.equal(copy.addedInMonth([...list, entry("9", { direction: "out", entry_date: "2026-12-03" }), entry("50", { source_type: "starting_balance", entry_date: "2026-12-01" })], "2026-12"), 500, "money used and the starting balance are not added this month")
+  assert.equal(copy.fundRowView({ ...fund("New", "0", "1000", { target_month: "2027-06" }), first_entry_date: "2026-12-01" }, 0, "2026-12-11").markerPercent, null, "no mark at the start of the line")
+}
+
+// --- Entry payloads and tag defaults ----------------------------------------------
 {
   const base = { ...view.getEntryFormState(null, "add"), entry_date: "2026-12-11", amount: "200", note: "  Bonus  " }
-  assert.equal(base.budget_tracking, "fund_only")
+  assert.equal(base.counted, true, "Add money counts in the budget by default")
   assert.equal(base.entry_type, "contribution")
-  assert.deepEqual(view.buildEntryPayload(base, "add"), { entry_date: "2026-12-11", entry_type: "contribution", direction: "in", amount: "200", source_type: "manual", note: "Bonus", budget_tracking: "fund_only", transaction_id: null, transaction: null })
+  assert.deepEqual(view.addMoneyPayload(base, "Emergency fund", "tag"), { entry_date: "2026-12-11", entry_type: "contribution", direction: "in", amount: "200", source_type: "manual", note: "Bonus", budget_tracking: "create_transaction", transaction_id: null, transaction: { expense: "Emergency fund transfer", tag_id: "tag", card_id: null, notes: "Bonus" } })
 
-  const created = view.buildEntryPayload({ ...base, budget_tracking: "create_transaction", transaction_expense: " Transfer ", transaction_tag_id: "tag", transaction_card_id: "", transaction_notes: "", transaction_id: "ignored" }, "add")
-  assert.deepEqual(created.transaction, { expense: "Transfer", tag_id: "tag", card_id: null, notes: null })
-  assert.equal(created.transaction_id, null)
-
-  const linked = view.buildEntryPayload({ ...base, budget_tracking: "link_existing_transaction", transaction_id: "tx1" }, "add")
+  const linked = view.linkPayload({ ...base, transaction_id: "tx1" })
+  assert.equal(linked.budget_tracking, "link_existing_transaction")
   assert.equal(linked.transaction_id, "tx1")
   assert.equal(linked.transaction, null)
 
-  const used = view.buildEntryPayload({ ...view.getEntryFormState(null, "use"), amount: "40", budget_tracking: "create_transaction" }, "use")
-  assert.equal(used.direction, "out")
+  const used = view.getEntryFormState(null, "use")
   assert.equal(used.entry_type, "withdrawal")
-  assert.equal(used.budget_tracking, "fund_only", "Use money is always fund-only today")
+  assert.equal(used.counted, true, "Use money counts as spending by default")
+  assert.equal(used.category, "needs")
 
-  const editing = view.getEntryFormState(entry("90", { source_type: "month_closeout", note: "Nov" }), "add")
+  const editing = view.getEntryFormState(entry("90", { note: "Nov" }), "add")
   assert.equal(editing.amount, "90")
-  assert.equal(editing.source_type, "manual")
   assert.equal(editing.note, "Nov")
+
+  const tags = [{ id: "home", name: "Home" }, { id: "rainy", name: "Savings" }, { id: "pets", name: "Pets" }]
+  const history = [
+    { date: "2026-12-01", category: "savings", tagId: "home" },
+    { date: "2026-12-05", category: "needs", tagId: "pets" },
+    { date: "2026-11-20", category: "savings", tagId: "gone" },
+  ]
+  assert.equal(view.lastTagFor(history, ["savings"], tags), "home", "the tag on the latest Savings transaction")
+  assert.equal(view.lastTagFor(history, ["needs", "wants"], tags), "pets")
+  assert.equal(view.lastTagFor([], ["savings"], tags), "rainy", "with no history, a tag named like Savings")
+  assert.equal(view.lastTagFor([], ["needs", "wants"], tags), null)
+  assert.equal(view.lastTagFor([{ date: "2026-12-09", category: "savings", tagId: "gone" }], ["savings"], [{ id: "x", name: "Travel" }]), null, "deleted tags are skipped")
 }
 
 // --- Fund form state ------------------------------------------------------------
 {
   assert.deepEqual(view.getFundFormState(null), { name: "", goal_amount: "", target_month: "", notes: "", starting_balance: "" })
   assert.deepEqual(view.getFundFormState(fund("Trip", "10", "400", { target_month: "2027-09", notes: "Tokyo" })), { name: "Trip", goal_amount: "400", target_month: "2027-09", notes: "Tokyo", starting_balance: "" })
+}
+
+// --- Split it for me ------------------------------------------------------------
+{
+  // Needs first, in order, then the rest evenly in whole dollars (extra dollars to the first funds).
+  assert.deepEqual(savings.splitSavings(50000, [{ id: "a", neededCents: 21500 }, { id: "b", neededCents: null }, { id: "c", neededCents: 10000 }]), { a: 21500 + 6200, b: 6200, c: 10000 + 6100 }, "$185 left: $61 each, the 2 extra dollars to the first funds")
+  assert.deepEqual(savings.splitSavings(20000, [{ id: "a", neededCents: null }, { id: "b", neededCents: null }]), { a: 10000, b: 10000 })
+  assert.deepEqual(savings.splitSavings(10000, [{ id: "a", neededCents: null }, { id: "b", neededCents: null }, { id: "c", neededCents: null }]), { a: 3400, b: 3300, c: 3300 }, "the extra dollar goes to the first fund")
+  assert.deepEqual(savings.splitSavings(30000, [{ id: "a", neededCents: 25000 }, { id: "b", neededCents: 25000 }]), { a: 25000, b: 5000 }, "the budget runs out: earlier targets come first")
+  assert.deepEqual(savings.splitSavings(10050, [{ id: "a", neededCents: null }]), { a: 10000 }, "only whole dollars are spread")
+  assert.deepEqual(savings.splitSavings(0, [{ id: "a", neededCents: 5000 }]), { a: 0 })
+  assert.deepEqual(savings.splitSavings(5000, []), {})
 }
 
 console.log("Funds checks passed")

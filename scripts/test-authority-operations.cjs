@@ -16,7 +16,7 @@ global.window = { isSecureContext: true, crypto: webcrypto }
 
 const { createEncryptedTransaction, updateEncryptedTransaction, deleteEncryptedTransaction } = require("../lib/privacy/encrypted-authority/transaction-operations.ts")
 const { createEncryptedTag, createEncryptedCard, createEncryptedContext, getEncryptedContexts, updateEncryptedTag, deleteEncryptedTag, updateEncryptedCard, deleteEncryptedCard, updateEncryptedContext, deleteEncryptedContext } = require("../lib/privacy/encrypted-authority/taxonomy-operations.ts")
-const { createEncryptedFundEntry, eligibleSavingsTransactions, prepareSavingsContribution, prepareLinkedSavingsContribution, submitSavingsContribution, updateEncryptedFundEntry, deleteEncryptedFundEntry, getEncryptedFunds, getEncryptedFundEntries } = require("../lib/privacy/encrypted-authority/fund-operations.ts")
+const { createEncryptedFundEntry, eligibleSavingsTransactions, prepareFundSpending, transactionFundLink, prepareSavingsContribution, prepareLinkedSavingsContribution, submitSavingsContribution, updateEncryptedFundEntry, deleteEncryptedFundEntry, getEncryptedFunds, getEncryptedFundEntries } = require("../lib/privacy/encrypted-authority/fund-operations.ts")
 const { saveEncryptedBudget } = require("../lib/privacy/encrypted-authority/budget-operations.ts")
 const { commitEncryptedCsvImport, getEncryptedDataRuns, planEncryptedCsvImport, rollbackEncryptedCsvImport } = require("../lib/privacy/encrypted-authority/import-operations.ts")
 const assert = (condition, message) => { if (!condition) throw new Error(message) }
@@ -133,6 +133,38 @@ function makeAuthority(initialRecords = []) {
   created.records.get("fund_1").data.status = "archived"
   await require("node:assert/strict").rejects(() => prepareSavingsContribution(deps(created.authority), "fund_1", request))
   created.records.get("fund_1").data.status = "active"
+  // Using money as spending: one Needs transaction and one linked withdrawal, together.
+  const spendingRequest = { entry_date: "2026-08-05", amount: "40.00", expense: "Vet bill", category: "needs", tag_id: "tag_1", notes: "Paid from Emergency" }
+  for (const invalid of [{ ...spendingRequest, category: "savings" }, { ...spendingRequest, expense: " " }, { ...spendingRequest, tag_id: "missing" }, { ...spendingRequest, amount: "0" }]) await require("node:assert/strict").rejects(() => prepareFundSpending(deps(created.authority), "fund_1", invalid))
+  const spending = await prepareFundSpending(deps(created.authority), "fund_1", spendingRequest)
+  assert(!created.records.has(spending.transactionId), "preparing spending saves nothing")
+  await submitSavingsContribution(deps(created.authority), spending)
+  const spendingTransaction = created.records.get(spending.transactionId).data
+  const spendingEntry = created.records.get(spending.entryId).data
+  assert(spendingTransaction.category === "needs" && spendingTransaction.amount_cents === 4000 && spendingTransaction.expense === "Vet bill", "spending from a fund is a real Needs transaction")
+  assert(spendingEntry.direction === "out" && spendingEntry.entry_type === "withdrawal" && spendingEntry.amount_cents === 4000 && spendingEntry.source_transaction_id === spending.transactionId, "and a linked withdrawal from the fund")
+  const spendingUi = (await require("../lib/privacy/encrypted-authority/authority-adapters.ts").uiTransaction(created.authority, created.records.get(spending.transactionId)))
+  await updateEncryptedTransaction(deps(created.authority), spendingUi, { amount: "35.00", category: "wants" })
+  assert(created.records.get(spending.entryId).data.amount_cents === 3500, "editing the spending updates the withdrawal")
+  await require("node:assert/strict").rejects(() => updateEncryptedTransaction(deps(created.authority), { ...spendingUi, amount: "35.00", category: "wants" }, { category: "savings" }), /Needs or Wants/)
+  // Logging Savings straight into a fund, then moving it, then taking it out.
+  created.records.set("fund_2", makeRecord("fund_2", "fund", { name: "Trip", status: "active" }))
+  await require("node:assert/strict").rejects(() => createEncryptedTransaction(deps(created.authority), { date: "2026-08-06", expense: "Lunch", amount: "12.00", category: "wants", tag_id: "tag_1", fund_id: "fund_1" }), /Only Savings/)
+  await require("node:assert/strict").rejects(() => createEncryptedTransaction(deps(created.authority), { date: "2026-08-06", expense: "Transfer", amount: "12.00", category: "savings", tag_id: "tag_1", fund_id: "missing" }), /active fund/)
+  const intoFund = await createEncryptedTransaction(deps(created.authority), { date: "2026-08-06", expense: "Paycheck savings", amount: "80.00", category: "savings", tag_id: "tag_1", fund_id: "fund_1" })
+  const entriesFor = (fundId) => [...created.records.values()].filter((record) => record.family === "fund_ledger_entry" && record.data.fund_id === fundId && record.data.source_transaction_id === intoFund.id)
+  assert(entriesFor("fund_1").length === 1 && entriesFor("fund_1")[0].data.amount_cents === 8000 && entriesFor("fund_1")[0].data.direction === "in", "a Savings transaction logged with a fund adds the money to it")
+  assert(transactionFundLink(deps(created.authority), intoFund.id)?.fundId === "fund_1", "the link can be read back for editing")
+  const kept = await updateEncryptedTransaction(deps(created.authority), intoFund, { amount: "90.00", fund_id: "fund_1" })
+  assert(entriesFor("fund_1")[0].data.amount_cents === 9000, "keeping the fund updates its entry")
+  const moved = await updateEncryptedTransaction(deps(created.authority), kept, { fund_id: "fund_2" })
+  assert(entriesFor("fund_1").length === 0 && entriesFor("fund_2").length === 1 && entriesFor("fund_2")[0].data.amount_cents === 9000, "choosing another fund moves the money")
+  await require("node:assert/strict").rejects(() => updateEncryptedTransaction(deps(created.authority), moved, { category: "needs", fund_id: "fund_2" }), /Only Savings/)
+  const removed = await updateEncryptedTransaction(deps(created.authority), moved, { category: "needs", fund_id: null })
+  assert(entriesFor("fund_2").length === 0 && removed.category === "needs" && transactionFundLink(deps(created.authority), intoFund.id) === null, "No fund takes the money out, and the transaction can then leave Savings")
+  const spendingAgain = (await require("../lib/privacy/encrypted-authority/authority-adapters.ts").uiTransaction(created.authority, created.records.get(spending.transactionId)))
+  await updateEncryptedTransaction(deps(created.authority), spendingAgain, { amount: "30.00", fund_id: null })
+  assert(created.records.get(spending.entryId)?.data.amount_cents === 3000 && transactionFundLink(deps(created.authority), spending.transactionId)?.direction === "out", "fund_id never detaches spending paid from a fund")
   const existingSavings = await createEncryptedTransaction(deps(created.authority), { date: "2026-08-04", expense: "Existing savings", amount: "42.00", category: "savings", is_split: false, tag_id: "tag_1", notes: "Transaction note" })
   const linkRequest = { entry_date: "2026-09-01", entry_type: "contribution", direction: "in", amount: "42.00", source_type: "manual", budget_tracking: "link_existing_transaction", transaction_id: existingSavings.id, note: "Custom note" }
   await require("node:assert/strict").rejects(() => prepareLinkedSavingsContribution(deps(created.authority), "missing", linkRequest))

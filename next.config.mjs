@@ -13,6 +13,16 @@ const nextConfig = {
   // /api/v1/* is forwarded to BACKEND_ORIGIN by proxy.ts, not a rewrite here:
   // the proxy adds the trusted-proxy headers the backend needs to see real
   // client IPs, and a rewrite would be a second path that silently skips them.
+  // Funds moved from /insights/funds to /funds. The query string (for example
+  // ?create=1 from the closeout tray) is carried over.
+  async redirects() {
+    return [
+      { source: "/insights/funds", destination: "/funds", permanent: false },
+      { source: "/insights/funds/:fundId", destination: "/funds/:fundId", permanent: false },
+      // The plan is a sheet on /funds now.
+      { source: "/funds/savings-plan", destination: "/funds", permanent: false },
+    ]
+  },
   async headers() {
     return [
       {

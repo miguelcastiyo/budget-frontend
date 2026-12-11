@@ -6,7 +6,7 @@ import { transactionFundDiff, transactionFundState, type SourceMutationDiff } fr
 import { updatePendingTransaction, type PendingTransaction, type PendingTransactionInput } from "@/lib/domain/financial/pending-transactions"
 import { createDeterministicEncryptedRecordId, createEncryptedRecordId } from "../encrypted-records/crypto"
 import { requireEncryptedAuthority, sameReference, transactionData, uiTransaction, type EncryptedOperationDependencies } from "./authority-adapters"
-import { prepareTransactionDeletion } from "./transaction-operations"
+import { activeFundRecord, contributionEntry, prepareTransactionDeletion } from "./transaction-operations"
 import type { PreparedSourceBatch } from "./authority"
 
 export function pendingFinalizedId(pendingId: string): Promise<string> {
@@ -42,7 +42,8 @@ export class PendingReviewSession {
   private last: { pending: PendingTransaction; transactionId: string; revision: number; ledgerRevisions: Map<string, number> } | null = null
   constructor(private readonly deps: EncryptedOperationDependencies) {}
 
-  async prepareFinalization(pendingId: string, changes?: PendingTransactionInput, expectedRevision?: number): Promise<{ batch: PreparedSourceBatch; pending: PendingTransaction; transactionId: string }> {
+  /** With `fundId`, a Savings capture also goes to that fund: its contribution entry is written with the transaction. */
+  async prepareFinalization(pendingId: string, changes?: PendingTransactionInput, expectedRevision?: number, fundId?: string | null): Promise<{ batch: PreparedSourceBatch; pending: PendingTransaction; transactionId: string }> {
     const authority = requireEncryptedAuthority(this.deps)
     await authority.bootstrap()
     const record = authority.store.get(pendingId)
@@ -55,7 +56,16 @@ export class PendingReviewSession {
     const transactionId = await pendingFinalizedId(pendingId)
     const transaction = createTransaction({ id: transactionId, userId: "authority-user", date: pending.date, expense: pending.description ?? "", amount: pending.amountCents === null ? "" : formatMoneyCents(pending.amountCents), category: pending.category ?? "", tagId: pending.tagId, cardId: pending.cardId, contextId: pending.contextId, isSplit: pending.isSplit ?? false, notes: pending.notes })
     const data = { ...transactionData(transaction), pending_transaction_id: pendingId }
-    const diff = transactionFundDiff(null, transactionFundState({ id: transactionId, family: "transaction", data }))
+    let diff: SourceMutationDiff
+    if (fundId) {
+      if (transaction.category !== "savings") throw new Error("Only Savings transactions can go to a fund.")
+      const fund = activeFundRecord(authority, fundId)
+      const entryId = await createDeterministicEncryptedRecordId(`pending-finalization-fund:v1:${pendingId}`)
+      diff = transactionFundDiff(null, transactionFundState({ id: transactionId, family: "transaction", data }, contributionEntry(fundId, transactionId, data, entryId)))
+      diff.updates.push({ id: fund.envelope.record_id, family: fund.family, data: fund.data })
+    } else {
+      diff = transactionFundDiff(null, transactionFundState({ id: transactionId, family: "transaction", data }))
+    }
     diff.tombstones.push({ id: pendingId, family: "pending_transaction", data: record.data })
     const batch = await authority.preparePendingFinalization(diff, pendingId, record.envelope.record_revision)
     const prepared = { batch, pending: Object.freeze({ ...pending }), transactionId }

@@ -88,6 +88,8 @@ export function ReviewCard({ review, item, draft, behind }: Props) {
   if (draft.date !== capturedDay(item.capturedAt)) detailParts.unshift(dayLabel(draft.date))
   if (draft.isSplit) detailParts.push("split")
   if (draft.notes.trim()) detailParts.push("note")
+  const fund = review.funds.find((item) => item.id === review.fundFor(draft))
+  if (fund) detailParts.unshift(fund.name)
   const amountMissing = missing.includes("amount")
   const title = `${draft.description.trim() || "No description"}${amountLabel(draft.amount) ? `, ${amountLabel(draft.amount)}` : ", amount missing"}`
 

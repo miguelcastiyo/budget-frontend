@@ -80,6 +80,54 @@ export async function prepareSavingsContribution(deps: EncryptedOperationDepende
   return { batch, fundId, transactionId, entryId }
 }
 
+/** The fund a transaction is tied to: money it added (`in`) or spending the fund paid (`out`). */
+export function transactionFundLink(deps: EncryptedOperationDependencies, transactionId: string): { fundId: string; direction: "in" | "out" } | null {
+  const authority = requireEncryptedAuthority(deps)
+  const record = resolveRecord(authority, "transaction", transactionId)
+  if (!record || record.family !== "transaction") return null
+  const links = activeLinks(authority, record)
+  if (links.length !== 1) return null
+  return { fundId: String(links[0].data.fund_id ?? ""), direction: links[0].data.direction === "out" ? "out" : "in" }
+}
+
+export interface FundSpendingRequest {
+  entry_date: string
+  amount: string
+  /** What the money was for; the transaction's description. */
+  expense: string
+  category: "needs" | "wants"
+  tag_id: string
+  card_id?: string | null
+  notes?: string | null
+}
+
+/**
+ * Use money from a fund and count it as spending: one Needs or Wants transaction and one
+ * withdrawal entry linked to it, prepared together. Submit and confirm it like a savings
+ * contribution (the same ids are remembered for recovery).
+ */
+export async function prepareFundSpending(deps: EncryptedOperationDependencies, fundId: string, input: FundSpendingRequest): Promise<PreparedSavingsContribution> {
+  const authority = requireEncryptedAuthority(deps)
+  await authority.bootstrap()
+  const fund = fundRecord(authority, fundId)
+  if (!fund || (fund.data.status ?? "active") !== "active" || fund.data.is_deleted === true) throw new Error("An active fund is required.")
+  if (input.category !== "needs" && input.category !== "wants") throw new Error("Spending from a fund is Needs or Wants.")
+  if (!input.expense.trim()) throw new Error("Say what the money was for.")
+  const state = authority.getState()
+  if (!input.tag_id || !state.tags.some((tag) => !tag.isDeleted && sameReference(tag.id, input.tag_id))) throw new Error("Choose an active tag.")
+  if (input.card_id && !state.cards.some((card) => !card.isDeleted && sameReference(card.id, input.card_id!))) throw new Error("Choose an active card.")
+  const tagRecord = resolveRecord(authority, "taxonomy_tag", input.tag_id)
+  const cardRecord = input.card_id ? resolveRecord(authority, "taxonomy_card", input.card_id) : undefined
+  if (!tagRecord || (input.card_id && !cardRecord)) throw new Error("Selected transaction references are unavailable.")
+  const transactionId = createEncryptedRecordId()
+  const entryId = createEncryptedRecordId()
+  const record = createTransaction({ id: transactionId, userId: "authority-user", date: input.entry_date, expense: input.expense.trim(), amount: input.amount, category: input.category, tagId: input.tag_id, cardId: input.card_id ?? null, notes: input.notes ?? null })
+  const entry = { id: entryId, fund_id: fundId, entry_date: record.date, entry_type: "withdrawal", direction: "out", amount_cents: record.amountCents, source_type: "transaction", source_transaction_id: transactionId, source_closeout_id: null, note: record.notes, is_voided: false, is_deleted: false }
+  const references = [fund, tagRecord, ...(cardRecord ? [cardRecord] : [])].map((item) => ({ id: item.envelope.record_id, family: item.family, data: item.data }))
+  const batch = await authority.prepareSourceDiff({ creates: [{ id: transactionId, family: "transaction", data: transactionData(record) }, { id: entryId, family: "fund_ledger_entry", data: entry }], updates: references, tombstones: [] })
+  return { batch, fundId, transactionId, entryId }
+}
+
 export function savingsContributionConfirmed(deps: EncryptedOperationDependencies, ids: Pick<PreparedSavingsContribution, "fundId" | "transactionId" | "entryId">): boolean {
   const authority = requireEncryptedAuthority(deps)
   const transaction = authority.store.get(ids.transactionId)
@@ -189,7 +237,7 @@ export async function getEncryptedFunds(deps: EncryptedOperationDependencies, fi
     const breakdown = sourceBreakdown(entries, fund.id)
     const balanceCents = ledgerBalance(entries, fund.id)
     const source = state.funds.find((item) => String(item.id ?? "") === fund.id)
-    return { id: view.id, name: view.name, fund_type: view.fundType as FundListItem["fund_type"], goal_amount: view.goalAmount, target_month: source?.target_month == null ? null : String(source.target_month), notes: source?.notes == null ? null : String(source.notes), status: view.status, sort_order: view.sortOrder, current_balance: view.balance, remaining_amount: view.remaining, percent_funded: view.goalAmount === null ? null : formatMoneyCents(Math.round((balanceCents * 10000) / (fund.goalAmountCents ?? 1))), is_goal_met: view.isGoalMet, created_at: "", updated_at: "", archived_at: null, entries_count: entries.filter((entry) => entry.fundId === fund.id && !entry.isVoided && !entry.isDeleted).length, ...breakdown }
+    return { id: view.id, name: view.name, fund_type: view.fundType as FundListItem["fund_type"], goal_amount: view.goalAmount, target_month: source?.target_month == null ? null : String(source.target_month), notes: source?.notes == null ? null : String(source.notes), status: view.status, sort_order: view.sortOrder, current_balance: view.balance, remaining_amount: view.remaining, percent_funded: view.goalAmount === null ? null : formatMoneyCents(Math.round((balanceCents * 10000) / (fund.goalAmountCents ?? 1))), is_goal_met: view.isGoalMet, created_at: "", updated_at: "", archived_at: null, entries_count: entries.filter((entry) => entry.fundId === fund.id && !entry.isVoided && !entry.isDeleted).length, first_entry_date: activeEntryDates(entries, fund.id)[0] ?? null, ...breakdown }
   })
   return { items }
 }
@@ -218,19 +266,34 @@ export async function deleteEncryptedFundEntry(deps: EncryptedOperationDependenc
   await authority.commitSourceDiff({ creates: [], updates: [], tombstones: [{ id: current.envelope.record_id, family: "fund_ledger_entry", data: current.data }] })
 }
 
+function activeEntryDates(entries: FundLedgerEntry[], fundId: string): string[] {
+  return entries.filter((entry) => entry.fundId === fundId && !entry.isVoided && !entry.isDeleted && entry.entryDate).map((entry) => entry.entryDate).sort()
+}
+
+/** Fund entries for display: the closeout month and the linked transaction's description. */
+function describedEntries(authority: ReturnType<typeof requireEncryptedAuthority>, fundId: string): FundEntry[] {
+  const state = authority.getState()
+  return state.fundLedgerEntries.filter((raw) => String(raw.fund_id ?? "") === fundId && raw.is_voided !== true && raw.is_deleted !== true).map((raw) => {
+    const entry = fundEntryFromData(raw, fundEntrySourceId(authority, raw), fundId)
+    const closeout = entry.source_closeout_id ? state.closeouts.find((item) => sameReference(String(item.id ?? ""), entry.source_closeout_id!)) : undefined
+    const linked = entry.source_transaction_id ? resolveRecord(authority, "transaction", entry.source_transaction_id) : undefined
+    const transaction = linked ? state.transactions.find((item) => sameReference(item.id, linked.sourceId)) : undefined
+    return { ...entry, source_month: closeout?.month == null ? null : String(closeout.month).slice(0, 7), transaction_expense: transaction?.expense ?? null }
+  })
+}
+
 export async function getEncryptedFund(deps: EncryptedOperationDependencies, fundId: string): Promise<FundDetail> {
   const authority = requireEncryptedAuthority(deps)
   const list = await getEncryptedFunds(deps, { status: "all" })
   const item = list.items.find((fund) => fund.id === fundId)
   if (!item) throw new Error("FUND_NOT_FOUND")
-  const state = authority.getState()
   const ledgerEntries = ledgerEntriesFromState(deps)
-  const entries = state.fundLedgerEntries.filter((raw) => String(raw.fund_id ?? "") === fundId && raw.is_voided !== true && raw.is_deleted !== true).map((raw) => fundEntryFromData(raw, fundEntrySourceId(authority, raw), fundId))
+  const entries = describedEntries(authority, fundId)
   return { ...item, source_breakdown: sourceBreakdown(ledgerEntries, fundId), entries_count: entries.length, recent_entries: entries }
 }
 
 export async function getEncryptedFundEntries(deps: EncryptedOperationDependencies, fundId: string): Promise<FundEntriesPage> {
   const authority = requireEncryptedAuthority(deps)
-  const entries = authority.getState().fundLedgerEntries.filter((raw) => String(raw.fund_id ?? "") === fundId && raw.is_voided !== true && raw.is_deleted !== true).map((raw) => fundEntryFromData(raw, fundEntrySourceId(authority, raw), fundId))
+  const entries = describedEntries(authority, fundId)
   return { items: entries, page: 1, page_size: entries.length, total_items: entries.length }
 }

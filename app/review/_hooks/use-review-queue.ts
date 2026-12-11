@@ -2,18 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ApiError } from "@/lib/api/core"
-import type { Card, Context, Tag } from "@/lib/api/types"
+import type { Card, Context, FundListItem, Tag } from "@/lib/api/types"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { clearRememberedReview, getRememberedReview, rememberReview } from "@/components/review/review-recovery"
 import { message } from "@/components/review/review-ui"
+import { readLastFund, rememberLastFund } from "@/components/budget/transaction-fund-field"
 import { tryParseMoneyCents } from "@/lib/domain/financial/money"
 import type { PendingTransaction } from "@/lib/domain/financial/pending-transactions"
 import type { EncryptedFinancialAuthority, PreparedSourceBatch } from "@/lib/privacy/encrypted-authority/authority"
 import { prepareDiscardPending, prepareRestorePending, submitPendingBatch } from "@/lib/privacy/encrypted-authority/pending-discard"
 import { PendingReviewSession, reconcilePendingFinalization } from "@/lib/privacy/encrypted-authority/pending-lifecycle"
 import { isClosedCloseout } from "@/lib/privacy/encrypted-authority/pending-summary"
-import { applySuggestion, draftFromPending, draftInput, editDraft, missingFields, pickSuggestion, sortQueue, type FiledItem, type ReviewDraft } from "../_lib/review-draft"
+import { applySuggestion, draftFromPending, draftFundId, draftInput, editDraft, missingFields, pickSuggestion, sortQueue, type FiledItem, type ReviewDraft } from "../_lib/review-draft"
 
 export interface ReviewReferences { tags: Tag[]; quickPickTags: Tag[]; cards: Card[]; contexts: Context[] }
 type Prepared = Awaited<ReturnType<PendingReviewSession["prepareFinalization"]>>
@@ -51,6 +52,8 @@ export function useReviewQueue() {
 
   const [references, setReferences] = useState<ReviewReferences>({ tags: [], quickPickTags: [], cards: [], contexts: [] })
   const [referencesLoaded, setReferencesLoaded] = useState(false)
+  const [funds, setFunds] = useState<FundListItem[]>([])
+  const [rememberedFund, setRememberedFund] = useState("")
   const [drafts, setDrafts] = useState<Record<string, ReviewDraft>>({})
   const [skipped, setSkipped] = useState<Set<string>>(new Set())
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -94,6 +97,18 @@ export function useReviewQueue() {
       .catch(() => { if (active) setError("Could not load tags and account details.") })
     return () => { active = false }
   }, [authority, authorityVersion, enabled, getReferences])
+
+  // Active funds, for Savings captures. Funds are optional: without them there is no Fund row.
+  const getFunds = api.getFunds
+  useEffect(() => {
+    if (!authority || !enabled) return
+    let active = true
+    setRememberedFund(readLastFund())
+    void getFunds({ status: "active" }).then((result) => { if (active) setFunds(result.items) }, () => { if (active) setFunds([]) })
+    return () => { active = false }
+  }, [authority, authorityVersion, enabled, getFunds])
+  const activeFundIds = useMemo(() => new Set(funds.map((fund) => fund.id)), [funds])
+  const fundFor = useCallback((draft: ReviewDraft) => draftFundId(draft, activeFundIds, rememberedFund), [activeFundIds, rememberedFund])
 
   useEffect(() => {
     if (!authority || !accountId) return
@@ -164,7 +179,9 @@ export function useReviewQueue() {
     try {
       let final = prepared && prepared.pending.id === item.id ? prepared : null
       if (!final) {
-        final = await session.prepareFinalization(item.id, draftInput(currentDraft), revisions.current.get(item.id))
+        const fundId = fundFor(currentDraft)
+        final = await session.prepareFinalization(item.id, draftInput(currentDraft), revisions.current.get(item.id), fundId || null)
+        if (currentDraft.category === "savings" && funds.length > 0) { rememberLastFund(fundId); setRememberedFund(fundId) }
         setPrepared(final)
         rememberReview(accountId, item.id)
       }
@@ -301,7 +318,7 @@ export function useReviewQueue() {
   return {
     authority: authority as EncryptedFinancialAuthority | null,
     enabled, loading, captureEnabled: api.pendingCaptureEnabled, recoveryEnabled: api.pendingRecoveryEnabled, pendingCount: api.pendingGlobalCount,
-    queue, visible, skipped, current, currentDraft, draftFor, updateDraft, references, activeTagIds, closedMonths, monthClosed,
+    queue, visible, skipped, current, currentDraft, draftFor, updateDraft, references, funds, fundFor, activeTagIds, closedMonths, monthClosed,
     filed, toast, dismissToast: () => setToast(null), error, notice, busy, blocked, reviewAvailable, prepared: Boolean(prepared), recoveryId, canUndo, undoBusy: Boolean(undoBatch),
     finalize, skip, open, reviewSkipped, undoFiled, remove, undoDelete, checkRecovery, reopenMonth, createTag, syncNow,
   }

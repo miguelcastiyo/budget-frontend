@@ -15,7 +15,7 @@ import type { PendingTransaction, PendingTransactionInput } from "@/lib/domain/f
 import { getPendingTransactions, preparePendingTransaction, preparePendingTransactionUpdate } from "@/lib/privacy/encrypted-authority/pending-transaction-operations"
 import { createEncryptedTransaction, deleteEncryptedTransaction, getEncryptedTransactionSuggestions, updateEncryptedRecurringTransactionScope, updateEncryptedTransaction } from "@/lib/privacy/encrypted-authority/transaction-operations"
 import { createEncryptedCard, createEncryptedContext, createEncryptedTag, deleteEncryptedCard, deleteEncryptedContext, deleteEncryptedTag, getEncryptedCards, getEncryptedContexts, getEncryptedTags, updateEncryptedCard, updateEncryptedContext, updateEncryptedTag } from "@/lib/privacy/encrypted-authority/taxonomy-operations"
-import { createEncryptedFund, createEncryptedFundEntry, deleteEncryptedFundEntry, getEncryptedFund, getEncryptedFundEntries, getEncryptedFunds, setEncryptedFundStatus, updateEncryptedFund, updateEncryptedFundEntry } from "@/lib/privacy/encrypted-authority/fund-operations"
+import { createEncryptedFund, createEncryptedFundEntry, deleteEncryptedFundEntry, getEncryptedFund, getEncryptedFundEntries, getEncryptedFunds, setEncryptedFundStatus, transactionFundLink, updateEncryptedFund, updateEncryptedFundEntry } from "@/lib/privacy/encrypted-authority/fund-operations"
 import { createRecurringOperations } from "@/lib/privacy/encrypted-authority/recurring-operations"
 import { closeEncryptedMonth, getEncryptedMonthCloseout, reopenEncryptedMonth, updateEncryptedMonthCloseout } from "@/lib/privacy/encrypted-authority/closeout-operations"
 import { getEncryptedBudgetResolution, getEncryptedBudgetVersions, saveEncryptedBudget } from "@/lib/privacy/encrypted-authority/budget-operations"
@@ -80,6 +80,8 @@ interface FinancialAuthorityContextValue {
   deleteFundEntry: (fundId: string, entry: FundEntry) => Promise<void>
   getFund: (fundId: string) => Promise<FundDetail>
   getFundEntries: (fundId: string) => Promise<FundEntriesPage>
+  /** The fund a transaction is tied to, if any. */
+  getTransactionFundLink: (transactionId: string) => Promise<{ fundId: string; direction: "in" | "out" } | null>
   getFundCloseoutSummary: (year: number) => Promise<any>
   getImportTags: () => Promise<Tag[]>
   planCsvImport: (rows: CsvRow[], options: EncryptedCsvImportOptions) => Promise<CsvImportPlan>
@@ -382,6 +384,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     deleteFundEntry: (fundId: string, entry: FundEntry) => runEncrypted((deps) => deleteEncryptedFundEntry(deps, fundId, entry)),
     getFund: (fundId: string) => runEncrypted((deps) => getEncryptedFund(deps, fundId)),
     getFundEntries: (fundId: string) => runEncrypted((deps) => getEncryptedFundEntries(deps, fundId)),
+    getTransactionFundLink: async (transactionId: string) => runEncrypted((deps) => transactionFundLink(deps, transactionId)),
     getFundCloseoutSummary: (year: number) => runEncrypted((deps) => encryptedFundCloseoutSummary(deps.authority.getState(), year)),
   }), [runEncrypted])
 

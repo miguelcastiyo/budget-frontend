@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
 import { DialogClose, DialogTitle } from "@/components/ui/dialog"
 import { readAddSheetMode, rememberAddSheetMode } from "@/lib/add-sheet-mode"
+import { rememberLastFund, TransactionFundField, useTransactionFund } from "./transaction-fund-field"
 import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -79,6 +80,9 @@ export function TransactionEditorForm({
     canCreateRecurringRule,
   } = editor
   const [captureMode, setCaptureMode] = useState(initialCapture)
+  const fundChoice = useTransactionFund({ open, transactionId: isEditMode && transaction ? transaction.id : null })
+  // Spending paid from a fund keeps its fund; a recurring "future" edit doesn't move money between funds.
+  const fundEditable = !fundChoice.paidFrom
   // Each open starts on the mode the person last picked (Quick Add only while capturing is on).
   // The mode is set while rendering the opening frame, so the sheet never shows the other form
   // while it slides in or out.
@@ -487,7 +491,7 @@ export function TransactionEditorForm({
     : null
   const hasEditChanges = !isEditMode || !baselineTransactionSnapshot
     ? true
-    : !equalCanonicalSnapshots(normalizedTransactionSnapshot, baselineTransactionSnapshot) || (makeRecurring && !transactionAlreadyRecurring)
+    : !equalCanonicalSnapshots(normalizedTransactionSnapshot, baselineTransactionSnapshot) || (makeRecurring && !transactionAlreadyRecurring) || (fundEditable && (category === "savings" ? fundChoice.changed : Boolean(fundChoice.initialFundId)))
   const hasRecurringTemplateChanges = !isEditMode || !transaction
     ? false
     : !equalCanonicalSnapshots(
@@ -537,6 +541,9 @@ export function TransactionEditorForm({
           card_id: cardId || undefined,
           context_id: contextId || null,
         }
+        if (fundEditable && recurringEditScope !== "future" && (fundChoice.initialFundId || fundChoice.fundId)) {
+          payload.fund_id = category === "savings" ? fundChoice.fundId || null : null
+        }
         const updated = recurringEditScope === "future"
           ? await financialAuthority.updateRecurringTransaction(transaction, payload)
           : await financialAuthority.updateTransaction(transaction, payload)
@@ -576,6 +583,10 @@ export function TransactionEditorForm({
         }
         if (normalizedNotes !== null) {
           payload.notes = normalizedNotes
+        }
+        if (category === "savings" && fundChoice.funds.length > 0) {
+          if (fundChoice.fundId) payload.fund_id = fundChoice.fundId
+          rememberLastFund(fundChoice.fundId)
         }
 
         const created = await financialAuthority.createTransaction(payload)
@@ -830,6 +841,11 @@ export function TransactionEditorForm({
                     <Label className="text-sm font-medium">Category</Label>
                     <TransactionCategoryPicker value={category} onChange={setCategory} />
                   </div>
+
+                  {category === "savings" && fundEditable && (
+                    <TransactionFundField funds={fundChoice.funds} fundId={fundChoice.fundId} onChange={fundChoice.setFundId} amount={normalizedAmount ?? ""} showEffect={!isEditMode || fundChoice.changed} />
+                  )}
+                  {fundChoice.paidFrom && <p className="text-xs text-muted-foreground sm:col-span-2">Paid from {fundChoice.paidFrom}. The fund changes with this transaction.</p>}
 
                   <div className="flex items-center justify-between">
                       <Label className="text-sm font-medium">Tag</Label>

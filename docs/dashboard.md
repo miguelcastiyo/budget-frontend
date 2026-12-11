@@ -99,7 +99,7 @@ Savings is never shown as over budget. Each row is a link to Activity filtered b
 
 Recent reuses `TransactionList`. It shows the five latest transactions grouped by day, with See All leading to Activity for the month. Tapping a row opens the shared edit sheet. With no transactions it shows the empty state with Add Transaction. That empty state reads "No finalized transactions this month" when only pending items exist.
 
-The Funds row shows the total balance of active funds and how many there are, and links to `/insights/funds`.
+The Funds row shows the total balance of active funds and how many there are, and links to `/funds`.
 
 Tags are not on Overview; the tag breakdown lives on Insights.
 

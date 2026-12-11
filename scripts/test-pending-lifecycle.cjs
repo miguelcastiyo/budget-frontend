@@ -78,6 +78,25 @@ function harness() {
   const conflict = harness(); const third = new PendingReviewSession(conflict.deps); const done = await third.prepareFinalization("rec_pending"); await third.finalizePendingTransaction(done)
   conflict.records.get(done.transactionId).envelope.record_revision++
   await assert.rejects(() => third.prepareUndo(), /PENDING_UNDO_CONFLICT/)
+  // A Savings capture can go to a fund: the entry is written with the transaction, and Undo takes it out again.
+  const toFund = harness()
+  Object.assign(toFund.records.get("rec_pending").data, { category: "savings" })
+  toFund.records.set("rec_fund", record("rec_fund", "fund", { id: "rec_fund", name: "Trip", status: "active" }))
+  const fundSession = new PendingReviewSession(toFund.deps)
+  const fundPlan = await fundSession.prepareFinalization("rec_pending", undefined, 1, "rec_fund")
+  const fundEntry = fundPlan.batch.diff.creates.find((item) => item.family === "fund_ledger_entry")
+  assert.deepEqual({ fund: fundEntry.data.fund_id, amount: fundEntry.data.amount_cents, source: fundEntry.data.source_transaction_id, direction: fundEntry.data.direction }, { fund: "rec_fund", amount: 1234, source: fundPlan.transactionId, direction: "in" })
+  assert.deepEqual(fundPlan.batch.diff.updates.map((item) => item.id), ["rec_fund"])
+  const again = await new PendingReviewSession(toFund.deps).prepareFinalization("rec_pending", undefined, 1, "rec_fund")
+  assert.equal(again.batch.diff.creates.find((item) => item.family === "fund_ledger_entry").id, fundEntry.id, "the entry id is the same on every try")
+  await fundSession.finalizePendingTransaction(fundPlan)
+  assert.equal(toFund.authority.getState().fundLedgerEntries.filter((item) => item.source_transaction_id === fundPlan.transactionId).length, 1)
+  await fundSession.undo(await fundSession.prepareUndo())
+  assert.equal(toFund.records.has(fundEntry.id), false, "Undo removes the fund entry")
+  await assert.rejects(() => new PendingReviewSession(harness().deps).prepareFinalization("rec_pending", undefined, 1, "rec_fund"), /Only Savings/)
+  const archivedFund = harness(); Object.assign(archivedFund.records.get("rec_pending").data, { category: "savings" })
+  archivedFund.records.set("rec_fund", record("rec_fund", "fund", { id: "rec_fund", status: "archived" }))
+  await assert.rejects(() => new PendingReviewSession(archivedFund.deps).prepareFinalization("rec_pending", undefined, 1, "rec_fund"), /active fund/)
   const key = await webcrypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])
   const bodies = []; let failed = false
   const real = new EncryptedFinancialAuthority({ request: async (url, options) => {

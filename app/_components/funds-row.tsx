@@ -9,7 +9,7 @@ export function FundsRow({ summary }: { summary: FundsSummary | null }) {
   const detail = !summary ? "Savings goals" : summary.activeCount === 0 ? "Set up a savings goal" : `${summary.activeCount} active`
   return (
     <Link
-      href="/insights/funds"
+      href="/funds"
       aria-label={summary && summary.activeCount > 0 ? `Funds, ${total} across ${summary.activeCount} active` : "Open Funds"}
       className="flex min-h-11 items-center gap-3 rounded-xl bg-card px-5 py-3.5 text-card-foreground shadow-sm transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >

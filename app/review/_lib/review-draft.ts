@@ -16,6 +16,8 @@ export interface ReviewDraft {
   contextId: string
   isSplit: boolean
   notes: string
+  /** The fund a Savings capture goes to: an id, "" for no fund, or null when not picked yet (the last fund picked on this device). */
+  fundId: string | null
   /** Fields the person set themselves. A suggestion never overwrites these. */
   touched: SuggestibleField[]
   /** How many recent entries back the applied suggestion (at most 5), or null when none was applied. */
@@ -36,6 +38,7 @@ export function draftFromPending(pending: PendingTransaction): ReviewDraft {
     contextId: pending.contextId ?? "",
     isSplit: pending.isSplit ?? false,
     notes: pending.notes ?? "",
+    fundId: null,
     // What was saved with the capture counts as chosen.
     touched: [
       ...(pending.category ? ["category" as const] : []),
@@ -151,4 +154,11 @@ export function summarizeFiled(items: FiledItem[]): SessionSummary {
 /** Oldest capture first, so the queue reads in the order things happened. */
 export function sortQueue(items: PendingTransaction[]): PendingTransaction[] {
   return [...items].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id))
+}
+
+/** The fund a draft goes to: only for Savings, only an active fund; when not picked, the remembered one. */
+export function draftFundId(draft: ReviewDraft, activeFundIds: ReadonlySet<string>, remembered: string): string {
+  if (draft.category !== "savings") return ""
+  const id = draft.fundId ?? remembered
+  return activeFundIds.has(id) ? id : ""
 }
