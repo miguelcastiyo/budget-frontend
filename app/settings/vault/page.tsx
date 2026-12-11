@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { safeReturnTo } from "@/lib/auth-routes"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, ChevronRight, Info, KeyRound, LockKeyhole, Monitor, ShieldCheck, Zap } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
@@ -35,9 +36,9 @@ export default function VaultSettingsPage() {
   const [recentAuthOpen, setRecentAuthOpen] = useState(false)
   const [pendingQuickUnlockAction, setPendingQuickUnlockAction] = useState<PendingQuickUnlockAction | null>(null)
   const [deviceCount, setDeviceCount] = useState<number | null>(null)
-  const returnTo = searchParams.get("returnTo")
-  const safeReturnTo = returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//") && !returnTo.startsWith("/settings/vault") ? returnTo : null
-  const finishFlow = () => { setFlow(null); if (safeReturnTo && authority.authority) router.push(safeReturnTo) }
+  const requestedReturnTo = safeReturnTo(searchParams.get("returnTo"))
+  const vaultReturnTo = requestedReturnTo?.startsWith("/settings/vault") ? null : requestedReturnTo
+  const finishFlow = () => { setFlow(null); if (vaultReturnTo && authority.authority) router.push(vaultReturnTo) }
   const runQuickUnlockAction = async (action: PendingQuickUnlockAction, allowRecentAuth: boolean) => {
     try {
       if (action === "enroll") await authority.enrollQuickUnlock()

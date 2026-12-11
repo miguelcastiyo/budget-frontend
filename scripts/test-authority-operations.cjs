@@ -183,7 +183,7 @@ function makeAuthority(initialRecords = []) {
 
   const { resolveImportCategory } = require("../app/settings/data/_lib/import-export.ts")
   const selections = { Housing: "needs", Rent: "needs", Dining: "wants", Reserve: "savings" }
-  const mappedRows = Object.entries(selections).map(([source, category], index) => ({ row: index + 2, date: "2026-08-04", expense: source, amount: String(index + 1), externalCategory: resolveImportCategory("value_map", source, selections, "needs"), tag: "Shared" }))
+  const mappedRows = Object.entries(selections).map(([source], index) => ({ row: index + 2, date: "2026-08-04", expense: source, amount: String(index + 1), externalCategory: resolveImportCategory("value_map", source, selections, "needs"), tag: "Shared" }))
   const mapAuthority = makeAuthority()
   const mapPreview = planEncryptedCsvImport(mapAuthority.authority, mappedRows, { year: 2026, tagValueMap: { Shared: { mode: "new", name: "Independent tag" } } })
   assert(mapPreview.accepted.map((item) => item.category).join(",") === "needs,needs,wants,savings", "category mappings drive planned transactions")

@@ -27,20 +27,7 @@ import {
   getOccurrenceStatusLabel,
   getRecurringOccurrenceStatus,
 } from "../_lib/recurring-series"
-import {
-  categoryConfig,
-  emptyForm,
-  formatAddedMonth,
-  formatBillingSchedule,
-  formatProjectedDate,
-  formatProjectedDateLong,
-  formatRecurringAmount,
-  isValidBillingDay,
-  isValidRecurringAmount,
-  monthPickerMonths,
-  monthValueFromParts,
-  type RecurringFormState,
-} from "../_lib/recurring"
+import { categoryConfig, formatAddedMonth, formatBillingSchedule, formatProjectedDateLong, formatRecurringAmount, isValidBillingDay, isValidRecurringAmount, monthPickerMonths, monthValueFromParts, type RecurringFormState } from "../_lib/recurring"
 
 interface MonthPickerProps {
   id?: string
@@ -230,7 +217,6 @@ export function RecurringForm({
   const [submitAttempted, setSubmitAttempted] = useState(false)
   const amountInputRef = useRef<HTMLInputElement>(null)
   const expenseInputRef = useRef<HTMLInputElement>(null)
-  const hasAmount = form.amount.trim() !== ""
   const hasExpense = form.expense.trim() !== ""
   const amountIsValid = isValidRecurringAmount(form.amount)
   const billingDayIsValid = isValidBillingDay(form)

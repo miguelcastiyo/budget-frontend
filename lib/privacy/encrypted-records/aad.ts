@@ -1,4 +1,4 @@
-import { bytesToBase64Url } from "../encoding"
+
 
 export interface EncryptedRecordAadInput {
   envelopeVersion: 1
@@ -23,8 +23,4 @@ export function canonicalEncryptedRecordAad(input: EncryptedRecordAadInput): Uin
     field("record_revision", String(input.recordRevision)),
   ].join("|")
   return new TextEncoder().encode(canonical)
-}
-
-export function canonicalEncryptedRecordAadBase64(input: EncryptedRecordAadInput): string {
-  return bytesToBase64Url(canonicalEncryptedRecordAad(input))
 }

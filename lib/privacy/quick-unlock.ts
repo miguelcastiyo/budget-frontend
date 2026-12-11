@@ -1,6 +1,4 @@
 import { base64UrlToBytes, bytesToBase64Url } from "./encoding"
-
-export const QUICK_UNLOCK_PROFILE_VERSION = 1
 const wrapAlgorithm = { name: "AES-KW", length: 256 } as const
 const vaultKeyAlgorithm = { name: "AES-GCM", length: 256 } as const
 

@@ -11,7 +11,5 @@ export function taxonomyNameAvailable(records: TaxonomyRecord[], userId: string,
   return !records.some((record) => record.userId === userId && !record.isDeleted && record.id !== excludingId && record.name.trim().toLocaleLowerCase("en-US") === normalized)
 }
 
-export function visibleTaxonomy(records: TaxonomyRecord[]): TaxonomyRecord[] { return records.filter((record) => !record.isDeleted).sort((a, b) => a.name.localeCompare(b.name, "en-US") || a.createdSequence - b.createdSequence || a.id.localeCompare(b.id)) }
-
 export function deleteTaxonomy(record: TaxonomyRecord): TaxonomyRecord { return { ...record, isDeleted: true } }
 export function reactivateTaxonomy(record: TaxonomyRecord): TaxonomyRecord { return { ...record, isDeleted: false } }

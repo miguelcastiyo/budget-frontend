@@ -49,7 +49,7 @@ export function VaultRecoveryPanel({ flow, onComplete }: { flow: VaultFlow; onCo
       <div className="space-y-1"><label htmlFor="vault-recovery-code" className="text-sm font-medium">Recovery Code</label><Input id="vault-recovery-code" value={recoverySecret} onChange={(event) => setRecoverySecret(event.target.value)} autoComplete="off" /></div>
       {status && <p role="alert" className="text-sm text-muted-foreground">{status}</p>}
       <Button type="button" className="w-full" disabled={!recoverySecret.trim()} onClick={() => { setStatus(null); setRecoveryStep("passphrase") }}>Continue</Button>
-      <button type="button" className="block text-sm text-muted-foreground underline" onClick={() => setStatus("If you lose both your Vault passphrase and Recovery Code, encrypted financial data cannot be recovered.")}>I don't have my Recovery Code</button>
+      <button type="button" className="block text-sm text-muted-foreground underline" onClick={() => setStatus("If you lose both your Vault passphrase and Recovery Code, encrypted financial data cannot be recovered.")}>I don&apos;t have my Recovery Code</button>
     </div>
     return <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); const passphraseError = validateNewPassphrase(newPassphrase); if (passphraseError) { setStatus(passphraseError); return } void run(async () => { await authority.unlockWithRecovery(recoverySecret, newPassphrase); setRecoverySecret(""); setNewPassphrase(""); setConfirmPassphrase("") }, "Vault access restored. Your new passphrase is ready to use.") }}>
       <p className="text-sm text-muted-foreground">Create a new passphrase for your Vault.</p>

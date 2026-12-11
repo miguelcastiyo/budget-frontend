@@ -10,7 +10,7 @@ import { useFinancialAuthority } from "./financial-authority-provider"
 import { useAuth } from "@/components/auth/auth-provider"
 import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
 import { ApiError, apiClient } from "@/lib/api/client"
-import { createVault, type CreatedVault, type VaultInitializationPayload, validateNewPassphrase } from "@/lib/privacy/vault-crypto"
+import { createVault, type CreatedVault, validateNewPassphrase } from "@/lib/privacy/vault-crypto"
 import { VaultManager } from "@/lib/privacy/vault-manager"
 
 type Step = "intro" | "passphrase" | "recovery" | "success" | "failure"
@@ -20,10 +20,6 @@ function errorMessage(error: unknown): string {
   if (code === "RECENT_AUTH_REQUIRED") return "Please sign in again before continuing."
   if (code === "VAULT_ALREADY_INITIALIZED") return "Your Vault is already initialized. Refresh and try again."
   return "We couldn't finish setting up your Vault. Nothing financial has been created yet. You can try again."
-}
-
-function payloadFromMetadata(metadata: Awaited<ReturnType<typeof apiClient.getVault>>): VaultInitializationPayload {
-  return { crypto_profile_version: metadata.crypto_profile_version, passphrase_wrap: metadata.passphrase, recovery_wrap: metadata.recovery }
 }
 
 export function PrivacySetupFlow() {

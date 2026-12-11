@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { ApiError, apiClient } from "@/lib/api/client"
+import { ApiError } from "@/lib/api/client"
 import type { ReplaceSavingsPlanRequest, SavingsPlanResponse } from "@/lib/api/types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 

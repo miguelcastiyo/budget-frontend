@@ -22,7 +22,7 @@ import { Card } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
-import { ApiError, apiClient } from "@/lib/api/client"
+import { ApiError } from "@/lib/api/client"
 import type {
   Category,
   InsightsCategoryBreakdownItem,

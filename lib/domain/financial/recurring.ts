@@ -1,4 +1,4 @@
-import { daysInMonth, monthDateRange, monthKey } from "./clock"
+import { daysInMonth, monthKey } from "./clock"
 import { parseMoneyCents } from "./money"
 import type { TransactionRecord } from "./types"
 
@@ -118,5 +118,3 @@ export function existingTransactionForOccurrence(transactions: TransactionRecord
 export function generatedTransaction(rule: RecurringRule, occurrence: RecurringOccurrence): TransactionRecord {
   return { id: occurrence.transactionId, userId: "record_1", date: occurrence.dueDate, expense: rule.expense, amountCents: rule.amountCents, category: rule.category, isSplit: false, notes: null, source: "recurring", recurringExpenseId: rule.id, importFingerprint: null, tagId: rule.tagId ?? null, contextId: rule.contextId ?? null, cardId: rule.cardId ?? null, isDeleted: false, createdSequence: 0 }
 }
-
-export function monthWindow(month: string): { from: string; to: string } { return monthDateRange(month) }

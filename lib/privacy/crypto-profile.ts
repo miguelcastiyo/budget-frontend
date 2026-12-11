@@ -10,5 +10,3 @@ export const VAULT_CRYPTO_PROFILE = {
   recoverySecretBytes: 32,
   ivBytes: 12,
 } as const
-
-export type VaultCryptoProfile = typeof VAULT_CRYPTO_PROFILE

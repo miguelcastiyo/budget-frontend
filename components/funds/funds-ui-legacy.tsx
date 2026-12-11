@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
@@ -38,34 +38,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { ApiError, apiClient } from "@/lib/api/client"
-import type {
-  Card as BudgetCard,
-  CreateFundEntryRequest,
-  CreateFundRequest,
-  FundBudgetTracking,
-  FundCloseoutSummaryResponse,
-  FundDetail,
-  FundEntry,
-  FundEntryDirection,
-  FundEntryType,
-  FundListItem,
-  FundStatus,
-  Tag,
-  Transaction,
-  UpdateFundEntryRequest,
-  UpdateFundRequest,
-} from "@/lib/api/types"
-import {
-  formatDateValue,
-  formatDateTimeValue,
-  formatMonthLabel,
-  getCurrentMonthKey,
-  getMonthDateRange,
-  parseIsoDate,
-  parseMonthKey,
-  toIsoDate,
-} from "@/lib/date-filters"
+import { ApiError } from "@/lib/api/client"
+import type { Card as BudgetCard, CreateFundEntryRequest, CreateFundRequest, FundBudgetTracking, FundCloseoutSummaryResponse, FundDetail, FundEntry, FundEntryDirection, FundEntryType, FundListItem, Tag, Transaction, UpdateFundEntryRequest, UpdateFundRequest } from "@/lib/api/types"
+import { formatDateValue, formatDateTimeValue, formatMonthLabel, getCurrentMonthKey, parseIsoDate, parseMonthKey, toIsoDate } from "@/lib/date-filters"
 import { formatCurrency } from "@/lib/formatters"
 import { formatSavingsCurrency } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
@@ -293,16 +268,6 @@ function buildBalanceBreakdownRows(fund: FundDetail, entries: FundEntry[]) {
     { label: "Month closeouts", amount: parseAmount(fund.source_breakdown.month_closeout) },
     { label: "Corrections", amount: parseAmount(fund.source_breakdown.correction) },
   ].filter((row) => row.amount !== 0)
-}
-
-function startOfCurrentMonth(): string {
-  const range = getMonthDateRange(getCurrentMonthKey())
-  return range?.date_from ?? toIsoDate(new Date())
-}
-
-function endOfCurrentMonth(): string {
-  const range = getMonthDateRange(getCurrentMonthKey())
-  return range?.date_to ?? toIsoDate(new Date())
 }
 
 function buildEntryPayload(values: EntryFormState, intent: EntryIntent): CreateFundEntryRequest {
@@ -872,7 +837,6 @@ function FundListCard({
 
 export function FundDetailPage() {
   const financialAuthority = useFinancialAuthority()
-  const router = useRouter()
   const params = useParams<{ fundId: string }>()
   const fundId = typeof params?.fundId === "string" ? params.fundId : ""
   const [fund, setFund] = useState<FundDetail | null>(null)
@@ -1373,7 +1337,7 @@ export function FundDialog({
                 onValueChange={(starting_balance) => setValues((current) => ({ ...current, starting_balance }))}
                 label="Starting balance"
               />
-              <p className="text-sm text-muted-foreground">Money you've already set aside.</p>
+              <p className="text-sm text-muted-foreground">Money you&apos;ve already set aside.</p>
             </div>
           </div>
         ) : null}

@@ -25,7 +25,6 @@ const foundationalGroups = new Set(["FIX-TXN-001", "FIX-TXN-002", "FIX-TXN-003",
 const phase4bGroups = new Set(["FIX-REC-001", "FIX-REC-002", "FIX-REC-003", "FIX-OVR-001", "FIX-OVR-002"])
 const phase4cGroups = new Set(["FIX-FUND-001", "FIX-FUND-002", "FIX-FUND-003", "FIX-SAV-001", "FIX-SAV-002", "FIX-CLOSE-001", "FIX-CLOSE-002"])
 const phase4dGroups = new Set(["FIX-CSV-001", "FIX-CSV-002", "FIX-CROSS-001"])
-const clone = (value) => JSON.parse(JSON.stringify(value))
 const highPriorityInvariantIds = loadHighPriorityInvariantIds()
 const normalize = (value) => {
   if (Array.isArray(value)) return value.map(normalize)
@@ -42,7 +41,6 @@ const stateCounts = (value, counts = {}) => {
   }
   return counts
 }
-const ok = (condition, message) => { if (!condition) throw new Error(message) }
 const response = (status, body = null) => ({ status, body })
 const record = (id, date, expense, amount, category, extra = {}) => tx.createTransaction({ id, userId: "record_1", date, expense, amount, category, sequence: Number(id.split("_").pop()), ...extra })
 const errorCode = (fn) => { try { fn(); return null } catch (error) { return error.code } }
@@ -134,7 +132,7 @@ function fundLedger() {
     { id: "record_11", fundId: buffer.id, entryType: "contribution", direction: "in", amountCents: 5000, sourceType: "manual", sourceTransactionId: null, sourceCloseoutId: null, entryDate: "2026-01-04", isVoided: false, isDeleted: false },
     { id: "record_12", fundId: buffer.id, entryType: "starting_balance", direction: "in", amountCents: 1000, sourceType: "starting_balance", sourceTransactionId: null, sourceCloseoutId: null, entryDate: "2026-01-01", isVoided: false, isDeleted: false },
     { id: "record_13", fundId: emergency.id, entryType: "contribution", direction: "in", amountCents: 2000, sourceType: "manual", sourceTransactionId: null, sourceCloseoutId: null, entryDate: "2026-01-04", isVoided: false, isDeleted: false }
-  ]; const initial = { id: emergency.id, name: emergency.name, fundType: emergency.fundType, goalAmountCents: emergency.goalAmountCents, status: emergency.status, sortOrder: emergency.sortOrder }; const first = funds.goalState(initial, []); const firstView = funds.goalState(initial, entries.slice(0, 2)); const emergencyState = funds.goalState(initial, entries); const over = funds.goalState(initial, entries.concat({ ...entries[4], id: "record_14", amountCents: 2000 })); const ordered = funds.orderedFunds([buffer, emergency]); const breakdown = funds.sourceBreakdown(entries, emergency.id)
+  ]; const initial = { id: emergency.id, name: emergency.name, fundType: emergency.fundType, goalAmountCents: emergency.goalAmountCents, status: emergency.status, sortOrder: emergency.sortOrder }; const first = funds.goalState(initial, []); const firstView = funds.goalState(initial, entries.slice(0, 2)); const over = funds.goalState(initial, entries.concat({ ...entries[4], id: "record_14", amountCents: 2000 })); const ordered = funds.orderedFunds([buffer, emergency]); const breakdown = funds.sourceBreakdown(entries, emergency.id)
   return { result: { status: "captured", operations: { funds: response(201, [emergency, buffer]), first_view: response(200, firstView), over_goal_view: response(200, over) }, invariant_checks: { zero_initial_balance: first.balance === 0, balance_accounts_for_directions: firstView.balance === 9000, exact_goal_completion_and_overfunding_safe: firstView.isGoalMet === false && over.isGoalMet === true && over.remaining === "0.00", multiple_funds_ordered: ordered[0].id === emergency.id && ordered[1].id === buffer.id, source_types_preserved: breakdown.manual === "110.00" } }, state: { records: entries } }
 }
 

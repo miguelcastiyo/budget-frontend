@@ -25,7 +25,8 @@ test("transactions show empty and filtered states through the encrypted authorit
   await page.getByPlaceholder("Search transactions...").filter({ visible: true }).fill("missing")
   await expect(ledger).toContainText("0 matches")
   await expect(ledger.getByRole("button", { name: /Market/ })).toHaveCount(0)
-  await page.getByPlaceholder("Search transactions...").filter({ visible: true }).fill("")
+  await ledger.getByRole("button", { name: "Clear filters" }).click()
+  await expect(page.getByPlaceholder("Search transactions...").filter({ visible: true })).toHaveValue("")
   await expect(ledger.getByRole("button", { name: /Market/ })).toBeVisible()
 })
 

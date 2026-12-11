@@ -187,15 +187,6 @@ export interface Context {
   icon_key: string | null
 }
 
-export interface TagQuickPicksResponse {
-  items: Tag[]
-}
-
-export interface CreateNamedEntityRequest {
-  name: string
-  icon_key?: string | null
-}
-
 // Cards
 export interface Card {
   id: string
@@ -203,14 +194,8 @@ export interface Card {
   is_favorite: boolean
 }
 
-export interface UpdateCardRequest {
-  name?: string
-  is_favorite?: boolean
-}
-
 // Recurring expenses
 export type RecurringBillingType = "day_of_month" | "last_day"
-export type GeneratedTransactionAction = "reject" | "update_linked_transaction"
 
 export interface RecurringExpense {
   id: string
@@ -238,55 +223,9 @@ export interface RecurringExpensesResponse {
   items: RecurringExpense[]
 }
 
-export interface CreateRecurringExpenseRequest {
-  expense: string
-  amount: string
-  category: Category
-  tag_id: string
-  card_id?: string | null
-  seed_transaction_id?: string | null
-  billing_type: RecurringBillingType
-  billing_day?: number | null
-  starts_month?: string
-  ends_month?: string | null
-  is_active?: boolean
-}
-
-export interface UpdateRecurringExpenseRequest {
-  expense?: string
-  amount?: string
-  category?: Category
-  tag_id?: string
-  card_id?: string | null
-  billing_type?: RecurringBillingType
-  billing_day?: number | null
-  starts_month?: string
-  ends_month?: string | null
-  is_active?: boolean
-}
-
-export interface ScheduleRecurringExpenseChangeRequest {
-  effective_month: string
-  amount?: string
-  category?: Category
-  tag_id?: string
-  card_id?: string | null
-  billing_type?: RecurringBillingType
-  billing_day?: number | null
-  generated_transaction_action?: GeneratedTransactionAction
-}
-
 export interface RecurringExpenseSeriesResponse {
   series_id: string
   items: RecurringExpense[]
-}
-
-export interface ScheduleRecurringExpenseChangeResponse {
-  status: "scheduled"
-  series_id: string
-  ended_rule: RecurringExpense
-  new_rule: RecurringExpense
-  series_items: RecurringExpense[]
 }
 
 // Budget Settings
@@ -889,23 +828,6 @@ export interface UpdateMonthCloseoutRequest {
   allocations?: MonthCloseoutAllocationInput[]
 }
 
-export interface MonthCloseoutListItem {
-  id: string
-  month: string
-  status: "closed" | "reopened"
-  result_type: MonthCloseoutResultType
-  surplus_amount: string
-  deficit_amount: string
-  allocated_amount: string
-  unallocated_amount: string
-  is_stale: boolean
-  closed_at: string
-}
-
-export interface MonthCloseoutListResponse {
-  items: MonthCloseoutListItem[]
-}
-
 export interface InsightsMonthlySpendPoint {
   month: string
   total_spend: string
@@ -1004,27 +926,13 @@ export interface CsvImportDateProfile {
   invalid_examples: string[]
 }
 
-export type CsvImportCategoryStrategy =
-  | { mode: "exact_column" }
-  | { mode: "value_map"; source_header: string; value_map: Record<string, Category> }
-  | { mode: "default"; default_category: Category }
-
 export interface CsvImportAmountStrategy {
   blank_mapped_amount: "error" | "skip"
 }
 
-export type CsvImportDateStrategy =
-  | { missing_year: "reject" }
-  | { missing_year: "apply_year"; year: number }
-
 export type CsvImportTagStrategyEntry =
   | { mode: "existing"; tag_id: string }
   | { mode: "new"; name: string }
-
-export interface CsvImportTagStrategy {
-  mode: "value_map"
-  value_map: Record<string, CsvImportTagStrategyEntry>
-}
 
 export interface CsvImportPreviewResponse {
   mode: "preview"
@@ -1094,16 +1002,6 @@ export interface DataRunItem {
   rollback_unavailable_reason: "pre_rollback_feature" | null
   lineage_repair_status?: "not_needed" | "repairable_automatically" | "source_file_required" | "ambiguous" | "repaired"
   lineage_repair_evidence?: string | null
-}
-
-export interface DataRunsResponse {
-  items: DataRunItem[]
-}
-
-export interface ImportRollbackResponse {
-  status: "rolled_back"
-  import_run_id: string
-  deleted_rows: number
 }
 
 // Errors

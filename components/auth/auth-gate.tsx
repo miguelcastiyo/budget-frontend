@@ -4,7 +4,7 @@ import { useEffect } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/components/auth/auth-provider"
-import { isPublicPath } from "@/lib/auth-routes"
+import { isPublicPath, safeReturnTo, signInPathFor } from "@/lib/auth-routes"
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -19,14 +19,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
 
     if (!publicPath && !isAuthenticated) {
-      router.replace("/sign-in")
+      router.replace(signInPathFor(`${window.location.pathname}${window.location.search}`))
       return
     }
 
     if (pathname === "/sign-in" && isAuthenticated) {
-      const returnTo = new URLSearchParams(window.location.search).get("returnTo")
-      const safeReturnTo = returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/"
-      router.replace(safeReturnTo)
+      router.replace(safeReturnTo(new URLSearchParams(window.location.search).get("returnTo")) ?? "/")
     }
   }, [isAuthenticated, isLoading, pathname, publicPath, router])
 

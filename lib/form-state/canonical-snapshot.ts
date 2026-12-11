@@ -1,5 +1,5 @@
 import { parseDateValue } from "@/lib/date-filters"
-import { parseDisplayMoney, tryParseMoneyCents } from "@/lib/domain/financial/money"
+import { tryParseMoneyCents } from "@/lib/domain/financial/money"
 
 export function canonicalText(value: unknown): string { return String(value ?? "").trim() }
 
@@ -15,17 +15,10 @@ export function canonicalMoney(value: unknown): number | string | null {
   return `invalid:${canonicalText(value)}`
 }
 
-export function canonicalDisplayMoney(value: unknown): number { return Math.round(parseDisplayMoney(value as string | number | null | undefined) * 100) }
-
 export function canonicalIsoDate(value: unknown): string {
   const text = canonicalText(value)
   const parsed = parseDateValue(text)
   return parsed ? `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}` : `invalid:${text}`
-}
-
-export function canonicalMonth(value: unknown): string {
-  const text = canonicalText(value)
-  return /^\d{4}-\d{2}/.test(text) ? text.slice(0, 7) : `invalid:${text}`
 }
 
 export function equalCanonicalSnapshots<T>(left: T, right: T): boolean {

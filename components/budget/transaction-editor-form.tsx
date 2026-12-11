@@ -26,7 +26,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { CalendarIcon, Check, ChevronDown, CreditCard, Plus, Star, X } from "lucide-react"
+import { CalendarIcon, ChevronDown, CreditCard, Plus, Star, X } from "lucide-react"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { ApiError } from "@/lib/api/client"
@@ -99,7 +99,7 @@ export function TransactionEditorForm({
     onError: setCaptureError,
     onNotice: setCaptureNotice,
     draft: classicQuickAdd ? { amount, setAmount, description: expense, setDescription: setExpense, date: format(date, "yyyy-MM-dd"), setDate: (value) => { const next = parseDateValue(value); if (next) setDate(next) } } : undefined,
-    onSaved: () => { onTransactionCreated?.(); onOpenChange(false) },
+    onSaved: () => { resetForm(); onTransactionCreated?.(); onOpenChange(false) },
     accountId: classicQuickAdd ? profile?.id : undefined,
   })
   const transitionBlocked = isSubmitting || isCreatingTag || isCreatingCard || isCreatingContext || captureBusy || Boolean(quick.captureBatch)
@@ -230,7 +230,10 @@ export function TransactionEditorForm({
 
   useEffect(() => {
     if (!open) {
-      initializedEditorKey.current = null
+      // A typed create draft survives dismissal (an accidental swipe or Escape must
+      // not discard input); an empty one, or an edit, re-initializes on next open.
+      const keepCreateDraft = initializedEditorKey.current === "create" && Boolean(amount || expense.trim())
+      if (!keepCreateDraft) initializedEditorKey.current = null
       return
     }
 
@@ -671,7 +674,6 @@ export function TransactionEditorForm({
       {card.is_favorite && <Star className="h-3 w-3 fill-amber-400 text-amber-500" />}
     </span>
   )
-  const recurringDayNumber = parseInt(recurringBillingDay || "0", 10)
   const hasValidRecurringConfig = hasRecurringSchedule(makeRecurring, recurringBillingType, recurringBillingDay)
   const submitButtonLabel = submitLabel({ isEditMode, isSubmitting, recurringEditScope, normalizedAmount, tagId })
   const detailControls = <TransactionDetailsSection

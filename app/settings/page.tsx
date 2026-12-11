@@ -9,22 +9,7 @@ import { ProfileEditDialog } from "@/components/settings/profile-edit-dialog"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import {
-  Wallet,
-  Tag,
-  CreditCard,
-  Repeat,
-  UserPlus,
-  ChevronRight,
-  Moon,
-  LogOut,
-  Pencil,
-  Database,
-  Layers,
-  LockKeyhole,
-  LineChart,
-  PiggyBank,
-} from "lucide-react"
+import { Wallet, Tag, CreditCard, Repeat, UserPlus, ChevronRight, Moon, LogOut, Pencil, Database, Layers, LockKeyhole } from "lucide-react"
 import Link from "next/link"
 import { Switch } from "@/components/ui/switch"
 import { useAuth } from "@/components/auth/auth-provider"

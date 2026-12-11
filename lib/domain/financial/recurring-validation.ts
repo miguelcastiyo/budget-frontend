@@ -1,6 +1,5 @@
 import { FinancialDomainError } from "./errors"
 import { monthKey } from "./clock"
-import { parseMoneyCents } from "./money"
 import { recurringRuleFromRaw, type RecurringRule } from "./recurring"
 import { recurringVersionOverlaps } from "./recurring-timeline"
 import type { RehydratedFinancialState } from "@/lib/privacy/encrypted-authority/rehydrate"
@@ -25,12 +24,4 @@ export function validateRecurringRule(rule: RecurringRule, state?: RehydratedFin
     const overlaps = recurringVersionOverlaps(state.recurringRules.map((raw) => recurringRuleFromRaw(raw, rule.startsMonth)).filter((item) => item.id !== rule.id).concat(rule))
     if (overlaps.some((item) => item.seriesId === rule.seriesId)) throw new FinancialDomainError("RECURRING_VERSION_CONFLICT", "Recurring versions overlap")
   }
-}
-
-export function recurringRuleInputToData(input: Record<string, unknown>, fallbackMonth: string, current?: Record<string, unknown>): Record<string, unknown> {
-  const amount = input.amount == null ? current?.amount_cents ?? current?.amount ?? "0" : input.amount
-  const data = { ...(current ?? {}), ...input, amount_cents: parseMoneyCents(String(amount)), starts_month: input.starts_month ?? current?.starts_month ?? fallbackMonth, ends_month: input.ends_month ?? current?.ends_month ?? null, is_active: input.is_active ?? current?.is_active ?? true, is_deleted: false }
-  const rule = recurringRuleFromRaw(data, fallbackMonth)
-  validateRecurringRule(rule)
-  return data
 }

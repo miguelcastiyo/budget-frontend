@@ -68,9 +68,3 @@ export type TypedEncryptedRecordPayload<F extends EncryptedRecordFamily = Encryp
   source_id: string
   data: TypedRecordData<F>
 }
-
-export type EncryptedRecordMutationData = {
-  family: EncryptedRecordFamily
-  id: string
-  data: RecordData
-}

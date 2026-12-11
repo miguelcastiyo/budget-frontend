@@ -7,15 +7,13 @@ import { PendingReviewSession } from "@/lib/privacy/encrypted-authority/pending-
 import type { PendingTransaction } from "@/lib/domain/financial/pending-transactions"
 import { formatMoneyCents } from "@/lib/domain/financial/money"
 import type { Card, Context, Tag } from "@/lib/api/types"
-import type { EncryptedFinancialAuthority, PreparedSourceBatch } from "@/lib/privacy/encrypted-authority/authority"
+import type { EncryptedFinancialAuthority } from "@/lib/privacy/encrypted-authority/authority"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { ReviewSwipeCard } from "./review-swipe-card"
 import { field, button, secondary, message } from "./review-ui"
 
 type ReviewProps = { item: PendingTransaction; authority: EncryptedFinancialAuthority; session: PendingReviewSession; references: { tags: Tag[]; cards: Card[]; contexts: Context[] }; busy: boolean; setBusy: (value: boolean) => void; onSkip: () => void; onDone: () => void; onError: (value: string) => void; onTagCreated: (tag: Tag) => void; getSuggestions: ReturnType<typeof useFinancialAuthority>["getTransactionSuggestions"]; createTag: ReturnType<typeof useFinancialAuthority>["createTag"]; reopen: ReturnType<typeof useFinancialAuthority>["reopenMonth"]; onReload: () => void; onPreparedChange: (value: boolean) => void }
-export function ReviewItem({ item, authority, session, references, busy, setBusy, onSkip, onDone, onError, onTagCreated, getSuggestions, createTag, reopen, onReload, onPreparedChange }: ReviewProps) {
-  const api = useFinancialAuthority()
-  const [stage, setStage] = useState<"category" | "tag">("category")
+export function ReviewItem({ item, authority, session, references, busy, setBusy, onSkip, onDone, onError, onTagCreated, getSuggestions, createTag, reopen, onReload: _onReload, onPreparedChange }: ReviewProps) {
   const uncertain = useRef(false)
   const operationInFlight = useRef(false)
   const [amount, setAmount] = useState(item.amountCents === null ? "" : formatMoneyCents(item.amountCents))
@@ -30,12 +28,14 @@ export function ReviewItem({ item, authority, session, references, busy, setBusy
   const [notes, setNotes] = useState(item.notes ?? "")
   const [tagName, setTagName] = useState("")
   const [suggested, setSuggested] = useState<Tag | null>(null)
-  const [suggestedAlternatives, setSuggestedAlternatives] = useState<Tag[]>([])
   const [prepared, setPrepared] = useState<Awaited<ReturnType<PendingReviewSession["prepareFinalization"]>> | null>(null)
   const [revision] = useState(() => authority.store.get(item.id)?.envelope.record_revision)
+  // Not yet surfaced: the removed v2 Review UI blocked finalizing when the item changed on
+  // another device (revisionChanged) and offered onReload. Classic never had that guard.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const revisionChanged = authority.store.get(item.id)?.envelope.record_revision !== revision
   const closed = authority.getState().closeouts.some((c) => String(c.month ?? "").slice(0, 7) === date.slice(0, 7) && isClosedCloseout(c))
-  useEffect(() => { let active = true; if (!description.trim()) { setSuggested(null); setSuggestedAlternatives([]); return } void getSuggestions(description, 10).then((result) => { if (!active) return; const valid = result.items.filter((x) => references.tags.some((t) => t.id === x.tag.id)); const ranked = [...valid.filter((x) => x.category === category), ...valid.filter((x) => x.category !== category)]; setSuggested(ranked[0]?.tag ?? null); setSuggestedAlternatives(ranked.map((x) => x.tag).filter((tag, index, tags) => tags.findIndex((other) => other.id === tag.id) === index)) }).catch(() => { if (active) { setSuggested(null); setSuggestedAlternatives([]) } }); return () => { active = false } }, [description, category, getSuggestions, references.tags])
+  useEffect(() => { let active = true; if (!description.trim()) { setSuggested(null); return } void getSuggestions(description, 10).then((result) => { if (!active) return; const valid = result.items.filter((x) => references.tags.some((t) => t.id === x.tag.id)); const ranked = [...valid.filter((x) => x.category === category), ...valid.filter((x) => x.category !== category)]; setSuggested(ranked[0]?.tag ?? null) }).catch(() => { if (active) setSuggested(null) }); return () => { active = false } }, [description, category, getSuggestions, references.tags])
   async function finalize(event: React.FormEvent) {
     event.preventDefault(); if (busy || operationInFlight.current) return
     if (!confirmed || !references.tags.some((t) => t.id === tag)) { onError("Choose and confirm an active tag."); return }

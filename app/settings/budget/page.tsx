@@ -12,38 +12,15 @@ import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
-import { ApiError, apiClient } from "@/lib/api/client"
-import type {
-  BudgetSettings,
-  BudgetSettingsResolvedResponse,
-  BudgetSettingsVersionsResponse,
-  BudgetSettingsVersionItem,
-  MonthOverviewResponse,
-} from "@/lib/api/types"
+import { ApiError } from "@/lib/api/client"
+import type { BudgetSettings, BudgetSettingsResolvedResponse, BudgetSettingsVersionItem } from "@/lib/api/types"
 import { formatMonthLabel, getCurrentMonthKey, isFutureMonth, parseMonthKey } from "@/lib/date-filters"
 import { formatCurrency } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
 import { FinancialDomainError } from "@/lib/domain/financial/errors"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
-import { formatMoneyCents } from "@/lib/domain/financial/money"
-import { resolvedAmounts, resolvedBudget } from "@/lib/domain/financial/budgets"
-import type { RehydratedFinancialState } from "@/lib/privacy/encrypted-authority/rehydrate"
-import {
-  totalAmount,
-  totalPercent,
-  budgetSettingsPayload,
-  defaultBudgetAllocationFormState,
-  hydrateBudgetAllocationForm,
-  isBudgetAllocationValid,
-  type BudgetAllocationFormState,
-} from "@/lib/budget-allocation"
-import {
-  asNumber,
-  calculateMonthlyIncome,
-  defaultIncomeFormState,
-  isIncomeFormValid,
-  type IncomeFormState,
-} from "@/lib/income-breakdown"
+import { totalAmount, totalPercent, budgetSettingsPayload, defaultBudgetAllocationFormState, isBudgetAllocationValid, type BudgetAllocationFormState } from "@/lib/budget-allocation"
+import { calculateMonthlyIncome, defaultIncomeFormState, isIncomeFormValid, type IncomeFormState } from "@/lib/income-breakdown"
 import {
   createBudgetFormState,
   getAllocationPercent,
@@ -52,45 +29,6 @@ import {
   getPrimaryIncomeAmount,
   serializeBudgetFormState,
 } from "@/lib/budget-form"
-
-function budgetSettingsFromState(item: RehydratedFinancialState["budgets"][number]): BudgetSettings {
-  return {
-    monthly_income: formatMoneyCents(item.monthlyIncomeCents),
-    income_source_type: item.incomeSourceType,
-    primary_monthly_income: item.primaryMonthlyIncomeCents == null ? null : formatMoneyCents(item.primaryMonthlyIncomeCents),
-    primary_hourly_rate: item.primaryHourlyRateCents == null ? null : formatMoneyCents(item.primaryHourlyRateCents),
-    primary_weekly_hours: item.primaryWeeklyHoursHundredths == null ? null : (item.primaryWeeklyHoursHundredths / 100).toFixed(2),
-    side_income_type: item.sideIncomeType,
-    side_income_label: null,
-    side_monthly_income: item.sideMonthlyIncomeCents == null ? null : formatMoneyCents(item.sideMonthlyIncomeCents),
-    side_hourly_rate: item.sideHourlyRateCents == null ? null : formatMoneyCents(item.sideHourlyRateCents),
-    side_weekly_hours: item.sideWeeklyHoursHundredths == null ? null : (item.sideWeeklyHoursHundredths / 100).toFixed(2),
-    allocation_mode: item.allocationMode,
-    needs_percent: item.needsPercentHundredths == null ? undefined : (item.needsPercentHundredths / 100).toFixed(2),
-    wants_percent: item.wantsPercentHundredths == null ? undefined : (item.wantsPercentHundredths / 100).toFixed(2),
-    savings_percent: item.savingsPercentHundredths == null ? undefined : (item.savingsPercentHundredths / 100).toFixed(2),
-    needs_amount: item.needsAmountCents == null ? undefined : formatMoneyCents(item.needsAmountCents),
-    wants_amount: item.wantsAmountCents == null ? undefined : formatMoneyCents(item.wantsAmountCents),
-    savings_amount: item.savingsAmountCents == null ? undefined : formatMoneyCents(item.savingsAmountCents),
-  }
-}
-
-function getEncryptedBudgetResolution(state: RehydratedFinancialState | undefined, month: string): BudgetSettingsResolvedResponse {
-  if (!state) throw new Error("ENCRYPTED_AUTHORITY_LOCKED")
-  const resolved = resolvedBudget(state.budgets, month)
-  return { requested_month: month, resolved_effective_month: resolved.resolvedEffectiveMonth, is_exact_match: resolved.isExactMatch, settings: budgetSettingsFromState(resolved.settings) }
-}
-
-function getEncryptedBudgetVersions(state: RehydratedFinancialState | undefined): BudgetSettingsVersionsResponse {
-  if (!state) throw new Error("ENCRYPTED_AUTHORITY_LOCKED")
-  const items = state.budgets.filter((item) => item.effectiveMonth).sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth)).map((item, index, all) => {
-    const settings = budgetSettingsFromState(item)
-    const amounts = resolvedAmounts(item)
-    return { effective_month: `${item.effectiveMonth}-01`, applies_from_month: item.effectiveMonth, applies_until_month: all[index + 1]?.effectiveMonth ? `${all[index + 1].effectiveMonth}-01` : null, ...settings, needs_percent: settings.needs_percent ?? null, wants_percent: settings.wants_percent ?? null, savings_percent: settings.savings_percent ?? null, needs_amount: settings.needs_amount ?? null, wants_amount: settings.wants_amount ?? null, savings_amount: settings.savings_amount ?? null, resolved_amounts: amounts, created_at: "", updated_at: "" }
-  })
-  return { items }
-}
-
 
 export default function BudgetSettingsPage() {
   const financialAuthority = useFinancialAuthority()
@@ -113,7 +51,6 @@ export default function BudgetSettingsPage() {
   const [allocationForm, setAllocationForm] = useState<BudgetAllocationFormState>(defaultBudgetAllocationFormState)
   const [missingBudget, setMissingBudget] = useState(false)
   const [budgetResolution, setBudgetResolution] = useState<BudgetSettingsResolvedResponse | null>(null)
-  const [monthOverview, setMonthOverview] = useState<MonthOverviewResponse | null>(null)
   const [budgetVersions, setBudgetVersions] = useState<BudgetSettingsVersionItem[]>([])
   const [isBudgetLoading, setIsBudgetLoading] = useState(true)
   const [isVersionsLoading, setIsVersionsLoading] = useState(true)
@@ -163,11 +100,10 @@ export default function BudgetSettingsPage() {
       setBudgetResolution(null)
       setMissingBudget(false)
       setBudgetVersions([])
-      setMonthOverview(null)
       setIncomeForm(defaultIncomeFormState)
       setAllocationForm(defaultBudgetAllocationFormState)
       setLoadedPayloadKey(null)
-      const [budgetResult, versionsResult, overviewResult] = await Promise.allSettled([financialAuthority.getBudgetResolution(selectedMonth), financialAuthority.getBudgetVersions(), financialAuthority.getMonthOverview(selectedMonth)])
+      const [budgetResult, versionsResult] = await Promise.allSettled([financialAuthority.getBudgetResolution(selectedMonth), financialAuthority.getBudgetVersions()])
 
       if (cancelled) {
         return
@@ -197,7 +133,6 @@ export default function BudgetSettingsPage() {
         )
       }
 
-      if (overviewResult.status === "fulfilled") setMonthOverview(overviewResult.value)
 
       if (cancelled) {
         return
@@ -271,11 +206,6 @@ export default function BudgetSettingsPage() {
         : hasBudgetChanges
           ? `Update ${selectedMonthLabel} Budget`
         : "Saved"
-  const headerSubtitle = isBudgetLoading
-    ? "Loading selected month"
-    : budgetResolution === null
-      ? selectedMonthLabel
-      : `${formatCurrency(income)}/month · ${selectedMonthLabel}`
   const budgetStatusCopy = getBudgetStatusCopy(
     selectedMonthLabel,
     resolvedMonthLabel,

@@ -598,7 +598,7 @@ export function TagSetup({
                       <SelectValue />
                     </SelectTrigger>
                     <DataSelectContent>
-                      <SelectItem value="__new">Create "{item.value}"</SelectItem>
+                      <SelectItem value="__new">Create &quot;{item.value}&quot;</SelectItem>
                       {tags.map((tag) => (
                         <SelectItem key={tag.id} value={`existing:${tag.id}`}>
                           Use {tag.name}

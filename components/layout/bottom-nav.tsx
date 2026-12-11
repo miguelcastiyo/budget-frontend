@@ -78,13 +78,11 @@ function MobileBottomNavItem({ item, href, isActive = false, onAction }: MobileB
 
 interface BottomNavProps {
   onAddClick?: () => void
-  addLabel?: string
   addHref?: string
 }
 
 export function BottomNav({
   onAddClick,
-  addLabel = "Add",
   addHref = "/transactions?add=1",
 }: BottomNavProps) {
   const { profile } = useAuth()
