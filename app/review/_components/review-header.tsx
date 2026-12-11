@@ -1,28 +1,15 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export type ReviewView = "stack" | "list"
 
-interface Props {
-  onCapture?: () => void
-  children?: ReactNode
-}
-
-/** The Review title, with Capture when capturing is on. */
-export function ReviewHeader({ onCapture, children }: Props) {
+/** The Review title, with progress and the view switch below it. */
+export function ReviewHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[28px] font-bold tracking-tight">Review</h1>
-        {onCapture && (
-          <button type="button" onClick={onCapture} className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-card pl-3 pr-4 text-sm font-semibold shadow-xs hover:bg-accent">
-            <Plus className="size-4" aria-hidden="true" />Capture
-          </button>
-        )}
-      </div>
+      <h1 className="text-[28px] font-bold tracking-tight">Review</h1>
       {children}
     </header>
   )

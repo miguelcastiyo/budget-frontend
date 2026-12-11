@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Check, ChevronRight, Inbox, Plus } from "lucide-react"
+import { Check, ChevronRight, Inbox } from "lucide-react"
 import type { PendingTransaction } from "@/lib/domain/financial/pending-transactions"
 import { cn } from "@/lib/utils"
 import { summarizeFiled } from "../_lib/review-draft"
@@ -12,11 +12,10 @@ interface Props {
   filed: FiledEntry[]
   skipped: PendingTransaction[]
   onReviewSkipped: () => void
-  onCapture?: () => void
 }
 
 /** The end of a pass: what was filed this visit, anything skipped, and where to go next. */
-export function ReviewDone({ filed, skipped, onReviewSkipped, onCapture }: Props) {
+export function ReviewDone({ filed, skipped, onReviewSkipped }: Props) {
   const summary = summarizeFiled(filed)
   const empty = summary.count === 0 && skipped.length === 0
   return (
@@ -27,7 +26,7 @@ export function ReviewDone({ filed, skipped, onReviewSkipped, onCapture }: Props
         </span>
         <h2 className="mt-4 text-[26px] font-bold tracking-tight">{empty ? "Nothing to review yet." : skipped.length && !summary.count ? "You’ve reached the end of this pass." : "All caught up"}</h2>
         <p className="mt-1.5 max-w-xs text-[15px] text-muted-foreground tabular-nums">
-          {empty ? "Capture an expense in a few taps and sort it out here later."
+          {empty ? "Tap + and pick Quick Add to capture an expense in a few taps, then sort it out here."
             : summary.count ? <>You filed {summary.count} {summary.count === 1 ? "transaction" : "transactions"} worth <span className="font-semibold text-foreground">{money(summary.totalCents)}</span>.</>
             : "Everything left was skipped for now."}
         </p>
@@ -57,13 +56,8 @@ export function ReviewDone({ filed, skipped, onReviewSkipped, onCapture }: Props
       )}
 
       <div className="grid gap-2.5 pt-2">
-        {empty && onCapture ? (
-          <button type="button" onClick={onCapture} className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-semibold text-primary-foreground"><Plus className="size-4" aria-hidden="true" />Capture an expense</button>
-        ) : (
-          <Link href="/" className="flex h-[52px] items-center justify-center rounded-full bg-primary text-[15px] font-semibold text-primary-foreground">Back to Overview</Link>
-        )}
+        <Link href="/" className="flex h-[52px] items-center justify-center rounded-full bg-primary text-[15px] font-semibold text-primary-foreground">Back to Overview</Link>
         {summary.count > 0 && <Link href="/transactions" className="flex h-[52px] items-center justify-center rounded-full border border-border bg-card text-[15px] font-semibold">See them in Activity</Link>}
-        {empty && onCapture && <Link href="/" className="flex h-[52px] items-center justify-center rounded-full border border-border bg-card text-[15px] font-semibold">Back to Overview</Link>}
       </div>
     </section>
   )

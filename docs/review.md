@@ -9,7 +9,7 @@ Review (`/review`) is where captured expenses get filed. A capture is a pending 
 
 From top to bottom:
 
-1. Title, with **Capture** while capturing is on. Capture opens the shared transaction sheet straight on Quick Add (`openCreate({ capture: true })`).
+1. Title. Captures are made from the shared Add sheet's Quick Add, which the sheet remembers once picked.
 2. Progress ("3 of 7", filed and skipped counts) and the **Stack / List** switch.
 3. Notices: recovery, Review unavailable, errors (with Sync) and confirmations.
 4. The current card, the hint line and the action bar (**Skip** and **Finalize**).
@@ -42,7 +42,7 @@ The list shows every waiting and skipped capture, with what each still needs or 
 
 ### End of a pass
 
-When nothing is left, "All caught up" sums up what was filed this visit by category, lists anything skipped, and links to Overview and Activity. With nothing captured at all, it reads "Nothing to review yet." and offers Capture.
+When nothing is left, "All caught up" sums up what was filed this visit by category, lists anything skipped, and links to Overview and Activity. With nothing captured at all, it reads "Nothing to review yet." and points to + and Quick Add.
 
 ### Ways in
 

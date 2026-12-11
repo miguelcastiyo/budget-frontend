@@ -7,11 +7,10 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import { TransactionEditorForm } from "./transaction-editor-form"
 
 type TransactionUpdatedHandler = (transaction: Transaction) => void
-export interface OpenCreateOptions { capture?: boolean }
 
 interface TransactionSheetContextValue {
-  /** Open the New Transaction sheet over the current screen; `capture` opens it on Quick Add. */
-  openCreate: (options?: OpenCreateOptions) => void
+  /** Open the New Transaction sheet over the current screen. */
+  openCreate: () => void
   /** Open the editor for an existing transaction; `onUpdated` runs after a successful save. */
   openEdit: (transaction: Transaction, onUpdated?: TransactionUpdatedHandler) => void
   subscribeCreated: (listener: () => void) => () => void
@@ -34,20 +33,17 @@ export function TransactionSheetProvider({ children }: { children: ReactNode }) 
   const authority = useFinancialAuthority()
   const canEdit = Boolean(authority.authority)
   const [createOpen, setCreateOpen] = useState(false)
-  const [createCapture, setCreateCapture] = useState(false)
   const [editing, setEditing] = useState<Transaction | null>(null)
   const onUpdatedRef = useRef<TransactionUpdatedHandler | undefined>(undefined)
   const createdListeners = useRef(new Set<() => void>())
 
-  const openCreate = useCallback((options?: OpenCreateOptions) => {
+  const openCreate = useCallback(() => {
     // A locked Vault cannot write. Activity shows the unlock screen, then
     // opens the sheet once the Vault is unlocked.
     if (!canEdit) {
       router.push(LOCKED_ADD_HREF)
       return
     }
-    // Event handlers may pass a click event here, so only an explicit `capture: true` counts.
-    setCreateCapture(options?.capture === true)
     setCreateOpen(true)
   }, [canEdit, router])
 
@@ -78,7 +74,6 @@ export function TransactionSheetProvider({ children }: { children: ReactNode }) 
           <TransactionEditorForm
             open={createOpen}
             onOpenChange={setCreateOpen}
-            initialCapture={createCapture}
             onTransactionCreated={notifyCreated}
           />
           <TransactionEditorForm

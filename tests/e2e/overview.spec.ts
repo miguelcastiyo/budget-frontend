@@ -58,7 +58,8 @@ test("the current month shows what is left, the daily amount, pace and the To do
   await expect(page.getByRole("main").getByText("Market").first()).toBeVisible()
 
   await page.getByRole("link", { name: /Review/ }).filter({ visible: true }).first().click()
-  await page.getByRole("button", { name: "Capture", exact: true }).click()
+  await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
+  await page.getByRole("dialog").getByRole("button", { name: "Quick Add" }).click()
   const capture = page.getByRole("form", { name: "Quick Add" })
   await capture.getByLabel("Amount", { exact: true }).fill("5.00")
   await capture.getByRole("button", { name: "Save to Review" }).click()

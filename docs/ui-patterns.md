@@ -59,7 +59,8 @@ Current users:
 
 `components/budget/transaction-sheet-provider.tsx` owns the app's only New Transaction sheet and only Edit Transaction sheet. It is mounted once in `app/layout.tsx`, inside `EncryptedVaultBoundary`, so every screen shares them:
 
-- `useTransactionSheet().openCreate()` opens New Transaction over the current screen. The bottom-nav Log button, the desktop `FloatingAddButton`, empty states and the Review "Full transaction entry" link all use it; none of them navigate.
+- `useTransactionSheet().openCreate()` opens New Transaction over the current screen. The bottom-nav Log button, the desktop `FloatingAddButton` and empty states all use it; none of them navigate.
+- The create sheet opens on the mode the person last picked with its **Quick Add** / **Full Entry** switch. Only that choice is stored, in `localStorage` (`budget.add-sheet-mode`, see `lib/add-sheet-mode.ts`); with capturing off it always opens on Full Entry.
 - `useTransactionSheet().openEdit(transaction, onUpdated)` opens the editor for an existing transaction and calls `onUpdated` after a successful save.
 - `useTransactionCreated(callback)` lets a screen refresh after a transaction is created from anywhere. Overview, Activity and Insights use it.
 - Because the create sheet stays mounted, a typed draft survives dismissing the sheet and moving between screens. It clears after saving, and when the Vault locks.

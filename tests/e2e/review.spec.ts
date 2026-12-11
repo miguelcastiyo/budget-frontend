@@ -20,10 +20,13 @@ async function addTransaction(page: Page, description: string, amount: string, t
   await expect(editor).toHaveCount(0)
 }
 
-/** Review's Capture button opens the shared sheet straight on Quick Add. */
+/** Captures through Add; the sheet remembers Quick Add after the first switch. */
 async function capture(page: Page, amount: string, description: string, date?: string) {
-  await page.getByRole("button", { name: "Capture", exact: true }).click()
+  await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
   const quick = page.getByRole("form", { name: "Quick Add" })
+  const switchToQuick = page.getByRole("dialog").getByRole("button", { name: "Quick Add" })
+  await expect(quick.or(switchToQuick)).toBeVisible()
+  if (await switchToQuick.isVisible()) await switchToQuick.click()
   await expect(quick).toBeVisible()
   if (amount) await quick.getByLabel("Amount", { exact: true }).fill(amount)
   await quick.getByLabel("Description").fill(description)

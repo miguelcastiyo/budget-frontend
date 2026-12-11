@@ -28,6 +28,8 @@ test("Classic Add defaults to Full Entry and can capture a shared draft for Revi
 
 test("Classic Add hides Quick Add when pending capture is disabled", async ({ page }) => {
   test.setTimeout(90000)
+  // A remembered Quick Add choice falls back to Full Entry while capturing is off.
+  await page.addInitScript(() => { localStorage.setItem("budget.add-sheet-mode", "quick") })
   await setupEncryptedFixture(page, false)
   await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first().click()
   await page.setViewportSize({ width: 375, height: 667 })

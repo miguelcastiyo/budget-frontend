@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
 import { DialogClose, DialogTitle } from "@/components/ui/dialog"
+import { readAddSheetMode, rememberAddSheetMode } from "@/lib/add-sheet-mode"
 import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -78,13 +79,17 @@ export function TransactionEditorForm({
     canCreateRecurringRule,
   } = editor
   const [captureMode, setCaptureMode] = useState(initialCapture)
-  // Each open starts on Full Entry, or on Quick Add when opened from Review's Capture. The mode is
-  // set while rendering the opening frame, so the sheet never shows the other form while it
-  // slides in or out.
+  // Each open starts on the mode the person last picked (Quick Add only while capturing is on).
+  // The mode is set while rendering the opening frame, so the sheet never shows the other form
+  // while it slides in or out.
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {
     setWasOpen(open)
-    if (open && classicQuickAdd) setCaptureMode(initialCapture)
+    if (open && classicQuickAdd) setCaptureMode(initialCapture || (financialAuthority.pendingCaptureEnabled && readAddSheetMode() === "quick"))
+  }
+  const chooseCaptureMode = (quick: boolean) => {
+    setCaptureMode(quick)
+    rememberAddSheetMode(quick ? "quick" : "full")
   }
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   const [captureBusy, setCaptureBusy] = useState(false)
@@ -722,7 +727,7 @@ export function TransactionEditorForm({
           <div className="flex shrink-0 items-center justify-between border-b border-border/50 px-4 py-3">
             <DialogTitle className="text-lg font-semibold">Quick Add</DialogTitle>
             <div className="flex shrink-0 items-center gap-1">
-              <button type="button" disabled={transitionBlocked} onClick={() => setCaptureMode(false)} className="min-h-10 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Full Entry</button>
+              <button type="button" disabled={transitionBlocked} onClick={() => chooseCaptureMode(false)} className="min-h-10 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Full Entry</button>
               <DialogClose aria-label="Close" disabled={transitionBlocked} className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent"><X className="size-4" /></DialogClose>
             </div>
           </div>
@@ -747,7 +752,7 @@ export function TransactionEditorForm({
                 </DialogTitle>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                {classicQuickAdd && financialAuthority.pendingCaptureEnabled && <button type="button" disabled={transitionBlocked} onClick={() => setCaptureMode(true)} className="min-h-10 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Quick Add</button>}
+                {classicQuickAdd && financialAuthority.pendingCaptureEnabled && <button type="button" disabled={transitionBlocked} onClick={() => chooseCaptureMode(true)} className="min-h-10 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Quick Add</button>}
                 <DialogClose className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                   <X className="h-4 w-4" />
                   <span className="sr-only">Close</span>
