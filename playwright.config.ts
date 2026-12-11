@@ -32,9 +32,11 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: "NEXT_DIST_DIR=.next-playwright npm run build && NEXT_DIST_DIR=.next-playwright npm run start -- --hostname 127.0.0.1 --port 3100",
+    command: "npm run e2e:serve",
     url: "http://127.0.0.1:3100",
-    reuseExistingServer: false,
+    // Off by default so a run never tests a stale server by accident. With PW_REUSE=1, Playwright uses a
+    // server already started with `npm run e2e:serve` (restart it after changing app code).
+    reuseExistingServer: process.env.PW_REUSE === "1",
     timeout: 180_000,
   },
 })

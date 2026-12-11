@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto"
 import path from "node:path"
 
 const backendRoot = path.resolve(process.cwd(), "../budget-backend")
+test.skip(process.env.BUDGET_REAL_BACKEND_E2E !== "1", "Requires the local PHP backend and the MySQL parity database on :3307")
 type SeededAccount = { email: string; password: string; session_token: string; csrf_token: string }
 
 function seed(testInfo: TestInfo) {

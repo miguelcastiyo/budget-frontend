@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test"
 
 test("required update is announced on foreground without discarding a draft", async ({ page }) => {
+  // Answer as a signed-out visitor. Without this, the auth provider's startup calls hit a missing
+  // backend, the proxy returns 500, and the global error dialog covers the sign-in form.
+  await page.route("**/api/v1/**", (route) => route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED", message: "Not signed in" } } }))
   let minimum = 1
   await page.route("**/api/client-readiness", (route) => route.fulfill({ json: { minVersion: minimum }, headers: { "Cache-Control": "no-store" } }))
   await page.goto("/sign-in")

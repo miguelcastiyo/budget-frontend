@@ -79,3 +79,18 @@ Use the following commands for broader validation:
 - `npm run test:encrypted-records` — encrypted-record browser checks.
 
 Individual fast checks remain available as `npm run test:<name>` commands for targeted debugging.
+
+`npm run typecheck` runs `next typegen` first, which generates `next-env.d.ts`. That file is not tracked in git.
+
+### Browser tests
+
+The browser suite mocks the backend and needs nothing else running. Specs that need the real PHP backend and the MySQL parity database on `:3307` are skipped unless `BUDGET_REAL_BACKEND_E2E=1` is set.
+
+By default every Playwright run builds the app into `.next-playwright` and starts its own server on port 3100. To rerun specs quickly, start that server once and reuse it:
+
+```bash
+npm run e2e:serve                     # in a separate terminal
+PW_REUSE=1 npx playwright test tests/e2e/transaction-sheet.spec.ts --project=chromium
+```
+
+The reused server serves the last build, so restart `npm run e2e:serve` after changing app code. Changes to test files need no restart.
