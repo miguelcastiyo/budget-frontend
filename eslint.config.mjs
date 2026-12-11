@@ -3,7 +3,7 @@ import nextTs from "eslint-config-next/typescript"
 
 export default [
   {
-    ignores: [".next/**", ".next-playwright/**", ".next-migration-playwright/**", "node_modules/**", "dist/**", "out/**", "test-results/**", "playwright-report/**", "next-env.d.ts"],
+    ignores: [".next/**", ".next-playwright/**", "node_modules/**", "dist/**", "out/**", "test-results/**", "playwright-report/**", "next-env.d.ts"],
   },
   ...nextVitals,
   ...nextTs,

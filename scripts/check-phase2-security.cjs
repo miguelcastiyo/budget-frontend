@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, "..")
 const sourceFiles = []
 function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (["node_modules", ".next", ".next-playwright", ".next-migration-playwright", ".git"].includes(entry.name)) continue
+    if (["node_modules", ".next", ".next-playwright", ".git"].includes(entry.name)) continue
     const full = path.join(dir, entry.name)
     if (full.endsWith(path.join("scripts", "check-phase2-security.cjs"))) continue
     if (entry.isDirectory()) walk(full)

@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm test)",
+      "Bash(npm run lint)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run build)",
+      "Bash(npm run test:*)",
+      "Bash(npm run e2e:serve)",
+      "Bash(npx playwright test *)",
+      "Bash(npx playwright test)",
+      "Bash(PW_REUSE=1 npm run test:*)",
+      "Bash(PW_REUSE=1 npx playwright test *)",
+      "Bash(npx eslint *)",
+      "Bash(git status *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git diff)",
+      "Bash(git log *)",
+      "Bash(git log)",
+      "Bash(git show *)"
+    ]
+  }
+}
