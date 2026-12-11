@@ -833,25 +833,44 @@ export interface InsightsMonthlySpendPoint {
   total_spend: string
 }
 
-export interface InsightsCategoryBreakdownItem {
-  category: Category
-  spend: string
-  percent_of_total_spend: string
-}
-
-export interface InsightsCategoryBudgetVsActualItem {
-  category: Category
-  budget_amount: string
-  actual_spend: string
-  percent_used: string
-}
-
 export interface InsightsTagBreakdownItem {
+  // "" for spending without a tag.
   tag_id: string
   tag_name: string
   icon_key: string | null
   spend: string
+  transactions_count: number
+  // Only for a single month with earlier months to compare with.
+  usual_spend: string | null
   percent_of_total_spend: string
+}
+
+export interface InsightsChangeItem {
+  tag_id: string
+  tag_name: string
+  icon_key: string | null
+  spend: string
+  usual_spend: string
+  // Positive when more than usual.
+  change: string
+  transactions_count: number
+  usual_transactions_count: number
+}
+
+export interface InsightsUsual {
+  amount: string
+  transactions_count: number
+  months: number
+  // Usual covers days 1 to this day of each earlier month; null means whole months.
+  through_day: number | null
+}
+
+export interface InsightsFlexibleSpend {
+  amount: string
+  days: number
+  per_day: string
+  weekend_amount: string
+  weekend_days: number
 }
 
 export interface InsightsDayOfWeekSpendItem {
@@ -883,14 +902,21 @@ export interface InsightsRecurringVsVariable {
 export interface InsightsMetricsResponse {
   date_from: string
   date_to: string
+  // The last day counted: today while the range is running, null before it starts.
+  through: string | null
+  status: "current" | "past" | "upcoming"
   months_in_range: number
+  // Spending: on or before today, not Savings, each bill once.
   total_spend: string
   total_transactions: number
+  savings: string
+  upcoming: string
+  usual: InsightsUsual | null
   monthly_spend_trend: InsightsMonthlySpendPoint[]
-  category_breakdown: InsightsCategoryBreakdownItem[]
-  category_budget_vs_actual: InsightsCategoryBudgetVsActualItem[]
   tag_breakdown: InsightsTagBreakdownItem[]
-  day_of_week_spend: InsightsDayOfWeekSpendItem[]
+  changes: InsightsChangeItem[]
+  flexible: InsightsFlexibleSpend
+  // The largest spending transactions, without recurring bills.
   largest_transactions: InsightsLargestTransactionItem[]
   recurring_vs_variable: InsightsRecurringVsVariable
 }
