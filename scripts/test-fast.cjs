@@ -17,6 +17,7 @@ const checks = [
   ["Unlock grace", "test:unlock-grace"],
   ["Backend proxy", "test:backend-proxy"],
   ["Shared transaction sheet", "test:shared-transaction-sheet"],
+  ["Browser test areas", "test:e2e-areas"],
   ["Compatibility audit", "test:compatibility-audit"],
   ["Encrypted-record adapters", "test:encrypted-record-adapters"],
   ["Client parity", "test:client-parity"],

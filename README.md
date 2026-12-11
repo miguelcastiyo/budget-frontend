@@ -94,3 +94,13 @@ PW_REUSE=1 npx playwright test tests/e2e/transaction-sheet.spec.ts --project=chr
 ```
 
 The reused server serves the last build, so restart `npm run e2e:serve` after changing app code. Changes to test files need no restart.
+
+To run only the specs for one area, in Chromium (add `PW_REUSE=1` to reuse the server):
+
+- `npm run test:e2e:transactions` — Add sheet, transaction drafts, Quick Add, transaction list.
+- `npm run test:e2e:vault` — Vault crypto, Quick Unlock, unlock grace, devices, encrypted records.
+- `npm run test:e2e:data` — CSV import, export and rollback, recovery from lost responses.
+- `npm run test:e2e:ui` — layout and headings, required-update notice.
+- `npm run test:e2e:quick` — every spec, Chromium only.
+
+`npm test` checks that every spec belongs to exactly one area, or is listed in `scripts/test-e2e-areas.cjs` as needing the real backend. When you add a spec, add it to one of the area scripts in `package.json`.
