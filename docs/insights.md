@@ -67,14 +67,14 @@ Tapping a row in What changed or Where the money went opens a sheet for that tag
 ## Commitments (`/insights/commitments`)
 
 - **Committed every month**: this month's recurring bills (not Savings) plus subscriptions charged this month or last; a year at that rate; share of this month's income.
-- **Recurring bills** with their day of the month.
+- **Recurring bills** with their day of the month. The count links to Recurring (`/recurring`) to manage them.
 - **Looks like a subscription** (`detectSubscriptions`). The same name (ignoring case and punctuation), charged exactly once a month at the same price (within 5%, and at least 50 cents) for 3 or more months in a row, ending with the latest charge. Rules out:
   - names that are already a recurring bill
   - Savings
   - anything not charged for over 6 months
   
   Charges older than last month are listed as "Last charged N months ago" and left out of the total.
-- **Set up** opens Settings › Recurring with a new commitment filled in (`lib/recurring-prefill.ts`): name, amount, category, tag, card, billing day. It starts next month if this month's charge already happened, so the charge is not counted twice.
+- **Set up** opens New recurring on `/recurring`, filled in (`lib/recurring-prefill.ts`): name, amount, category, tag, card, billing day. It starts next month if this month's charge already happened, so the charge is not counted twice.
 
 ## Files
 

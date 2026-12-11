@@ -216,11 +216,23 @@ export interface RecurringExpense {
   updated_at: string
 }
 
+/** A charge a recurring rule wrote as a transaction. */
+export interface RecurringCharge {
+  recurring_expense_id: string
+  transaction_id: string
+  date: string
+  amount: string
+}
+
 export interface RecurringExpensesResponse {
   month: string
   committed_total: string
   items_count: number
   items: RecurringExpense[]
+  /** Logged charges, newest first. */
+  charges?: RecurringCharge[]
+  /** The month's income from the budget settings, or null without a budget. */
+  income?: string | null
 }
 
 export interface RecurringExpenseSeriesResponse {

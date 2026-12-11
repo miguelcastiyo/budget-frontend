@@ -13,8 +13,9 @@ Overview (`/`) is the monthly home screen, designed phone-first. From top to bot
 4. To do, shown only when something needs the user
 5. Recent transactions, the last five
 6. Funds row
+7. Recurring row
 
-On `lg` and wider the page uses two columns: summary and budgets on the left; To do, Recent and Funds on the right.
+On `lg` and wider the page uses two columns: summary and budgets on the left; To do, Recent, Funds and Recurring on the right.
 
 On an iPhone the month selector, the summary and all three budget rows fit on the first screen above the floating nav.
 
@@ -28,6 +29,7 @@ The page composes its sections in `app/page.tsx`. Loading lives in `app/_hooks/u
 - `getMonthCloseout(month)`: drives the summary card's ended, closed and changed-since-closing states. If it fails, the summary falls back to the overview totals and offers no closeout actions.
 - `getMonthCloseout(previous month)`: fetched only while the current calendar month is shown. It feeds the To do card's "Close [Month]" item.
 - `getFunds({ status: "active" })`: feeds the Funds row. If it fails, the row becomes a plain link to Funds.
+- `getRecurringExpenses(current month)`, after the month's due charges are posted: feeds the Recurring row. If it fails, the row becomes a plain link to Recurring.
 
 The month overview supplies:
 
@@ -95,11 +97,13 @@ Savings is never shown as over budget. Each row is a link to Activity filtered b
 3. **Recurring items couldn't post**, when posting this month's recurring items failed. Retry reloads the month. The failure covers the whole run and does not name the item that failed.
 4. **Setup steps**: each incomplete setup task, shown while the budget profile is complete and onboarding is not dismissed. A completed step drops out. The old `budget-first-month-progress-dismissed` localStorage flag still hides them.
 
-## Recent and Funds
+## Recent, Funds and Recurring
 
 Recent reuses `TransactionList`. It shows the five latest transactions grouped by day, with See All leading to Activity for the month. Tapping a row opens the shared edit sheet. With no transactions it shows the empty state with Add Transaction. That empty state reads "No finalized transactions this month" when only pending items exist.
 
 The Funds row shows the total balance of active funds and how many there are, and links to `/funds`.
+
+The Recurring row shows "$3,096 a month · 2 coming up this week" (items due in the next seven days), or "Set up bills that repeat" with none, and links to `/recurring`. See [recurring.md](recurring.md).
 
 Tags are not on Overview; the tag breakdown lives on Insights.
 

@@ -247,7 +247,7 @@ export default function SettingsPage() {
               <SettingsItem
                 icon={<Repeat className="w-5 h-5 text-muted-foreground" />}
                 label="Recurring"
-                href="/settings/recurring"
+                href="/recurring"
               />
             </SettingsSection>
 

@@ -12,6 +12,7 @@ const checks = [
   ["Overview", "test:overview"],
   ["Insights", "test:insights"],
   ["Funds", "test:funds"],
+  ["Recurring", "test:recurring"],
   ["Recurring commands", "test:recurring-commands"],
   ["Pending rollout", "test:pending-rollout"],
   ["Review swipe", "test:review-swipe"],

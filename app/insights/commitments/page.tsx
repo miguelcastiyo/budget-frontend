@@ -78,10 +78,13 @@ export default function CommitmentsPage() {
               )}
             </Card>
 
-            <InsightsSection title="Recurring bills" aside={`${data.bills.length} bill${data.bills.length === 1 ? "" : "s"}`}>
+            <InsightsSection
+              title="Recurring bills"
+              aside={data.bills.length === 0 ? undefined : <Link href="/recurring" className="font-medium text-foreground hover:underline">{`${data.bills.length} bill${data.bills.length === 1 ? "" : "s"}`} · Manage</Link>}
+            >
               {data.bills.length === 0 ? (
                 <p className="mt-2 text-sm text-muted-foreground">
-                  No recurring bills yet. <Link href="/settings/recurring?start=1" className="font-medium text-primary underline-offset-2 hover:underline">Add one</Link>
+                  No recurring bills yet. <Link href="/recurring?start=1" className="font-medium text-primary underline-offset-2 hover:underline">Add one</Link>
                 </p>
               ) : (
                 <ul className="mt-1">

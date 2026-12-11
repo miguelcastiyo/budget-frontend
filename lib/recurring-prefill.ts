@@ -1,5 +1,5 @@
 // A new recurring bill, filled in from somewhere else (a subscription Insights
-// found), passed to /settings/recurring?start=1 in the query string.
+// found), passed to /recurring?start=1 in the query string.
 
 import type { Category } from "@/lib/api/types"
 
@@ -19,7 +19,7 @@ export function recurringPrefillHref(input: { expense: string; amount: string; c
   const params = new URLSearchParams({ start: "1", expense: input.expense, amount: input.amount, category: input.category, billing_day: String(input.billing_day), starts_month: input.starts_month })
   if (input.tag_id) params.set("tag_id", input.tag_id)
   if (input.card_id) params.set("card_id", input.card_id)
-  return `/settings/recurring?${params.toString()}`
+  return `/recurring?${params.toString()}`
 }
 
 /** The filled-in fields, or null when the query carries none. Bad values are dropped. */

@@ -230,7 +230,7 @@ assert.equal(copy.tagReasonText({ kind: "smaller", average: "12.50", usual_avera
 assert.equal(copy.ordinalDay(1), "1st"); assert.equal(copy.ordinalDay(12), "12th"); assert.equal(copy.ordinalDay(22), "22nd"); assert.equal(copy.ordinalDay(23), "23rd")
 {
   const href = prefill.recurringPrefillHref({ expense: "Netflix & Co", amount: "15.49", category: "wants", tag_id: "fun", card_id: "", billing_day: 8, starts_month: "2027-01" })
-  assert.equal(href, "/settings/recurring?start=1&expense=Netflix+%26+Co&amount=15.49&category=wants&billing_day=8&starts_month=2027-01&tag_id=fun")
+  assert.equal(href, "/recurring?start=1&expense=Netflix+%26+Co&amount=15.49&category=wants&billing_day=8&starts_month=2027-01&tag_id=fun")
   const back = prefill.recurringPrefillFromParams(new URL(href, "https://x").searchParams)
   assert.deepEqual(back, { expense: "Netflix & Co", amount: "15.49", category: "wants", billing_day: "8", starts_month: "2027-01", tag_id: "fun" })
   assert.deepEqual(prefill.recurringPrefillFromParams(new URLSearchParams("start=1&amount=-3&category=bogus&billing_day=40&starts_month=2027-13&expense=%20")), null, "bad values are dropped")

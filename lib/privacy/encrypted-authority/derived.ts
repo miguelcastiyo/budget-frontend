@@ -216,7 +216,13 @@ export function encryptedRecurring(state: RehydratedFinancialState, month: strin
   const generatedCents = generatedItems.reduce((sum, item) => sum + cents(item.amount), 0)
   const generatedCount = generatedItems.length
   const upcomingCount = Math.max(committedItems.length - generatedCount, 0)
-  return { month, items, committed_total: formatMoneyCents(committedCents), generated_total: formatMoneyCents(generatedCents), upcoming_total: formatMoneyCents(committedCents - generatedCents), items_count: items.length, generated_count: generatedCount, upcoming_count: upcomingCount, logged_count: generatedCount }
+  const ruleIds = items.map((item) => item.id)
+  const charges = state.transactions
+    .filter((item) => !item.isDeleted && item.source === "recurring" && item.recurringExpenseId != null && ruleIds.some((id) => sameReferenceId(id, String(item.recurringExpenseId))))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdSequence - a.createdSequence)
+    .map((item) => ({ recurring_expense_id: String(item.recurringExpenseId), transaction_id: item.id, date: item.date, amount: formatMoneyCents(item.amountCents) }))
+  const income = budgetFor(state, month)?.incomeCents ?? null
+  return { month, items, charges, income: income == null ? null : formatMoneyCents(income), committed_total: formatMoneyCents(committedCents), generated_total: formatMoneyCents(generatedCents), upcoming_total: formatMoneyCents(committedCents - generatedCents), items_count: items.length, generated_count: generatedCount, upcoming_count: upcomingCount, logged_count: generatedCount }
 }
 
 export function encryptedFundCloseoutSummary(state: RehydratedFinancialState, year: number): any {

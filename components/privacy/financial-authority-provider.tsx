@@ -108,6 +108,9 @@ interface FinancialAuthorityContextValue {
   deleteRecurringExpense: (id: string) => Promise<void>
   scheduleRecurringExpenseChange: (id: string, input: Record<string, unknown>) => Promise<void>
   cancelRecurringExpenseChange: (currentId: string, scheduledId: string) => Promise<void>
+  endRecurringExpense: (id: string) => Promise<void>
+  pauseRecurringExpense: (id: string) => Promise<void>
+  resumeRecurringExpense: (id: string) => Promise<void>
   replaceSavingsPlan: (month: string, request: ReplaceSavingsPlanRequest) => Promise<any>
   getMonthCloseout: (month: string) => Promise<MonthCloseoutResponse>
   closeMonth: (month: string, payload: CloseMonthRequest) => Promise<MonthCloseoutResponse>
@@ -454,6 +457,9 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     deleteRecurringExpense: (id) => recurring ? recurring.delete(id) : unavailableFinancialOperation(),
     scheduleRecurringExpenseChange: (id, input) => recurring ? recurring.schedule(id, input) : unavailableFinancialOperation(),
     cancelRecurringExpenseChange: (currentId, scheduledId) => recurring ? recurring.cancel(currentId, scheduledId) : unavailableFinancialOperation(),
+    endRecurringExpense: (id) => recurring ? recurring.end(id) : unavailableFinancialOperation(),
+    pauseRecurringExpense: (id) => recurring ? recurring.pause(id) : unavailableFinancialOperation(),
+    resumeRecurringExpense: (id) => recurring ? recurring.resume(id) : unavailableFinancialOperation(),
     replaceSavingsPlan: (month, request) => runEncrypted((deps) => replaceEncryptedSavingsPlan(deps, month, request)),
     ...closeoutOperations,
   }), [authority, authorityVersion, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, rotateRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])

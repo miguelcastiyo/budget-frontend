@@ -21,6 +21,7 @@ import { MonthSummaryCard } from "./_components/month-summary-card"
 import { BudgetRows } from "./_components/budget-rows"
 import { TodoCard } from "./_components/todo-card"
 import { FundsRow } from "./_components/funds-row"
+import { RecurringRow } from "./_components/recurring-row"
 import { OverviewSkeleton } from "./_components/overview-skeleton"
 import { formatSavingsCurrency } from "@/lib/formatters"
 
@@ -77,7 +78,7 @@ export default function OverviewPage() {
   }
   const handleSetupTask = (key: SetupTask["key"]) => {
     if (key === "add_first_transaction") openCreate()
-    else if (key === "add_recurring_expenses") router.push("/settings/recurring?start=1")
+    else if (key === "add_recurring_expenses") router.push("/recurring?start=1")
     else router.push("/settings/data?start_import=1")
   }
 
@@ -151,6 +152,7 @@ export default function OverviewPage() {
                 onEmptyAction={() => openCreate()}
               />
               <FundsRow summary={data.funds ? fundsSummary(data.funds) : null} />
+              <RecurringRow items={data.recurring} />
             </div>
           </div>
         )}

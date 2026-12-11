@@ -154,6 +154,71 @@ const currentData = {
   try { await commands.updateEncryptedRecurringTransaction(noTemplateChange.authority, postedTransaction, { ...postedTransaction.data, notes: "Only occurrence note" }) } catch (error) { noTemplateError = error }
   assert(noTemplateError?.code === "RECURRING_NO_TEMPLATE_CHANGES" && noTemplateChange.getCommitCount() === 0, "propagation rejects occurrence-only changes")
 
+  const codeOf = async (run) => { try { await run(); return null } catch (error) { return error.code ?? error.message } }
+  const seriesRecords = (store) => [...store.records.values()].filter((item) => item.family === "recurring_series").sort((a, b) => String(a.data.starts_month).localeCompare(String(b.data.starts_month)))
+
+  // Schedule's no-op check covers the name, category, tag and card too.
+  const nameOnly = createAuthority([record("rule_1", currentData)])
+  await commands.scheduleEncryptedRecurringExpenseChange(nameOnly.authority, "rule_1", { effective_month: nextMonth, expense: "Rent (new lease)", amount: "1200.00" })
+  assert(seriesRecords(nameOnly).at(-1).data.expense === "Rent (new lease)", "a name-only change can be scheduled")
+  const sameTemplate = createAuthority([record("rule_1", currentData)])
+  assert(await codeOf(() => commands.scheduleEncryptedRecurringExpenseChange(sameTemplate.authority, "rule_1", { effective_month: nextMonth, expense: "Rent", category: "needs", tag_id: "tag_1", card_id: "", amount: "1200.00" })) === "RECURRING_NO_OP_CHANGE", "an unchanged template is still a no-op")
+
+  // An edit that splits a version keeps its end month.
+  const endedSplit = createAuthority([record("rule_1", { ...currentData, ends_month: currentMonth })], [{ recurring_expense_id: "rule_1", occurrence_month: `${previousMonth}-01`, transaction_id: "txn_prev" }])
+  await commands.updateEncryptedRecurringExpense(endedSplit.authority, "rule_1", { amount: "1250.00" })
+  assert(seriesRecords(endedSplit).at(-1).data.ends_month === currentMonth, "a split keeps the end month set by End")
+
+  // A later version with past charges splits from this month instead of being refused.
+  const priceHistory = createAuthority([record("rule_0", { ...currentData, starts_month: "2025-01", ends_month: shiftMonth(previousMonth, -1) }), record("rule_1", { ...currentData, starts_month: previousMonth })], [{ recurring_expense_id: "rule_1", occurrence_month: `${previousMonth}-01`, transaction_id: "txn_prev" }])
+  await commands.updateEncryptedRecurringExpense(priceHistory.authority, "rule_1", { amount: "1300.00" })
+  const historyVersions = seriesRecords(priceHistory)
+  assert(historyVersions.length === 3 && historyVersions[1].data.ends_month === previousMonth && historyVersions[2].data.starts_month === currentMonth && historyVersions[2].data.amount_cents === 130000, "editing a later version with past charges splits it at this month")
+
+  // End after this month.
+  const ended = createAuthority([record("rule_1", currentData)])
+  await commands.endEncryptedRecurringExpense(ended.authority, "rule_1")
+  assert(ended.records.get("rule_1").data.ends_month === currentMonth && ended.records.size === 1, "end sets the end month to this month")
+  const endBlocked = createAuthority([record("rule_1", { ...currentData, ends_month: shiftMonth(nextMonth, -1) }), scheduledRecord])
+  assert(await codeOf(() => commands.endEncryptedRecurringExpense(endBlocked.authority, "rule_1")) === "RECURRING_SCHEDULE_MUST_BE_CANCELED", "end is refused while a change is scheduled")
+  const notStarted = createAuthority([record("rule_1", { ...currentData, starts_month: nextMonth })])
+  assert(await codeOf(() => commands.endEncryptedRecurringExpense(notStarted.authority, "rule_1")) === "RECURRING_VERSION_CONFLICT", "end is refused for an item that hasn't started")
+
+  // Pause from the next charge not yet logged.
+  const pauseNow = createAuthority([record("rule_1", currentData)])
+  await commands.pauseEncryptedRecurringExpense(pauseNow.authority, "rule_1")
+  const pausedNow = seriesRecords(pauseNow)
+  assert(pausedNow.length === 2 && pausedNow[0].data.ends_month === previousMonth && pausedNow[1].data.starts_month === currentMonth && pausedNow[1].data.is_active === false, "pause splits at this month when this month hasn't logged")
+  const pauseLogged = createAuthority([record("rule_1", currentData)], [{ recurring_expense_id: "rule_1", occurrence_month: `${currentMonth}-01`, transaction_id: "txn_now" }])
+  await commands.pauseEncryptedRecurringExpense(pauseLogged.authority, "rule_1")
+  const pausedLater = seriesRecords(pauseLogged)
+  assert(pausedLater[0].data.ends_month === currentMonth && pausedLater[1].data.starts_month === nextMonth && pausedLater[1].data.is_active === false, "pause starts next month when this month has logged")
+  const pauseNew = createAuthority([record("rule_1", { ...currentData, starts_month: currentMonth })])
+  await commands.pauseEncryptedRecurringExpense(pauseNew.authority, "rule_1")
+  assert(pauseNew.records.size === 1 && pauseNew.records.get("rule_1").data.is_active === false, "pause changes a version in place when it starts this month")
+  assert(await codeOf(() => commands.pauseEncryptedRecurringExpense(endBlocked.authority, "rule_1")) === "RECURRING_SCHEDULE_MUST_BE_CANCELED", "pause is refused while a change is scheduled")
+  const deleteWithPause = createAuthority([record("rule_1", currentData)], [{ recurring_expense_id: "rule_1", occurrence_month: `${currentMonth}-01`, transaction_id: "txn_now" }])
+  await commands.pauseEncryptedRecurringExpense(deleteWithPause.authority, "rule_1")
+  assert(await codeOf(() => commands.deleteEncryptedRecurringExpense(deleteWithPause.authority, "rule_1")) === "RECURRING_SCHEDULE_MUST_BE_CANCELED", "a scheduled pause blocks delete like a scheduled change")
+
+  // Resume: this month while its day is ahead, otherwise next month.
+  const todayKey = `${currentMonth}-${String(new Date().getDate()).padStart(2, "0")}`
+  assert(commands.resumeMonthFor({ ...currentData, billing_type: "last_day", billing_day: null }, todayKey) === currentMonth, "a last-day item resumes this month")
+  assert(commands.resumeMonthFor({ ...currentData, billing_day: 1 }, `${currentMonth}-02`) === nextMonth, "an item whose day has passed resumes next month")
+  assert(commands.resumeMonthFor({ ...currentData, billing_day: 1 }, `${currentMonth}-01`) === currentMonth, "an item due today resumes this month")
+  const resumeInPlace = createAuthority([record("rule_1", { ...currentData, starts_month: currentMonth, is_active: false, billing_type: "last_day", billing_day: null })])
+  await commands.resumeEncryptedRecurringExpense(resumeInPlace.authority, "rule_1", todayKey)
+  assert(resumeInPlace.records.size === 1 && resumeInPlace.records.get("rule_1").data.is_active === true, "resume changes a version in place when it was paused from this month")
+  const resumeSplit = createAuthority([record("rule_1", { ...currentData, is_active: false })])
+  await commands.resumeEncryptedRecurringExpense(resumeSplit.authority, "rule_1", `${currentMonth}-02`)
+  const resumed = seriesRecords(resumeSplit)
+  assert(resumed.length === 2 && resumed[0].data.is_active === false && resumed[0].data.ends_month === currentMonth && resumed[1].data.starts_month === nextMonth && resumed[1].data.is_active === true, "resume keeps the paused months and starts again next month")
+
+  // Delete removes every version of the series.
+  const history = createAuthority([record("rule_0", { ...currentData, starts_month: "2025-01", ends_month: "2025-12" }), record("rule_1", currentData), record("other", { ...currentData, series_id: "series_2" })])
+  await commands.deleteEncryptedRecurringExpense(history.authority, "rule_1")
+  assert(!history.records.has("rule_0") && !history.records.has("rule_1") && history.records.has("other"), "delete tombstones the whole series and nothing else")
+
   console.log("Encrypted recurring command tests passed")
 })().catch((error) => {
   console.error(error)

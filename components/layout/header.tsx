@@ -38,7 +38,7 @@ export function Header() {
             {(reviewEnabled ? [...navItems.slice(0, 2), { href: "/review", icon: ListChecks, label: "Review" }, ...navItems.slice(2)] : navItems).map((item) => {
               const isActive = pathname === item.href ||
                 (item.href !== "/" && pathname.startsWith(item.href)) ||
-                (item.href === "/" && (pathname === "/funds" || pathname.startsWith("/funds/")))
+                (item.href === "/" && (pathname === "/funds" || pathname.startsWith("/funds/") || pathname === "/recurring"))
               const href = item.href === "/transactions" ? transactionsHref : item.href
               
               return (

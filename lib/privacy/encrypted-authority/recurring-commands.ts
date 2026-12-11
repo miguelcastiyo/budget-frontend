@@ -1,5 +1,5 @@
-import { getCurrentMonthKey } from "@/lib/date-filters"
-import { previousMonth, recurringRuleFromRaw, sameRecurringReference } from "@/lib/domain/financial/recurring"
+import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
+import { dueDate, previousMonth, recurringRuleFromRaw, sameRecurringReference } from "@/lib/domain/financial/recurring"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import type { EncryptedFinancialAuthority } from "./authority"
@@ -97,12 +97,14 @@ export async function updateEncryptedRecurringExpense(authority: EncryptedFinanc
     sameRecurringReference(String(occurrence.recurring_expense_id ?? ""), currentRule.id)
     && Boolean(occurrence.transaction_id)
   )
-  if (hasPriorVersion && hasPostedOccurrence) throw new FinancialDomainError("RECURRING_VERSION_ALREADY_MATERIALIZED")
   const currentMonth = getCurrentMonthKey()
   const hasHistoricalOccurrence = authority.getState().recurringOccurrences.some((occurrence) => sameRecurringReference(String(occurrence.recurring_expense_id ?? ""), currentRule.id) && String(occurrence.occurrence_month ?? "").slice(0, 7) < currentMonth)
   const requestedStart = String(input.starts_month ?? currentRule.startsMonth).slice(0, 7)
+  const inPlace = !hasHistoricalOccurrence || requestedStart > currentMonth
+  // A later version that has posted is history: it may be split from this month, never rewritten in place.
+  if (inPlace && hasPriorVersion && hasPostedOccurrence) throw new FinancialDomainError("RECURRING_VERSION_ALREADY_MATERIALIZED")
 
-  if (!hasHistoricalOccurrence || requestedStart > currentMonth) {
+  if (inPlace) {
     const next = withAmount(current.data, input)
     validate(authority, next)
     await authority.update(current.envelope.record_id, next)
@@ -112,7 +114,9 @@ export async function updateEncryptedRecurringExpense(authority: EncryptedFinanc
   const effectiveMonth = currentRule.startsMonth > currentMonth ? currentRule.startsMonth : currentMonth
   const nextId = createEncryptedRecordId()
   const prior = { ...current.data, ends_month: previousMonth(effectiveMonth) }
-  const next: Record<string, unknown> = { ...withAmount(current.data, input), id: nextId, series_id: current.data.series_id ?? current.data.id, starts_month: effectiveMonth, ends_month: null }
+  // The new version keeps the rule's end month (set by End) unless the edit names one.
+  const endsMonth = "ends_month" in input ? input.ends_month ?? null : current.data.ends_month ?? null
+  const next: Record<string, unknown> = { ...withAmount(current.data, input), id: nextId, series_id: current.data.series_id ?? current.data.id, starts_month: effectiveMonth, ends_month: endsMonth }
   validateScheduledVersion(authority, current, prior, next)
   await authority.commitSourceDiff({ creates: [{ id: nextId, family: "recurring_series", data: next }], updates: [{ id: current.envelope.record_id, family: current.family, data: prior }], tombstones: [] })
 }
@@ -132,7 +136,8 @@ export async function scheduleEncryptedRecurringExpenseChange(authority: Encrypt
   const requestedAmountCents = input.amount == null ? sourceRule.amountCents : parseMoneyCents(String(input.amount))
   const requestedBillingType = String(input.billing_type ?? sourceRule.billingType) as typeof sourceRule.billingType
   const requestedBillingDay = requestedBillingType === "last_day" ? null : input.billing_day == null ? sourceRule.billingDay : Number(input.billing_day)
-  if (requestedAmountCents === sourceRule.amountCents && requestedBillingType === sourceRule.billingType && requestedBillingDay === sourceRule.billingDay) {
+  const templateChanged = (["expense", "category", "tag_id", "card_id"] as const).some((key) => key in input && !sameValue(key === "card_id" ? input[key] || null : input[key], key === "card_id" ? current.data[key] || null : current.data[key]))
+  if (!templateChanged && requestedAmountCents === sourceRule.amountCents && requestedBillingType === sourceRule.billingType && requestedBillingDay === sourceRule.billingDay) {
     throw new FinancialDomainError("RECURRING_NO_OP_CHANGE")
   }
   assertEffectiveMonthAvailable(authority, sourceRule, effectiveMonth)
@@ -180,18 +185,105 @@ export async function createEncryptedRecurringExpense(authority: EncryptedFinanc
   await authority.createSource("recurring_series", "recurring_series_v1", id, data)
 }
 
+/** True when the series has a version after this one: a scheduled change or a scheduled pause. */
+function hasLaterVersion(authority: EncryptedFinancialAuthority, currentRule: ReturnType<typeof recurringRuleFromRaw>): boolean {
+  return authority.getState().recurringRules.some((raw) => {
+    const rule = recurringRuleFromRaw(raw, getCurrentMonthKey())
+    return rule.seriesId === currentRule.seriesId && rule.id !== currentRule.id && rule.startsMonth > currentRule.startsMonth && !rule.isDeleted
+  })
+}
+
+/** True when the series' charge for `month` has been written as a transaction. */
+function seriesLoggedIn(authority: EncryptedFinancialAuthority, seriesId: string, month: string): boolean {
+  const state = authority.getState()
+  return state.recurringOccurrences.some((occurrence) => {
+    if (String(occurrence.occurrence_month ?? "").slice(0, 7) !== month || !occurrence.transaction_id) return false
+    const source = state.recurringRules.find((raw) => sameRecurringReference(String(raw.id ?? raw.source_id ?? ""), String(occurrence.recurring_expense_id ?? "")))
+    return source != null && String(source.series_id ?? source.seriesId ?? source.id ?? source.source_id) === seriesId
+  })
+}
+
+/** Ends the version at `fromMonth - 1` and starts a copy with `changes` from `fromMonth`, or changes it in place when it starts on or after `fromMonth`. */
+async function changeFrom(authority: EncryptedFinancialAuthority, current: NonNullable<ReturnType<typeof recurringRecord>>, fromMonth: string, changes: Record<string, unknown>): Promise<void> {
+  const rule = recurringRuleFromRaw(current.data, getCurrentMonthKey())
+  if (rule.startsMonth >= fromMonth) {
+    const next = { ...current.data, ...changes }
+    validate(authority, next)
+    await authority.update(current.envelope.record_id, next)
+    return
+  }
+  const nextId = createEncryptedRecordId()
+  const prior = { ...current.data, ends_month: previousMonth(fromMonth) }
+  const next: Record<string, unknown> = { ...current.data, ...changes, id: nextId, series_id: current.data.series_id ?? current.data.id, starts_month: fromMonth, ends_month: current.data.ends_month ?? null }
+  validateScheduledVersion(authority, current, prior, next)
+  await authority.commitSourceDiff({ creates: [{ id: nextId, family: "recurring_series", data: next }], updates: [{ id: current.envelope.record_id, family: current.family, data: prior }], tombstones: [] })
+}
+
+/**
+ * Ends a recurring item after this month: this month's charge still logs, nothing after it.
+ * Refused while a change or pause is scheduled, and for an item that hasn't started yet (delete it instead).
+ */
+export async function endEncryptedRecurringExpense(authority: EncryptedFinancialAuthority, id: string): Promise<void> {
+  const current = recurringRecord(authority, id)
+  if (!current) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
+  const month = getCurrentMonthKey()
+  const rule = recurringRuleFromRaw(current.data, month)
+  if (hasLaterVersion(authority, rule)) throw new FinancialDomainError("RECURRING_SCHEDULE_MUST_BE_CANCELED")
+  if (rule.startsMonth > month || (rule.endsMonth !== null && rule.endsMonth < month)) throw new FinancialDomainError("RECURRING_VERSION_CONFLICT")
+  const next = { ...current.data, ends_month: month }
+  validate(authority, next)
+  await authority.update(current.envelope.record_id, next)
+}
+
+/**
+ * Pauses from the next charge not yet logged: this month when its charge hasn't logged, otherwise next month.
+ * Months already logged keep their version. Refused while a change or pause is scheduled.
+ */
+export async function pauseEncryptedRecurringExpense(authority: EncryptedFinancialAuthority, id: string): Promise<void> {
+  const current = recurringRecord(authority, id)
+  if (!current) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
+  const month = getCurrentMonthKey()
+  const rule = recurringRuleFromRaw(current.data, month)
+  if (hasLaterVersion(authority, rule)) throw new FinancialDomainError("RECURRING_SCHEDULE_MUST_BE_CANCELED")
+  if (!rule.isActive) return
+  const fromMonth = seriesLoggedIn(authority, rule.seriesId, month) ? nextMonth(month) : month
+  if (rule.endsMonth !== null && rule.endsMonth < fromMonth) throw new FinancialDomainError("RECURRING_VERSION_CONFLICT")
+  await changeFrom(authority, current, fromMonth, { is_active: false })
+}
+
+/** The first month a resumed item charges: this month while its day is still ahead, otherwise next month. */
+export function resumeMonthFor(data: Record<string, unknown>, today: string): string {
+  const month = today.slice(0, 7)
+  const rule = recurringRuleFromRaw(data, month)
+  return dueDate(rule, month) >= today ? month : nextMonth(month)
+}
+
+/** Resumes a paused item from `resumeMonthFor`. The paused months stay paused. */
+export async function resumeEncryptedRecurringExpense(authority: EncryptedFinancialAuthority, id: string, today = getLocalDateKey()): Promise<void> {
+  const current = recurringRecord(authority, id)
+  if (!current) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
+  const rule = recurringRuleFromRaw(current.data, getCurrentMonthKey())
+  if (hasLaterVersion(authority, rule)) throw new FinancialDomainError("RECURRING_SCHEDULE_MUST_BE_CANCELED")
+  if (rule.isActive) return
+  const fromMonth = resumeMonthFor(current.data, today)
+  if (rule.endsMonth !== null && rule.endsMonth < fromMonth) throw new FinancialDomainError("RECURRING_VERSION_CONFLICT")
+  await changeFrom(authority, current, fromMonth, { is_active: true })
+}
+
+/**
+ * Deletes a recurring item: every version of its series is tombstoned, so it leaves Recurring entirely.
+ * Charges already logged stay in Activity. Refused while a change or pause is scheduled.
+ */
 export async function deleteEncryptedRecurringExpense(authority: EncryptedFinancialAuthority, id: string): Promise<void> {
   const current = recurringRecord(authority, id)
   if (!current) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
   const currentRule = recurringRuleFromRaw(current.data, getCurrentMonthKey())
-  const hasFutureVersion = authority.getState().recurringRules.some((raw) => {
-    const rule = recurringRuleFromRaw(raw, getCurrentMonthKey())
-    return rule.seriesId === currentRule.seriesId
-      && rule.id !== currentRule.id
-      && rule.startsMonth > currentRule.startsMonth
-      && rule.isActive
-      && !rule.isDeleted
+  if (hasLaterVersion(authority, currentRule)) throw new FinancialDomainError("RECURRING_SCHEDULE_MUST_BE_CANCELED")
+  const versions = authority.store.values().filter((record) => {
+    if (record.family !== "recurring_series" || record.data.is_deleted === true) return false
+    return recurringRuleFromRaw(record.data, getCurrentMonthKey()).seriesId === currentRule.seriesId
   })
-  if (hasFutureVersion) throw new FinancialDomainError("RECURRING_SCHEDULE_MUST_BE_CANCELED")
-  await authority.commitSourceDiff({ creates: [], updates: [], tombstones: [{ id: current.envelope.record_id, family: current.family, data: current.data }] })
+  const tombstones = (versions.some((record) => record.envelope.record_id === current.envelope.record_id) ? versions : [...versions, current])
+    .map((record) => ({ id: record.envelope.record_id, family: record.family, data: record.data }))
+  await authority.commitSourceDiff({ creates: [], updates: [], tombstones })
 }

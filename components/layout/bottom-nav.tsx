@@ -36,7 +36,7 @@ const mobileNavItems: MobileNavItem[] = [
 
 function isRouteActive(pathname: string, href: string): boolean {
   // Funds hangs off Overview, so Overview stays highlighted there.
-  return pathname === href || (href !== "/" && pathname.startsWith(href)) || (href === "/" && (pathname === "/funds" || pathname.startsWith("/funds/")))
+  return pathname === href || (href !== "/" && pathname.startsWith(href)) || (href === "/" && (pathname === "/funds" || pathname.startsWith("/funds/") || pathname === "/recurring"))
 }
 
 interface MobileBottomNavItemProps {
