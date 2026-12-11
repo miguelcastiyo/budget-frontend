@@ -181,3 +181,54 @@ test("a capture backdated into a closed month can reopen it from its card", asyn
   await page.getByRole("button", { name: "Finalize", exact: true }).click()
   await expect(page.getByRole("status").filter({ hasText: "Filed" })).toContainText("Filed Late receipt · $4.00")
 })
+
+test.describe("on a touch screen", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  /** A real touch drag through the Chrome DevTools protocol, so touch-action and pointer types apply. */
+  async function touchDrag(page: Page, target: Locator, dx: number) {
+    const box = (await target.boundingBox())!
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+    for (const step of [0.1, 0.25, 0.5, 0.75, 1]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx * step, y: y + 2 }] })
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await cdp.detach()
+  }
+
+  test("a thumb swipe works from the fields and chips that cover the card", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Touch is driven through the Chrome DevTools protocol")
+    test.setTimeout(150000)
+    await page.clock.setFixedTime(DEC_11)
+    await setupEncryptedFixture(page, true)
+    await openSettings(page)
+    await openOverview(page)
+    await addTransaction(page, "Market", "40.00", "Groceries")
+    await openActivity(page)
+    await page.getByRole("link", { name: "Open Review" }).click()
+    await capture(page, "12.00", "Market")
+    await page.clock.setFixedTime(new Date("2026-12-11T09:05:00"))
+    await capture(page, "9.00", "Market")
+
+    const card = page.getByTestId("review-card")
+    await expect(card.getByRole("radio", { name: "Needs" })).toHaveAttribute("aria-checked", "true")
+    // Left from the Wants chip skips, and the chip under the thumb is not pressed.
+    await touchDrag(page, card.getByRole("radio", { name: "Wants" }), -180)
+    await expect(page.getByLabel("Review progress")).toHaveText("0 filed · 1 skipped")
+    // Right from the amount field finalizes without focusing it.
+    await expect(card.getByRole("radio", { name: "Needs" })).toHaveAttribute("aria-checked", "true")
+    await touchDrag(page, card.getByLabel("Amount"), 180)
+    await expect(page.getByRole("status").filter({ hasText: "Filed" })).toContainText("Filed Market · $9.00")
+    await page.getByRole("button", { name: /^Review skipped items/ }).click()
+    await expect(card.getByRole("radio", { name: "Needs" })).toHaveAttribute("aria-checked", "true")
+    await expect(card.getByRole("radio", { name: "Wants" })).toHaveAttribute("aria-checked", "false")
+    // A plain tap still reaches the chip.
+    await card.getByRole("radio", { name: "Wants" }).tap()
+    await expect(card.getByRole("radio", { name: "Wants" })).toHaveAttribute("aria-checked", "true")
+    // A list row swiped left offers Delete.
+    await page.getByRole("tab", { name: "List · 1" }).click()
+    await touchDrag(page, page.getByRole("button", { name: /^Market, \$12\.00/ }), -110)
+    await page.getByRole("button", { name: "Delete", exact: true }).tap()
+    await expect(page.getByRole("status").filter({ hasText: "Deleted" })).toContainText("Deleted Market")
+  })
+})

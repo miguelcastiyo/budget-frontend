@@ -7,7 +7,7 @@ import type { PendingTransaction } from "@/lib/domain/financial/pending-transact
 import { FormChipRail } from "@/components/budget/form-chip-rail"
 import { InlineCreateTagControl } from "@/components/budget/inline-create-controls"
 import { getTagIcon } from "@/lib/tag-icons"
-import { REVIEW_SWIPE_THRESHOLD, reviewSwipeAction, reviewSwipeAxis, reviewSwipeStartAllowed } from "@/lib/review-swipe"
+import { REVIEW_SWIPE_THRESHOLD, reviewSwipeAction, reviewSwipeAxis, reviewSwipeStartAllowed, reviewSwipeStartTargetAllowed } from "@/lib/review-swipe"
 import { cn } from "@/lib/utils"
 import { finalizeLabel, missingFields, needsLabel, suggestionLabel, type MissingField, type ReviewDraft } from "../_lib/review-draft"
 import type { ReviewQueue } from "../_hooks/use-review-queue"
@@ -163,7 +163,7 @@ export function ReviewCard({ review, item, draft, behind }: Props) {
             </div>
 
             <p className="mt-3.5 text-xs font-semibold text-muted-foreground">Tag</p>
-            <div ref={tagRef} className="mt-2">
+            <div ref={tagRef} className="mt-2" data-review-no-swipe>
               {creatingTag ? (
                 <InlineCreateTagControl compact name={tagName} iconKey={tagIcon} onNameChange={setTagName} onIconKeyChange={setTagIcon} onCancel={() => setCreatingTag(false)} onSubmit={() => void submitTag()} isSubmitting={busy} />
               ) : (
@@ -268,7 +268,16 @@ function useCardSwipe({ disabled, canFinalize, onFinalize, onSkip, onBlocked }: 
   function onPointerDown(event: PointerEvent<HTMLElement>) {
     if (disabled || leaving || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return
     if (!reviewSwipeStartAllowed(event.clientX, window.innerWidth)) return
-    if (event.target instanceof Element && event.target.closest("button, input, select, textarea, a, [role=radiogroup]")) return
+    if (!(event.target instanceof Element)) return
+    const field = event.target.closest("input, select, textarea")
+    const allowed = reviewSwipeStartTargetAllowed({
+      pointerType: event.pointerType,
+      onField: Boolean(field),
+      fieldFocused: Boolean(field && field === document.activeElement),
+      onControl: Boolean(event.target.closest("button, a, [role=radio], [role=switch]")),
+      inSidewaysScroller: Boolean(event.target.closest("[data-review-no-swipe]")),
+    })
+    if (!allowed) return
     start.current = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: null }
   }
   function onPointerMove(event: PointerEvent<HTMLElement>) {
@@ -289,6 +298,11 @@ function useCardSwipe({ disabled, canFinalize, onFinalize, onSkip, onBlocked }: 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     setDragging(false)
     if (s.axis !== "x" || canceled) { setOffset(0); return }
+    // The release after a drag must not also press the chip or field under the finger.
+    const card = event.currentTarget
+    const swallow = (click: MouseEvent) => { click.stopPropagation(); click.preventDefault() }
+    card.addEventListener("click", swallow, { capture: true, once: true })
+    window.setTimeout(() => card.removeEventListener("click", swallow, { capture: true }), 0)
     const action = reviewSwipeAction(event.clientX - s.x, event.clientY - s.y)
     if (action === "finalize" && !canFinalize) { setOffset(0); onBlocked(); return }
     if (!action) { setOffset(0); return }
@@ -311,7 +325,9 @@ function useCardSwipe({ disabled, canFinalize, onFinalize, onSkip, onBlocked }: 
       onPointerMove,
       onPointerUp: (event: PointerEvent<HTMLElement>) => onPointerUp(event),
       onPointerCancel: (event: PointerEvent<HTMLElement>) => onPointerUp(event, true),
-      onLostPointerCapture: () => { if (start.current) reset() },
+      // Touch pointers start out captured by whatever the finger landed on. When the card takes the
+      // capture, that element's "lost" event bubbles here; only the card's own loss ends the drag.
+      onLostPointerCapture: (event: PointerEvent<HTMLElement>) => { if (event.target === event.currentTarget && start.current) reset() },
     },
     style: {
       touchAction: "pan-y",
