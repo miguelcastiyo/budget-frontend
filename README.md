@@ -68,7 +68,7 @@ BUDGET_NODE_BIN=/path/to/node BUDGET_ALLOW_NODE_MISMATCH=1 scripts/dev-local.sh
 
 ## Validation commands
 
-`npm test` runs the fail-fast deterministic frontend suite, including typecheck, domain, authority, encrypted-boundary, security, fixture, and helper checks.
+`npm test` runs the deterministic frontend suite, including typecheck, domain, authority, encrypted-boundary, security, fixture, and helper checks. The checks run in parallel; each prints `ok` or `FAIL` as it finishes, and the full output of every failed check is printed at the end.
 
 Use the following commands for broader validation:
 
@@ -81,6 +81,8 @@ Use the following commands for broader validation:
 Individual fast checks remain available as `npm run test:<name>` commands for targeted debugging.
 
 `npm run typecheck` runs `next typegen` first, which generates `next-env.d.ts`. That file is not tracked in git.
+
+The typecheck and lint keep caches in `node_modules/.cache/tsc/` and `node_modules/.cache/eslint/`, so repeat runs only recheck changed files. Delete those folders to force a full run.
 
 ### Browser tests
 

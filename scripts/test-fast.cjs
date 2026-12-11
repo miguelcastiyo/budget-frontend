@@ -1,4 +1,7 @@
-const { spawnSync } = require("node:child_process")
+// Runs every fast check at once (up to one per CPU) and prints each check's output when it finishes.
+// The checks only read source files, so they are independent of each other.
+const { spawn } = require("node:child_process")
+const os = require("node:os")
 
 const checks = [
   ["Typecheck", "typecheck"],
@@ -26,18 +29,47 @@ const checks = [
 ]
 
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm"
+const concurrency = Math.max(1, Math.min(checks.length, os.availableParallelism ? os.availableParallelism() : os.cpus().length))
 
-for (const [label, script] of checks) {
-  console.log(`\n=== ${label} (${script}) ===`)
-  const result = spawnSync(npmCommand, ["run", script], { stdio: "inherit", env: process.env })
-  if (result.error) {
-    console.error(`Failed to start ${script}: ${result.error.message}`)
-    process.exit(1)
-  }
-  if (result.status !== 0) {
-    console.error(`\n${label} failed with exit code ${result.status ?? 1}`)
-    process.exit(result.status ?? 1)
-  }
+function runCheck([label, script]) {
+  const started = Date.now()
+  return new Promise((resolve) => {
+    const child = spawn(npmCommand, ["run", script], { env: process.env, stdio: ["ignore", "pipe", "pipe"] })
+    let output = ""
+    child.stdout.on("data", (chunk) => { output += chunk })
+    child.stderr.on("data", (chunk) => { output += chunk })
+    child.on("error", (error) => resolve({ label, script, status: 1, output: `Failed to start ${script}: ${error.message}\n`, ms: Date.now() - started }))
+    child.on("close", (code) => resolve({ label, script, status: code ?? 1, output, ms: Date.now() - started }))
+  })
 }
 
-console.log(`\nAll ${checks.length} fast checks passed.`)
+async function main() {
+  const started = Date.now()
+  const queue = [...checks]
+  const failures = []
+  const workers = Array.from({ length: concurrency }, async () => {
+    while (queue.length > 0) {
+      const result = await runCheck(queue.shift())
+      const seconds = (result.ms / 1000).toFixed(1)
+      if (result.status === 0) {
+        console.log(`ok    ${result.label} (${result.script}) ${seconds}s`)
+      } else {
+        failures.push(result)
+        console.log(`FAIL  ${result.label} (${result.script}) ${seconds}s, exit code ${result.status}`)
+      }
+    }
+  })
+  await Promise.all(workers)
+
+  for (const failure of failures) {
+    console.error(`\n=== ${failure.label} (${failure.script}) failed ===\n${failure.output.trimEnd()}`)
+  }
+  const total = ((Date.now() - started) / 1000).toFixed(1)
+  if (failures.length > 0) {
+    console.error(`\n${failures.length} of ${checks.length} fast checks failed (${total}s).`)
+    process.exit(1)
+  }
+  console.log(`\nAll ${checks.length} fast checks passed (${total}s).`)
+}
+
+void main()
