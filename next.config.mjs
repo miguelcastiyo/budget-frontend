@@ -10,15 +10,9 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  async rewrites() {
-
-    return [
-      {
-        source: "/api/v1/:path*",
-        destination: `${backendOrigin}/api/v1/:path*`,
-      },
-    ]
-  },
+  // /api/v1/* is forwarded to BACKEND_ORIGIN by proxy.ts, not a rewrite here:
+  // the proxy adds the trusted-proxy headers the backend needs to see real
+  // client IPs, and a rewrite would be a second path that silently skips them.
   async headers() {
     return [
       {

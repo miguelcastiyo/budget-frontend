@@ -35,6 +35,27 @@ Run diagnostics when local startup is confusing:
 scripts/doctor-local.sh
 ```
 
+## Backend proxy
+
+The browser calls `/api/v1/*` on its own origin, and `proxy.ts` forwards those
+requests to `BACKEND_ORIGIN`. There is deliberately no `next.config.mjs`
+rewrite, so every API call goes through the proxy.
+
+On Vercel, the proxy also tells the backend who the real client is. It sends
+`X-Budget-Proxy-Secret` with the client IP and protocol taken from Vercel's
+edge headers. Without this, the backend sees Vercel's shared IPs, and every
+user shares one sign-in rate limit. Any `X-Budget-*` header a client sends is
+removed first.
+
+- Set `TRUSTED_PROXY_SECRET` in the Vercel project (server-only, never
+  `NEXT_PUBLIC_`). Use the same value as the backend's `TRUSTED_PROXY_SECRET`,
+  generated with `openssl rand -hex 32`.
+- Outside Vercel (local dev, `next start`), the proxy forwards requests without
+  trust headers. Clients can set the IP headers there, and the backend falls
+  back to the connection address.
+- If the secret doesn't match, the backend logs `proxy_secret_rejected`.
+- `npm run test:backend-proxy` covers this behaviour.
+
 ## Runtime
 
 This project is pinned to Node 22.x in `.nvmrc` and `package.json` because it is an LTS runtime and matches the installed dependency types. The local launcher intentionally prefers Homebrew `node@22` or nvm's `.nvmrc` runtime instead of whatever global `node` happens to be first on PATH.
