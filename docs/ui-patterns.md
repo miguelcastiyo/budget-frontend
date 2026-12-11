@@ -1,9 +1,28 @@
 # UI Patterns
 
 Status: Current  
-Last reviewed: 2026-06-13
+Last reviewed: 2026-12-10
 
 This document tracks shared frontend patterns that should be reused before adding page-specific UI plumbing.
+
+## Tray Frame
+
+Every tray in the app (a bottom tray on mobile, a centered modal on desktop) is built on `ResponsiveDialogFrame` from `components/ui/responsive-dialog.tsx`. The frame owns:
+
+- the mobile tray position, slide animation and rounded top, from `lib/mobile-drawer.ts`
+- swipe-to-dismiss through `useSwipeDismiss`, with the drag transform merged into any `style` the tray passes
+- `dismissDisabled`, which blocks swipe and handle-tap dismissal while an action is pending
+- `scrollRef`: swiping down only dismisses while that element is scrolled to the top
+
+Put a `ResponsiveDialogHandle` at the top of the tray so it can be dragged; tapping the handle also dismisses. Size trays with `dvh`, never `vh`, so they fit the visible viewport in iOS Home Screen mode.
+
+Prefer `ResponsiveDialog` or `ResponsiveConfirmDialog`, which are built on the frame. Use the frame directly only when the header/body/footer layout does not fit:
+
+- the New/Edit Transaction editor, which follows the iOS keyboard with its own height and offset
+- the transaction context picker, which has a back button in place of a close button
+- the Activity transaction detail tray, which has a custom header
+
+Screens never render `DialogContent`, `SheetContent` or `AlertDialogContent` themselves; the global error dialog is the only exception. `npm run test:responsive-trays` enforces this, along with the shared swipe and handle wiring and `dvh` sizing.
 
 ## Responsive Dialog / Tray
 
@@ -12,7 +31,7 @@ Use `components/ui/responsive-dialog.tsx` for modal flows that should behave as:
 - a bottom tray on mobile and iOS Home Screen web app mode
 - a centered modal on desktop
 - a scrollable body with fixed header and optional fixed footer
-- swipe-dismiss on mobile using the existing `useSwipeDismiss` hook
+- swipe-dismiss on mobile, from the shared tray frame (blocked while `closeDisabled` is set)
 - safe-area-aware footer spacing for iOS
 - the standard drag handle and close button
 
@@ -30,6 +49,7 @@ Current users:
 - Settings profile edit flow
 - Settings -> Tags create/edit flows
 - Settings -> Invites create flow
+- Activity -> Filters (mobile)
 
 ## Mobile Bottom Navigation
 
@@ -56,7 +76,8 @@ Use `components/ui/responsive-confirm-dialog.tsx` for destructive or confirm/can
 - a bottom tray on mobile and iOS Home Screen web app mode
 - a centered modal on desktop
 - a fixed header and safe-area-aware footer
-- guarded dismissal while a destructive action is pending
+- a drag handle with swipe-to-dismiss on mobile
+- guarded dismissal (close button, Cancel and swipe) while a destructive action is pending
 
 Current users:
 
@@ -69,6 +90,7 @@ Never use native `window.confirm()` or `window.alert()`; they look out of place 
 
 - Settings -> Privacy & Vault: Disable Quick Unlock switches the Quick Unlock dialog to a confirm step ("Disable Quick Unlock" / "Keep Quick Unlock").
 - Edit Profile: Remove on a sign-in method turns that row into an inline confirm ("Cancel" / "Remove").
+- Activity transaction detail: Delete turns the action row into an inline confirm ("Cancel" / "Delete transaction").
 
 Use page-specific `DialogContent` or `SheetContent` directly only when the layout does not fit the header/body/footer model or when a component already has a specialized interaction contract.
 
@@ -78,7 +100,7 @@ Use page-specific `DialogContent` or `SheetContent` directly only when the layou
 - Keep destructive mutation logic in the page or feature component; `ResponsiveConfirmDialog` should only own presentation and dismissal behavior.
 - Prefer passing existing footer actions into the shell instead of duplicating sticky footer classes.
 - Prefer `mobileSize="compact"` for short create/edit/detail flows where the content would otherwise leave large empty vertical space.
-- If a future iOS tray issue appears, fix the shell first and then audit remaining direct modal implementations.
+- If a future iOS tray issue appears, fix it in `ResponsiveDialogFrame`; every tray picks it up.
 
 ## Date Helpers
 

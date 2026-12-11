@@ -1,30 +1,13 @@
 "use client"
 
-import { useRef } from "react"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+import { useRef, useState } from "react"
+import { DialogClose, DialogTitle } from "@/components/ui/dialog"
+import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { formatCurrency, formatCategory, getCategoryColorClass } from "@/lib/formatters"
 import { getContextIcon, getTagIcon } from "@/lib/tag-icons"
 import type { Transaction } from "@/lib/api/types"
-import { CalendarDays, Tag as TagGlyph, CreditCard, Folder, Users, Pencil, Trash2, FileText } from "lucide-react"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { useSwipeDismiss } from "@/hooks/use-swipe-dismiss"
-import { mobileDrawerHandleClassName } from "@/lib/mobile-drawer"
+import { CalendarDays, Tag as TagGlyph, CreditCard, Folder, Users, Pencil, Trash2, FileText, X } from "lucide-react"
 import { formatDateValue } from "@/lib/date-filters"
 
 interface TransactionDetailSheetProps {
@@ -54,43 +37,57 @@ export function TransactionDetailSheet({
   isDeleting = false,
 }: TransactionDetailSheetProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
-  const swipeDismiss = useSwipeDismiss({
-    open,
-    onDismiss: () => onOpenChange(false),
-    scrollRef: scrollContainerRef,
-  })
+  // The id of the transaction whose delete is being confirmed, so the confirm step never carries over to another one.
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null)
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) setConfirmingDeleteId(null)
+    onOpenChange(next)
+  }
 
   if (!transaction) return null
+  const confirmingDelete = open && confirmingDeleteId === transaction.id
   const TagIcon = getTagIcon(transaction.tag.name, transaction.tag.icon_key)
   const ContextIcon = transaction.context ? getContextIcon(transaction.context.name, transaction.context.icon_key) : null
 
   const handleDelete = () => {
     onDelete(transaction.id)
-    onOpenChange(false)
+    handleOpenChange(false)
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        {...swipeDismiss}
+    <ResponsiveDialogFrame
+      open={open}
+      onOpenChange={handleOpenChange}
+      scrollRef={scrollContainerRef}
+      dismissDisabled={isDeleting}
+      className="h-auto max-h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),46rem)] sm:max-h-[min(90dvh,46rem)] sm:w-[min(calc(100dvw-2rem),32rem)] sm:max-w-[32rem]"
+    >
+      <div
         ref={scrollContainerRef}
-        side="bottom"
-        className="h-auto max-h-[90vh] overflow-y-auto rounded-t-3xl px-4 sm:px-6 pb-[calc(env(safe-area-inset-bottom)+1rem)]"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:px-6 sm:pt-6"
       >
-        <div data-swipe-handle="true" className={`${mobileDrawerHandleClassName} mt-1 sm:hidden`} aria-hidden="true" />
-        <SheetHeader className="pb-6">
-          <div className="flex items-center gap-4">
+        <ResponsiveDialogHandle className="mt-1 mb-2" />
+        <div className="relative pb-6">
+          <DialogClose
+            disabled={isDeleting}
+            className="absolute -right-2 -top-1 inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+          >
+            <X className="h-4 w-4" />
+            <span className="sr-only">Close</span>
+          </DialogClose>
+          <div className="flex items-center gap-4 pr-10">
             <div className={`w-14 h-14 rounded-2xl ${getCategoryColorClass(transaction.category)} flex items-center justify-center`}>
               <TagIcon className="w-6 h-6 text-white" />
             </div>
             <div className="flex-1">
-              <SheetTitle className="text-xl text-left">{transaction.expense}</SheetTitle>
+              <DialogTitle className="text-xl text-left">{transaction.expense}</DialogTitle>
               <p className="text-3xl font-bold mt-1">
                 -{formatCurrency(transaction.amount)}
               </p>
             </div>
           </div>
-        </SheetHeader>
+        </div>
         
         <div className="space-y-4 pb-6">
           {/* Details Grid */}
@@ -180,48 +177,43 @@ export function TransactionDetailSheet({
           )}
           
           {/* Actions */}
-          {!transaction.is_projected && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <Button
-              variant="outline"
-              className="h-12 rounded-xl w-full"
-              onClick={() => onEdit?.(transaction)}
-            >
-              <Pencil className="w-4 h-4 mr-2" />
-              Edit
-            </Button>
-            
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="h-12 rounded-xl w-full text-destructive hover:text-destructive"
-                >
-                  <Trash2 className="w-4 h-4 mr-2" />
-                  Delete
+          {!transaction.is_projected && (confirmingDelete ? (
+            <div role="group" aria-label="Confirm delete" className="space-y-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
+              <div>
+                <p className="font-medium">Delete this transaction?</p>
+                <p className="mt-1 text-sm text-muted-foreground">This permanently deletes it and cannot be undone.</p>
+              </div>
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
+                <Button type="button" variant="ghost" className="h-12 rounded-xl px-4" disabled={isDeleting} onClick={() => setConfirmingDeleteId(null)}>
+                  Cancel
                 </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent className="rounded-2xl">
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete transaction?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This will permanently delete this transaction. This action cannot be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-                  <AlertDialogAction 
-                    onClick={handleDelete}
-                    disabled={isDeleting}
-                    className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  >
-                    {isDeleting ? "Deleting..." : "Delete"}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </div>}
+                <Button type="button" variant="destructive" className="h-12 rounded-xl" disabled={isDeleting} onClick={handleDelete}>
+                  {isDeleting ? "Deleting..." : "Delete transaction"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <Button
+                variant="outline"
+                className="h-12 rounded-xl w-full"
+                onClick={() => onEdit?.(transaction)}
+              >
+                <Pencil className="w-4 h-4 mr-2" />
+                Edit
+              </Button>
+              <Button
+                variant="outline"
+                className="h-12 rounded-xl w-full text-destructive hover:text-destructive"
+                onClick={() => setConfirmingDeleteId(transaction.id)}
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                Delete
+              </Button>
+            </div>
+          ))}
         </div>
-      </SheetContent>
-    </Sheet>
+      </div>
+    </ResponsiveDialogFrame>
   )
 }

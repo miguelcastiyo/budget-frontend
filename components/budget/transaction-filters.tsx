@@ -1,20 +1,18 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { format } from "date-fns"
 import { Calendar as AppCalendar } from "@/components/ui/calendar"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { CalendarIcon, ChevronDown, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react"
 import type { Card, Category, Context, Preset, SplitFilter, Tag } from "@/lib/api/types"
 import { formatDateValue, parseIsoDate, transactionFilterPresets } from "@/lib/date-filters"
 import { getContextIcon, getTagIcon } from "@/lib/tag-icons"
 import { cn } from "@/lib/utils"
-import { useSwipeDismiss } from "@/hooks/use-swipe-dismiss"
-import { mobileDrawerHandleClassName } from "@/lib/mobile-drawer"
 
 interface TransactionFiltersProps {
   preset: Preset | "all"
@@ -304,12 +302,6 @@ export function TransactionFilters({
   const [customTo, setCustomTo] = useState(customDateRange?.date_to ?? "")
   const [customRangeError, setCustomRangeError] = useState<string | null>(null)
   const [cardsExpanded, setCardsExpanded] = useState(selectedCards.length > 0)
-  const filtersScrollRef = useRef<HTMLDivElement>(null)
-  const filtersSwipeDismiss = useSwipeDismiss({
-    open: filtersOpen,
-    onDismiss: () => setFiltersOpen(false),
-    scrollRef: filtersScrollRef,
-  })
 
   useEffect(() => {
     setCustomFrom(customDateRange?.date_from ?? "")
@@ -476,117 +468,120 @@ export function TransactionFilters({
       </div>
 
       <div className={cn("flex min-w-0 items-center gap-2", desktopMode && "hidden")}>
-        <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-10 shrink-0 rounded-full border border-border/70 bg-background px-2.5 text-muted-foreground hover:border-border hover:text-foreground">
-              <SlidersHorizontal className="mr-1 size-4" aria-hidden="true" />
-              Filters
-              {activeFiltersCount > 0 && <Badge variant="secondary" className="ml-1 h-5 min-w-5 px-1 text-[10px]">{activeFiltersCount}</Badge>}
-            </Button>
-          </SheetTrigger>
-          <SheetContent {...filtersSwipeDismiss} side="bottom" className="h-[85vh] gap-0 rounded-t-3xl p-0 lg:h-auto lg:max-h-[75vh]">
-            <SheetHeader className="border-b border-border/50 px-6 pb-4 pt-6">
-              <div data-swipe-handle="true" className={cn(mobileDrawerHandleClassName, "-mt-2 mb-4 lg:hidden")} aria-hidden="true" />
-              <SheetTitle className="text-xl">Filters</SheetTitle>
-            </SheetHeader>
-
-            <div ref={filtersScrollRef} className="flex-1 space-y-7 overflow-y-auto px-6 py-6">
-              <section>
-                <FilterSectionHeader title="Date" action={dateIsActive ? { label: "Clear", onClick: clearDate } : undefined} />
-                <div className="flex flex-wrap gap-2.5">
-                  {datePresets.map((item) => (
-                    <ChoiceChip key={item.value} label={item.label} selected={preset === item.value && !customDateRange} onClick={() => selectPreset(item.value)} />
-                  ))}
-                  <ChoiceChip
-                    label="Custom range"
-                    selected={customRangeExpanded || Boolean(customDateRange)}
-                    onClick={() => setCustomRangeExpanded((expanded) => !expanded)}
-                  />
-                </div>
-
-                {customRangeExpanded && (
-                  <div id="transaction-custom-range" className="mt-4 space-y-3">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <label htmlFor="transaction-date-from" className="text-xs font-medium text-muted-foreground">From</label>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button id="transaction-date-from" type="button" variant="outline" className="h-10 w-full justify-start rounded-xl text-left font-normal">
-                              <CalendarIcon className="mr-2 size-4 text-muted-foreground" aria-hidden="true" />
-                              {selectedFromDate ? format(selectedFromDate, "MMM d, yyyy") : "Select start date"}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0">
-                            <AppCalendar mode="single" selected={selectedFromDate ?? undefined} onSelect={(value) => value && setCustomFrom(format(value, "yyyy-MM-dd"))} initialFocus />
-                          </PopoverContent>
-                        </Popover>
-                      </div>
-                      <div className="space-y-1.5">
-                        <label htmlFor="transaction-date-to" className="text-xs font-medium text-muted-foreground">To</label>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button id="transaction-date-to" type="button" variant="outline" className="h-10 w-full justify-start rounded-xl text-left font-normal">
-                              <CalendarIcon className="mr-2 size-4 text-muted-foreground" aria-hidden="true" />
-                              {selectedToDate ? format(selectedToDate, "MMM d, yyyy") : "Select end date"}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0">
-                            <AppCalendar mode="single" selected={selectedToDate ?? undefined} onSelect={(value) => value && setCustomTo(format(value, "yyyy-MM-dd"))} initialFocus />
-                          </PopoverContent>
-                        </Popover>
-                      </div>
-                    </div>
-                    {customRangeError && <p className="text-xs text-destructive" role="alert">{customRangeError}</p>}
-                    <Button type="button" size="sm" className="rounded-full" disabled={!customFrom || !customTo} onClick={applyCustomDateRange}>Set range</Button>
-                  </div>
-                )}
-              </section>
-
-              <section>
-                <FilterSectionHeader title="Category" />
-                <FilterChoiceGroup items={categories} selected={selectedCategories} onToggle={(value) => toggleValue(value as Category, selectedCategories, onCategoriesChange)} />
-              </section>
-
-              <section>
-                <FilterSectionHeader title="Tags" meta={selectedTags.length ? `${selectedTags.length} selected` : undefined} />
-                <FilterChoiceGroup items={tags.map((tag) => ({ value: tag.id, label: tag.name }))} selected={selectedTags} onToggle={(value) => toggleValue(value, selectedTags, onTagsChange)} />
-              </section>
-
-              <section>
-                <FilterSectionHeader title="Contexts" meta={selectedContexts.length ? `${selectedContexts.length} selected` : undefined} />
-                <FilterChoiceGroup items={contexts.map((context) => ({ value: context.id, label: context.name }))} selected={selectedContexts} onToggle={(value) => toggleValue(value, selectedContexts, onContextsChange)} />
-              </section>
-
-              <section>
-                <FilterSectionHeader title="Split" />
-                <FilterChoiceGroup
-                  items={[{ value: "split", label: "Split" }, { value: "not_split", label: "Not Split" }]}
-                  selected={splitFilter === "all" ? [] : [splitFilter]}
-                  onToggle={(value) => onSplitFilterChange(splitFilter === value ? "all" : value as SplitFilter)}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-haspopup="dialog"
+          onClick={() => setFiltersOpen(true)}
+          className="h-10 shrink-0 rounded-full border border-border/70 bg-background px-2.5 text-muted-foreground hover:border-border hover:text-foreground"
+        >
+          <SlidersHorizontal className="mr-1 size-4" aria-hidden="true" />
+          Filters
+          {activeFiltersCount > 0 && <Badge variant="secondary" className="ml-1 h-5 min-w-5 px-1 text-[10px]">{activeFiltersCount}</Badge>}
+        </Button>
+        <ResponsiveDialog
+          open={filtersOpen}
+          onOpenChange={setFiltersOpen}
+          title="Filters"
+          footerClassName="flex items-center justify-between"
+          footer={<>
+            <Button type="button" variant="ghost" disabled={!hasClearableFilters} onClick={clearAllFilters}>Clear all</Button>
+            <Button type="button" onClick={() => setFiltersOpen(false)}>Done</Button>
+          </>}
+        >
+          <div className="space-y-7">
+            <section>
+              <FilterSectionHeader title="Date" action={dateIsActive ? { label: "Clear", onClick: clearDate } : undefined} />
+              <div className="flex flex-wrap gap-2.5">
+                {datePresets.map((item) => (
+                  <ChoiceChip key={item.value} label={item.label} selected={preset === item.value && !customDateRange} onClick={() => selectPreset(item.value)} />
+                ))}
+                <ChoiceChip
+                  label="Custom range"
+                  selected={customRangeExpanded || Boolean(customDateRange)}
+                  onClick={() => setCustomRangeExpanded((expanded) => !expanded)}
                 />
-              </section>
+              </div>
 
-              <section>
-                <button
-                  type="button"
-                  aria-expanded={cardsExpanded}
-                  aria-controls="transaction-filter-cards"
-                  onClick={() => setCardsExpanded((expanded) => !expanded)}
-                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left"
-                >
-                  <span className="font-semibold">Cards{selectedCards.length > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">{selectedCards.length} selected</span>}</span>
-                  <ChevronRight className={cn("size-4 shrink-0 transition-transform", cardsExpanded && "rotate-90")} aria-hidden="true" />
-                </button>
-                {cardsExpanded && <div id="transaction-filter-cards" className="mt-3"><FilterChoiceGroup items={cards.map((card) => ({ value: card.id, label: card.name }))} selected={selectedCards} onToggle={(value) => toggleValue(value, selectedCards, onCardsChange)} /></div>}
-              </section>
-            </div>
+              {customRangeExpanded && (
+                <div id="transaction-custom-range" className="mt-4 space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label htmlFor="transaction-date-from" className="text-xs font-medium text-muted-foreground">From</label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button id="transaction-date-from" type="button" variant="outline" className="h-10 w-full justify-start rounded-xl text-left font-normal">
+                            <CalendarIcon className="mr-2 size-4 text-muted-foreground" aria-hidden="true" />
+                            {selectedFromDate ? format(selectedFromDate, "MMM d, yyyy") : "Select start date"}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                          <AppCalendar mode="single" selected={selectedFromDate ?? undefined} onSelect={(value) => value && setCustomFrom(format(value, "yyyy-MM-dd"))} initialFocus />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="transaction-date-to" className="text-xs font-medium text-muted-foreground">To</label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button id="transaction-date-to" type="button" variant="outline" className="h-10 w-full justify-start rounded-xl text-left font-normal">
+                            <CalendarIcon className="mr-2 size-4 text-muted-foreground" aria-hidden="true" />
+                            {selectedToDate ? format(selectedToDate, "MMM d, yyyy") : "Select end date"}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                          <AppCalendar mode="single" selected={selectedToDate ?? undefined} onSelect={(value) => value && setCustomTo(format(value, "yyyy-MM-dd"))} initialFocus />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  </div>
+                  {customRangeError && <p className="text-xs text-destructive" role="alert">{customRangeError}</p>}
+                  <Button type="button" size="sm" className="rounded-full" disabled={!customFrom || !customTo} onClick={applyCustomDateRange}>Set range</Button>
+                </div>
+              )}
+            </section>
 
-            <SheetFooter className="sticky bottom-0 flex-row items-center justify-between border-t border-border/50 bg-background px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
-              <Button type="button" variant="ghost" disabled={!hasClearableFilters} onClick={clearAllFilters}>Clear all</Button>
-              <Button type="button" onClick={() => setFiltersOpen(false)}>Done</Button>
-            </SheetFooter>
-          </SheetContent>
-        </Sheet>
+            <section>
+              <FilterSectionHeader title="Category" />
+              <FilterChoiceGroup items={categories} selected={selectedCategories} onToggle={(value) => toggleValue(value as Category, selectedCategories, onCategoriesChange)} />
+            </section>
+
+            <section>
+              <FilterSectionHeader title="Tags" meta={selectedTags.length ? `${selectedTags.length} selected` : undefined} />
+              <FilterChoiceGroup items={tags.map((tag) => ({ value: tag.id, label: tag.name }))} selected={selectedTags} onToggle={(value) => toggleValue(value, selectedTags, onTagsChange)} />
+            </section>
+
+            <section>
+              <FilterSectionHeader title="Contexts" meta={selectedContexts.length ? `${selectedContexts.length} selected` : undefined} />
+              <FilterChoiceGroup items={contexts.map((context) => ({ value: context.id, label: context.name }))} selected={selectedContexts} onToggle={(value) => toggleValue(value, selectedContexts, onContextsChange)} />
+            </section>
+
+            <section>
+              <FilterSectionHeader title="Split" />
+              <FilterChoiceGroup
+                items={[{ value: "split", label: "Split" }, { value: "not_split", label: "Not Split" }]}
+                selected={splitFilter === "all" ? [] : [splitFilter]}
+                onToggle={(value) => onSplitFilterChange(splitFilter === value ? "all" : value as SplitFilter)}
+              />
+            </section>
+
+            <section>
+              <button
+                type="button"
+                aria-expanded={cardsExpanded}
+                aria-controls="transaction-filter-cards"
+                onClick={() => setCardsExpanded((expanded) => !expanded)}
+                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left"
+              >
+                <span className="font-semibold">Cards{selectedCards.length > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">{selectedCards.length} selected</span>}</span>
+                <ChevronRight className={cn("size-4 shrink-0 transition-transform", cardsExpanded && "rotate-90")} aria-hidden="true" />
+              </button>
+              {cardsExpanded && <div id="transaction-filter-cards" className="mt-3"><FilterChoiceGroup items={cards.map((card) => ({ value: card.id, label: card.name }))} selected={selectedCards} onToggle={(value) => toggleValue(value, selectedCards, onCardsChange)} /></div>}
+            </section>
+          </div>
+
+        </ResponsiveDialog>
         <ShortcutRail items={shortcuts} />
       </div>
 

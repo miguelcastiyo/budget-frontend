@@ -689,7 +689,7 @@ export default function RecurringSettingsPage() {
         title="New Commitment"
         description="Add a monthly commitment so it counts toward your budget upfront."
         desktopClassName="sm:max-w-2xl"
-        contentClassName="max-h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),44rem)] sm:max-h-[90vh]"
+        contentClassName="max-h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),44rem)] sm:max-h-[min(90dvh,46rem)]"
         headerClassName="relative z-10 px-5 pb-3 pt-2 sm:px-6 sm:pb-4 sm:pt-5"
         bodyClassName="min-w-0 overflow-x-hidden p-0"
       >
@@ -717,7 +717,7 @@ export default function RecurringSettingsPage() {
         title="Edit Commitment"
         description="Update the monthly rule for future budget planning."
         desktopClassName="sm:max-w-2xl"
-        contentClassName="max-h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),44rem)] sm:max-h-[90vh]"
+        contentClassName="max-h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),44rem)] sm:max-h-[min(90dvh,46rem)]"
         headerClassName="relative z-10 px-5 pb-3 pt-2 sm:px-6 sm:pb-4 sm:pt-5"
         bodyClassName="min-w-0 overflow-x-hidden p-0"
       >

@@ -1,13 +1,13 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, Check, Plus, Search } from "lucide-react"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { DialogTitle } from "@/components/ui/dialog"
+import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { TagIconPicker } from "@/components/settings/tag-icon-picker"
-import { mobileDrawerDialogClassName, mobileDrawerHandleClassName } from "@/lib/mobile-drawer"
 import { CONTEXT_ICON_OPTIONS, getContextIcon } from "@/lib/tag-icons"
 import type { Context } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
@@ -46,6 +46,7 @@ export function ContextPickerSheet({
   const [recentIds, setRecentIds] = useState<string[]>([])
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -119,86 +120,86 @@ export function ContextPickerSheet({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        className={cn(
-          "flex h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),46rem)] w-full grid-rows-none flex-col gap-0 overflow-hidden p-0 sm:bottom-auto sm:h-auto sm:max-h-[min(90dvh,46rem)] sm:w-[min(calc(100dvw-2rem),34rem)] sm:max-w-[34rem] sm:rounded-2xl sm:border",
-          mobileDrawerDialogClassName,
-          contentClassName
-        )}
-      >
-        <div className="shrink-0 border-b border-border/50 bg-background/95 px-4 pb-3 pt-2 backdrop-blur sm:px-5 sm:py-4">
-          <div data-swipe-handle="true" className={cn(mobileDrawerHandleClassName, "mb-3 sm:hidden")} aria-hidden="true" />
-          <div className="flex items-center gap-3">
-            <Button type="button" variant="ghost" size="icon" className="-ml-2 rounded-full" aria-label={mode === "create" ? "Back to context picker" : "Back to transaction"} onClick={handleBack}>
-              <ArrowLeft className="h-5 w-5" />
+    <ResponsiveDialogFrame
+      open={open}
+      onOpenChange={onOpenChange}
+      scrollRef={scrollRef}
+      dismissDisabled={isCreating}
+      className={cn(
+        "h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),46rem)] sm:h-auto sm:max-h-[min(90dvh,46rem)] sm:w-[min(calc(100dvw-2rem),34rem)] sm:max-w-[34rem]",
+        contentClassName
+      )}
+    >
+      <div className="shrink-0 border-b border-border/50 bg-background/95 px-4 pb-3 pt-2 backdrop-blur sm:px-5 sm:py-4">
+        <ResponsiveDialogHandle className="mb-3" />
+        <div className="flex items-center gap-3">
+          <Button type="button" variant="ghost" size="icon" className="-ml-2 rounded-full" aria-label={mode === "create" ? "Back to context picker" : "Back to transaction"} onClick={handleBack}>
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <DialogTitle className="flex-1 text-lg font-semibold">{mode === "create" ? "New context" : "Context"}</DialogTitle>
+        </div>
+      </div>
+
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 sm:py-5">
+        {mode === "create" ? (
+          <div className="grid gap-5">
+            <div>
+              <p className="text-sm text-muted-foreground">Choose a name and icon.</p>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="new-context-name">Name</Label>
+              <Input id="new-context-name" value={createName} onChange={(event) => setCreateName(event.target.value)} autoFocus placeholder="Context name" className="h-12 rounded-xl" />
+            </div>
+            <TagIconPicker
+              tagName={createName}
+              value={createIconKey}
+              onChange={setCreateIconKey}
+              entityLabel="Context"
+              iconOptions={CONTEXT_ICON_OPTIONS}
+              iconResolver={getContextIcon}
+              desktopGridColumns={6}
+            />
+            {createError && <p className="text-sm text-destructive">{createError}</p>}
+            <Button type="button" className="h-12 rounded-xl" disabled={!createName.trim() || isCreating} onClick={() => void createContext()}>
+              {isCreating ? "Creating..." : "Create context"}
             </Button>
-            <DialogTitle className="flex-1 text-lg font-semibold">{mode === "create" ? "New context" : "Context"}</DialogTitle>
           </div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 sm:py-5">
-          {mode === "create" ? (
-            <div className="grid gap-5">
-              <div>
-                <p className="text-sm text-muted-foreground">Choose a name and icon.</p>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="new-context-name">Name</Label>
-                <Input id="new-context-name" value={createName} onChange={(event) => setCreateName(event.target.value)} autoFocus placeholder="Context name" className="h-12 rounded-xl" />
-              </div>
-              <TagIconPicker
-                tagName={createName}
-                value={createIconKey}
-                onChange={setCreateIconKey}
-                entityLabel="Context"
-                iconOptions={CONTEXT_ICON_OPTIONS}
-                iconResolver={getContextIcon}
-                desktopGridColumns={6}
-              />
-              {createError && <p className="text-sm text-destructive">{createError}</p>}
-              <Button type="button" className="h-12 rounded-xl" disabled={!createName.trim() || isCreating} onClick={() => void createContext()}>
-                {isCreating ? "Creating..." : "Create context"}
-              </Button>
+        ) : (
+          <div className="grid min-h-full content-start gap-5">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search or create a context..." className="h-12 rounded-xl pl-10" />
             </div>
-          ) : (
-            <div className="grid min-h-full content-start gap-5">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search or create a context..." className="h-12 rounded-xl pl-10" />
-              </div>
 
-              {error ? (
-                <div className="rounded-xl border border-border/60 p-4 text-sm">
-                  <p className="text-muted-foreground">Unable to load contexts</p>
-                  <Button type="button" variant="outline" className="mt-3 h-9 rounded-lg" onClick={onRetry}>Retry</Button>
-                </div>
-              ) : isLoading ? (
-                <p className="py-4 text-sm text-muted-foreground">Loading contexts...</p>
-              ) : contexts.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border/60 p-4">
-                  <p className="font-medium">No contexts yet</p>
-                  <p className="mt-1 text-sm text-muted-foreground">Create your first context to group related spending like trips, events, or projects.</p>
-                  <Button type="button" className="mt-4 h-10 rounded-xl" onClick={() => startCreate()}><Plus className="h-4 w-4" />Create context</Button>
-                </div>
-              ) : filteredContexts.length === 0 ? (
-                <div className="py-1">
-                  <p className="text-sm text-muted-foreground">No matching contexts</p>
-                  {!exactMatch && query.trim() && <Button type="button" variant="outline" className="mt-3 h-10 rounded-xl" onClick={() => startCreate()}><Plus className="h-4 w-4" />Create “{query.trim()}”</Button>}
-                </div>
-              ) : (
-                <div className="grid gap-5">
-                  {recentContexts.length > 0 && <ContextSection title="Recent" contexts={recentContexts} selectedContextId={selectedContextId} onSelect={rememberAndSelect} />}
-                  <ContextSection title={recentContexts.length > 0 ? "All contexts" : undefined} contexts={allContexts} selectedContextId={selectedContextId} onSelect={rememberAndSelect} />
-                  {!exactMatch && query.trim() && <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => startCreate()}><Plus className="h-4 w-4" />Create “{query.trim()}”</Button>}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+            {error ? (
+              <div className="rounded-xl border border-border/60 p-4 text-sm">
+                <p className="text-muted-foreground">Unable to load contexts</p>
+                <Button type="button" variant="outline" className="mt-3 h-9 rounded-lg" onClick={onRetry}>Retry</Button>
+              </div>
+            ) : isLoading ? (
+              <p className="py-4 text-sm text-muted-foreground">Loading contexts...</p>
+            ) : contexts.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border/60 p-4">
+                <p className="font-medium">No contexts yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">Create your first context to group related spending like trips, events, or projects.</p>
+                <Button type="button" className="mt-4 h-10 rounded-xl" onClick={() => startCreate()}><Plus className="h-4 w-4" />Create context</Button>
+              </div>
+            ) : filteredContexts.length === 0 ? (
+              <div className="py-1">
+                <p className="text-sm text-muted-foreground">No matching contexts</p>
+                {!exactMatch && query.trim() && <Button type="button" variant="outline" className="mt-3 h-10 rounded-xl" onClick={() => startCreate()}><Plus className="h-4 w-4" />Create “{query.trim()}”</Button>}
+              </div>
+            ) : (
+              <div className="grid gap-5">
+                {recentContexts.length > 0 && <ContextSection title="Recent" contexts={recentContexts} selectedContextId={selectedContextId} onSelect={rememberAndSelect} />}
+                <ContextSection title={recentContexts.length > 0 ? "All contexts" : undefined} contexts={allContexts} selectedContextId={selectedContextId} onSelect={rememberAndSelect} />
+                {!exactMatch && query.trim() && <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => startCreate()}><Plus className="h-4 w-4" />Create “{query.trim()}”</Button>}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </ResponsiveDialogFrame>
   )
 }
 

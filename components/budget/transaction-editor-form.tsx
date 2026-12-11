@@ -1,12 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { DialogClose, DialogTitle } from "@/components/ui/dialog"
+import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -36,8 +32,6 @@ import {
   normalizeTransactionNotesForSubmit,
   validateTransactionNotes,
 } from "@/lib/transaction-notes"
-import { useSwipeDismiss } from "@/hooks/use-swipe-dismiss"
-import { mobileDrawerDialogClassName, mobileDrawerHandleClassName } from "@/lib/mobile-drawer"
 import { getContextIcon, getTagIcon } from "@/lib/tag-icons"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { initialRecurringSchedule, recurringSchedulePayload, shouldInitializeRecurringOnEnable } from "@/lib/domain/financial/recurring-form"
@@ -700,18 +694,12 @@ export function TransactionEditorForm({
     shouldInitializeSchedule={(nextValue) => shouldInitializeRecurringOnEnable(nextValue, makeRecurring, recurringScheduleTouchedRef.current)}
     onInitializeSchedule={() => applyRecurringDefaultsFromDate(date)}
   />
-  const swipeDismiss = useSwipeDismiss({
-    open,
-    onDismiss: () => requestOpenChange(false),
-    scrollRef: scrollContainerRef,
-  })
-
   return (
     <>
-      <Dialog open={open} onOpenChange={requestOpenChange}>
-      <DialogContent
-        {...swipeDismiss}
-        showCloseButton={false}
+      <ResponsiveDialogFrame
+        open={open}
+        onOpenChange={requestOpenChange}
+        scrollRef={scrollContainerRef}
         style={visibleViewport ? ({
           ...(visibleViewport.mobile ? {
             height: `min(calc(${visibleViewport.height}px - env(safe-area-inset-top) - .75rem),${classicQuickAdd && captureMode ? "30rem" : "44rem"})`,
@@ -719,8 +707,7 @@ export function TransactionEditorForm({
           } : {}),
         } as CSSProperties) : undefined}
         className={cn(
-          "flex h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),44rem)] w-full grid-rows-none gap-0 overflow-hidden p-0 sm:bottom-auto sm:h-auto sm:max-h-[min(90dvh,44rem)] sm:w-[min(calc(100dvw-2rem),36rem)] sm:max-w-[36rem] sm:rounded-2xl sm:border",
-          mobileDrawerDialogClassName,
+          "h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),44rem)] sm:h-auto sm:max-h-[min(90dvh,44rem)] sm:w-[min(calc(100dvw-2rem),36rem)] sm:max-w-[36rem]",
           classicQuickAdd && captureMode && "h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),30rem)] sm:max-w-md"
         )}
       >
@@ -745,7 +732,7 @@ export function TransactionEditorForm({
         </form>}
         <form onSubmit={handleSubmit} className={cn("flex min-h-0 min-w-0 w-full flex-1 flex-col", classicQuickAdd && captureMode && "hidden")} autoComplete="off" data-form-type="other">
           <div className="shrink-0 border-b border-border/50 bg-background/95 px-4 pb-3 pt-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6 sm:py-4">
-            <div data-swipe-handle="true" className={cn(mobileDrawerHandleClassName, "mb-3 sm:hidden")} aria-hidden="true" />
+            <ResponsiveDialogHandle className="mb-3" />
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <DialogTitle className="truncate text-lg font-semibold sm:text-xl">
@@ -1072,8 +1059,7 @@ export function TransactionEditorForm({
             </Button>
           </div>
         </form>
-      </DialogContent>
-      </Dialog>
+      </ResponsiveDialogFrame>
       <ContextPickerSheet
       open={contextPickerOpen}
       onOpenChange={setContextPickerOpen}
