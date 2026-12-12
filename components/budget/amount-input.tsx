@@ -41,6 +41,9 @@ interface AmountInputProps {
   ariaDescribedBy?: string
   onBlur?: () => void
   onEnter?: () => void
+  onFocus?: () => void
+  /** One line, label left and a smaller amount right: for while the keyboard is up and another field has focus. */
+  compact?: boolean
   className?: string
 }
 
@@ -58,6 +61,8 @@ export const AmountInput = forwardRef<HTMLInputElement, AmountInputProps>(functi
     ariaDescribedBy,
     onBlur,
     onEnter,
+    onFocus,
+    compact = false,
     className,
   },
   forwardedRef
@@ -69,9 +74,11 @@ export const AmountInput = forwardRef<HTMLInputElement, AmountInputProps>(functi
   const amountInputStyle = {
     width: `${Math.min(Math.max(amountLength + 0.25, 5), 10.5)}ch`,
   }
-  const amountTextClassName = amountLength > 7
-    ? "text-4xl sm:text-5xl md:text-5xl"
-    : "text-5xl sm:text-6xl md:text-6xl"
+  const amountTextClassName = compact
+    ? "text-2xl"
+    : amountLength > 7
+      ? "text-4xl sm:text-5xl md:text-5xl"
+      : "text-5xl sm:text-6xl md:text-6xl"
 
   useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement)
 
@@ -175,12 +182,19 @@ export const AmountInput = forwardRef<HTMLInputElement, AmountInputProps>(functi
   }
 
   return (
-    <div className={cn("rounded-2xl border border-border/60 bg-muted/20 px-4 py-5 sm:px-5", className)}>
-      <label htmlFor={id} className="block text-center text-xs font-medium uppercase tracking-wider text-muted-foreground">
+    <div
+      data-compact={compact || undefined}
+      className={cn(
+        "rounded-2xl border border-border/60 bg-muted/20 px-4 transition-[padding] duration-200 sm:px-5",
+        compact ? "flex items-center justify-between gap-3 py-2.5" : "py-5",
+        className
+      )}
+    >
+      <label htmlFor={id} className={cn("block text-xs font-medium uppercase tracking-wider text-muted-foreground", !compact && "text-center")}>
         {label}
       </label>
-      <div className="mt-3 flex justify-center">
-        <div className="inline-flex items-baseline gap-2">
+      <div className={cn("flex", compact ? "justify-end" : "mt-3 justify-center")}>
+        <div className={cn("inline-flex items-baseline", compact ? "gap-1" : "gap-2")}>
           <span className={cn("font-semibold leading-none text-muted-foreground", amountTextClassName)}>
             $
           </span>
@@ -206,6 +220,7 @@ export const AmountInput = forwardRef<HTMLInputElement, AmountInputProps>(functi
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             onBlur={onBlur}
+            onFocus={onFocus}
             aria-invalid={ariaInvalid}
             aria-describedby={ariaDescribedBy}
             className={cn(

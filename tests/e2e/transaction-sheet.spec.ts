@@ -35,6 +35,66 @@ test("Add opens in place on any screen, keeps the draft across screens, and refr
   await expect(page.getByText("No spending found for this range.")).toHaveCount(0)
 })
 
+test("on a phone the add sheet moves you along: Amount first, Enter on Description, and the button leads to what's missing", async ({ page }) => {
+  test.setTimeout(120000)
+  await setupEncryptedFixture(page, false)
+  await page.setViewportSize({ width: 393, height: 852 })
+  await openSettings(page)
+
+  const open = async () => {
+    await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
+    const sheet = page.getByRole("dialog", { name: "New Transaction" })
+    await expect(sheet).toBeVisible()
+    return sheet
+  }
+  let editor = await open()
+  const amount = editor.getByLabel("Amount", { exact: true })
+  const description = editor.getByLabel("Description", { exact: true })
+  const tagSection = editor.locator("[data-highlight]")
+  await expect(amount).toBeFocused()
+
+  // The button names the first empty field and takes you to it.
+  await description.focus()
+  await editor.getByRole("button", { name: "Enter amount" }).click()
+  await expect(amount).toBeFocused()
+  await amount.fill("18.50")
+  await editor.getByRole("button", { name: "Add description" }).click()
+  await expect(description).toBeFocused()
+
+  // Enter on Description goes on to the tag: the keyboard closes and the tag row is highlighted.
+  await description.fill("Lunch")
+  await description.press("Enter")
+  await expect(description).not.toBeFocused()
+  await expect(tagSection).toHaveCount(1)
+  await expect(tagSection).toHaveCount(0, { timeout: 5000 })
+  await editor.getByRole("button", { name: "Choose tag" }).click()
+  await expect(tagSection).toHaveCount(1)
+  await editor.getByRole("button", { name: "New tag" }).click()
+  await editor.getByPlaceholder("Tag name").fill("Food")
+  await editor.getByRole("button", { name: "Add tag" }).click()
+  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await expect(editor).toHaveCount(0)
+
+  // Next time, Enter takes the grey completion with its previous setup, and nothing below moves while typing.
+  editor = await open()
+  await amount.fill("12.00")
+  await description.click()
+  const categoryLabel = editor.getByText("Category", { exact: true })
+  const before = (await categoryLabel.boundingBox())?.y
+  await description.pressSequentially("Lu")
+  await expect(editor.getByRole("button", { name: "Use previous transaction setup" })).toBeVisible()
+  expect((await categoryLabel.boundingBox())?.y).toBe(before)
+  await description.press("Enter")
+  await expect(description).toHaveValue("Lunch")
+  await expect(editor.getByRole("radiogroup", { name: "Choose a tag" }).getByRole("radio", { name: "Food" })).toHaveAttribute("aria-checked", "true")
+  await expect(editor.getByRole("button", { name: "Add Transaction", exact: true })).toBeVisible()
+
+  // With everything filled in, Enter on Description saves.
+  await description.focus()
+  await description.press("Enter")
+  await expect(editor).toHaveCount(0)
+})
+
 test("the Insights empty state opens the sheet without leaving Insights", async ({ page }) => {
   test.setTimeout(90000)
   await setupEncryptedFixture(page, false)

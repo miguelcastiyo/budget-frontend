@@ -37,7 +37,7 @@ import {
 import { getContextIcon, getTagIcon } from "@/lib/tag-icons"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { initialRecurringSchedule, recurringSchedulePayload, shouldInitializeRecurringOnEnable } from "@/lib/domain/financial/recurring-form"
-import { CATEGORY_CONFIG, hasRecurringSchedule, normalizeAmount, submitLabel } from "./transaction-editor-types"
+import { CATEGORY_CONFIG, hasRecurringSchedule, missingField, normalizeAmount, submitLabel } from "./transaction-editor-types"
 import { useTransactionEditor } from "./use-transaction-editor"
 import { TransactionDetailsSection } from "./transaction-details-section"
 import { TransactionCategoryPicker } from "./transaction-category-picker"
@@ -101,6 +101,9 @@ export function TransactionEditorForm({
   const [captureNotice, setCaptureNotice] = useState("")
   const [visibleViewport, setVisibleViewport] = useState<{ height: number; bottomInset: number; mobile: boolean } | null>(null)
   const captureDescriptionRef = useRef<HTMLInputElement>(null)
+  const tagSectionRef = useRef<HTMLDivElement>(null)
+  const [focusedField, setFocusedField] = useState<"amount" | "description" | null>(null)
+  const [highlightTag, setHighlightTag] = useState(false)
   const initializedEditorKey = useRef<string | null>(null)
   const getTransactionReferences = financialAuthority.getTransactionReferences
   const quick = useQuickCapture({
@@ -295,7 +298,6 @@ export function TransactionEditorForm({
 
     didAutoFocusOnOpenRef.current = true
     const timeoutId = window.setTimeout(() => {
-      if (window.innerWidth < 640) return
       if (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) return
       amountInputRef.current?.focus()
     }, 200)
@@ -391,6 +393,23 @@ export function TransactionEditorForm({
     if (shouldFocusAmount) {
       focusAmountInput()
     }
+  }
+
+  /** Closes the keyboard and brings the tag row into view, briefly highlighted. */
+  const showTagSection = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    window.requestAnimationFrame(() => {
+      tagSectionRef.current?.scrollIntoView({ block: "center", behavior: "smooth" })
+      setHighlightTag(true)
+      window.setTimeout(() => setHighlightTag(false), 1400)
+    })
+  }
+
+  /** Takes the person to the first required field that is still empty. */
+  const goToMissingField = (missing: "amount" | "description" | "tag") => {
+    if (missing === "amount") focusAmountInput()
+    else if (missing === "description") focusExpenseInput()
+    else showTagSection()
   }
 
   const handleCreateTag = async () => {
@@ -692,7 +711,10 @@ export function TransactionEditorForm({
     </span>
   )
   const hasValidRecurringConfig = hasRecurringSchedule(makeRecurring, recurringBillingType, recurringBillingDay)
-  const submitButtonLabel = submitLabel({ isEditMode, isSubmitting, recurringEditScope, normalizedAmount, tagId })
+  const submitButtonLabel = submitLabel({ isEditMode, isSubmitting, recurringEditScope, normalizedAmount, expense, tagId })
+  const missing = missingField({ normalizedAmount, expense, tagId })
+  // The keyboard is up when the visible viewport is clearly shorter than the window.
+  const keyboardOpen = Boolean(visibleViewport?.mobile && typeof window !== "undefined" && window.innerHeight - visibleViewport.height > 120)
   const detailControls = <TransactionDetailsSection
     isSplit={isSplit}
     onSplitChange={setIsSplit}
@@ -781,6 +803,9 @@ export function TransactionEditorForm({
                 value={amount}
                 onValueChange={setAmount}
                 onEnter={focusExpenseInput}
+                onFocus={() => setFocusedField("amount")}
+                onBlur={() => setFocusedField((current) => current === "amount" ? null : current)}
+                compact={keyboardOpen && focusedField !== "amount"}
                 required
               />
 
@@ -797,7 +822,26 @@ export function TransactionEditorForm({
                         placeholder="What did you spend on?"
                         value={expense}
                         onChange={(e) => setExpense(e.target.value)}
-                        enterKeyHint={normalizedAmount && tagId ? "done" : "next"}
+                        onFocus={() => setFocusedField("description")}
+                        onBlur={() => setFocusedField((current) => current === "description" ? null : current)}
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter" || event.nativeEvent.isComposing) return
+                          event.preventDefault()
+                          // Done: everything is filled in, so Enter saves.
+                          if (normalizedAmount && expense.trim() && tagId) {
+                            event.currentTarget.form?.requestSubmit()
+                            return
+                          }
+                          // Next: accept the grey completion with its previous setup, then go on.
+                          const suggestion = expenseAutocompleteCompletion || (primarySuggestion && primarySuggestion.expense.trim().toLocaleLowerCase() === expense.trim().toLocaleLowerCase()) ? primarySuggestion : undefined
+                          if (suggestion) applySuggestion(suggestion)
+                          const missing = missingField({ normalizedAmount, expense: suggestion ? suggestion.expense : expense, tagId: suggestion ? suggestion.tag.id : tagId })
+                          if (missing === "amount") return
+                          if (missing === "description") return
+                          if (missing === "tag") showTagSection()
+                          else event.currentTarget.blur()
+                        }}
+                        enterKeyHint={normalizedAmount && expense.trim() && tagId ? "done" : "next"}
                         className="relative z-10 h-12 rounded-xl border-border/60 bg-transparent focus-visible:border-ring focus-visible:ring-0 dark:bg-transparent"
                         required
                       />
@@ -811,12 +855,17 @@ export function TransactionEditorForm({
                         </div>
                       )}
                     </div>
+                    {/* A fixed slot while there is a description (or it has focus), so the form doesn't jump
+                        when a suggestion appears or goes, or when Description loses focus mid-tap. */}
+                    {(primarySuggestion || focusedField === "description" || expense.trim() !== "") && (
+                    <div className="h-[4.5rem]" data-testid="suggestion-slot">
                     {primarySuggestion && (
                       <button
                         type="button"
                         onClick={() => applySuggestion(primarySuggestion)}
                         aria-label={primarySuggestionShowsCompletion ? `Use ${primarySuggestion.expense}` : "Use previous transaction setup"}
-                        className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 px-3 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                        onPointerDown={(event) => event.preventDefault()}
+                        className="flex h-full w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -834,6 +883,8 @@ export function TransactionEditorForm({
                         </span>
                       </button>
                     )}
+                    </div>
+                    )}
                   </div>
 
                   <div className="min-w-0 space-y-2 sm:col-span-2">
@@ -847,6 +898,11 @@ export function TransactionEditorForm({
                   )}
                   {fundChoice.paidFrom && <p className="text-xs text-muted-foreground sm:col-span-2">Paid from {fundChoice.paidFrom}. The fund changes with this transaction.</p>}
 
+                  <div
+                    ref={tagSectionRef}
+                    data-highlight={highlightTag || undefined}
+                    className="-mx-2 scroll-mt-4 space-y-2 rounded-xl px-2 py-1 transition-colors duration-500 data-[highlight]:bg-primary/10 data-[highlight]:ring-1 data-[highlight]:ring-primary/40"
+                  >
                   <div className="flex items-center justify-between">
                       <Label className="text-sm font-medium">Tag</Label>
                       {!showNewTag && (
@@ -902,6 +958,7 @@ export function TransactionEditorForm({
                         )}
                       </div>
                     )}
+                  </div>
                   </div>
 
                   <div className="min-w-0 max-w-full space-y-2 sm:col-span-2">
@@ -1079,9 +1136,11 @@ export function TransactionEditorForm({
 
           <div className="shrink-0 border-t border-border/50 bg-background/95 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:p-6 sm:pt-4">
             <Button
-              type="submit"
-              className="w-full h-12 rounded-xl text-base font-semibold"
-              disabled={!amount || !expense || !tagId || isSubmitting || isLoadingTaxonomy || !hasValidRecurringConfig || (isEditMode && !hasEditChanges)}
+              type={missing ? "button" : "submit"}
+              className={cn("w-full h-12 rounded-xl text-base font-semibold", missing && "bg-primary/45 hover:bg-primary/55")}
+              // With a required field empty, the button takes you there instead of doing nothing.
+              onClick={missing ? () => goToMissingField(missing) : undefined}
+              disabled={isSubmitting || isLoadingTaxonomy || !hasValidRecurringConfig || (!missing && isEditMode && !hasEditChanges)}
             >
               {submitButtonLabel}
             </Button>

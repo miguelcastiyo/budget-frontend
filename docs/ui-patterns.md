@@ -66,6 +66,19 @@ Current users:
 - Because the create sheet stays mounted, a typed draft survives dismissing the sheet and moving between screens. It clears after saving, and when the Vault locks.
 - With a locked Vault, `openCreate()` goes to `/transactions?add=1`, which shows the unlock screen. `?add=1` on any screen opens the sheet once the Vault is unlocked, then the parameter is removed from the URL.
 
+### Full Entry flow
+
+The create form moves the person from field to field, so the keyboard never strands them:
+
+- Amount has focus when the sheet opens, on phones too. The iOS number pad has no Return key, so moving on from Amount is a tap on Description.
+- On Description, the keyboard key says **Next** until amount, description and tag are filled in, then **Done**.
+  - Next accepts the grey completion and its previous setup (tag, category, card).
+  - It then closes the keyboard and scrolls the Tag row into view with a short highlight. If Amount is still empty, applying a setup focuses Amount instead.
+  - Done saves.
+- The "Use previous setup" suggestion has a fixed-height slot while Description has focus, so nothing below moves as suggestions come and go.
+- While the phone keyboard is up and another field has focus, the amount shrinks to one line (`AmountInput` `compact`) to leave room for Description and the suggestion. The keyboard counts as up when the visual viewport is more than 120px shorter than the window.
+- The save button names the first empty required field ("Enter amount", "Add description", "Choose tag", from `missingField` in `transaction-editor-types.ts`). Tapping it takes the person there instead of doing nothing.
+
 Pages must not render `TransactionEditorForm` themselves; `npm run test:shared-transaction-sheet` enforces this.
 
 The nav is a floating, safe-area-aware glass surface on mobile only. Its geometry and fallback/glass tokens live in `app/globals.css`; pages use the shared `pb-mobile-nav` utility for content clearance instead of reserving a page-specific footer height. The surface uses CSS `@supports` for backdrop-filter enhancement, with solid light/dark fallbacks for browsers without it. Modal and tray layers remain above the nav at the existing z-index level. The center Log action remains the strongest visual anchor, while destination active indicators stay intentionally quiet and inactive icon weights remain balanced.

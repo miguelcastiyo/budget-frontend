@@ -38,18 +38,32 @@ export function submitLabel({
   isSubmitting,
   recurringEditScope,
   normalizedAmount,
+  expense,
   tagId,
 }: {
   isEditMode: boolean
   isSubmitting: boolean
   recurringEditScope: RecurringEditScope
   normalizedAmount: string | null
+  expense: string
   tagId: string
 }): string {
   if (isSubmitting) return recurringEditScope === "future" ? "Applying..." : isEditMode ? "Saving..." : "Adding..."
-  if (!isEditMode && !normalizedAmount) return "Enter amount"
-  if (!isEditMode && !tagId) return "Choose tag"
+  const missing = missingField({ normalizedAmount, expense, tagId })
+  if (missing === "amount") return "Enter amount"
+  if (missing === "description") return "Add description"
+  if (missing === "tag") return "Choose tag"
   return isEditMode
     ? recurringEditScope === "future" ? "Save and apply to future" : "Save Changes"
     : "Add Transaction"
+}
+
+export type MissingTransactionField = "amount" | "description" | "tag"
+
+/** The first required field still empty, in the order the form asks for them. */
+export function missingField({ normalizedAmount, expense, tagId }: { normalizedAmount: string | null; expense: string; tagId: string }): MissingTransactionField | null {
+  if (!normalizedAmount) return "amount"
+  if (!expense.trim()) return "description"
+  if (!tagId) return "tag"
+  return null
 }
