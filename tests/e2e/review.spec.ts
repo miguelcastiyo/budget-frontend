@@ -167,8 +167,8 @@ test("a capture backdated into a closed month can reopen it from its card", asyn
   await page.getByRole("region", { name: "To do" }).getByRole("button", { name: /Close December/ }).click()
   await page.getByRole("region", { name: "Month summary" }).getByRole("button", { name: "Close December" }).click()
   const tray = page.getByRole("dialog")
-  await tray.getByRole("radio", { name: /Add to savings/ }).click()
-  await tray.getByRole("button", { name: "Close December" }).click()
+  await tray.getByRole("radio", { name: /Keep as buffer/ }).click()
+  await tray.getByRole("button", { name: "Close with buffer" }).click()
   await expect(tray).toHaveCount(0)
 
   await openActivity(page)

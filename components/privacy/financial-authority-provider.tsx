@@ -17,7 +17,7 @@ import { createEncryptedTransaction, deleteEncryptedTransaction, getEncryptedTra
 import { createEncryptedCard, createEncryptedContext, createEncryptedTag, deleteEncryptedCard, deleteEncryptedContext, deleteEncryptedTag, getEncryptedCards, getEncryptedContexts, getEncryptedTags, updateEncryptedCard, updateEncryptedContext, updateEncryptedTag } from "@/lib/privacy/encrypted-authority/taxonomy-operations"
 import { createEncryptedFund, createEncryptedFundEntry, deleteEncryptedFundEntry, getEncryptedFund, getEncryptedFundEntries, getEncryptedFunds, setEncryptedFundStatus, transactionFundLink, updateEncryptedFund, updateEncryptedFundEntry } from "@/lib/privacy/encrypted-authority/fund-operations"
 import { createRecurringOperations } from "@/lib/privacy/encrypted-authority/recurring-operations"
-import { closeEncryptedMonth, getEncryptedMonthCloseout, reopenEncryptedMonth, updateEncryptedMonthCloseout } from "@/lib/privacy/encrypted-authority/closeout-operations"
+import { closeEncryptedMonth, getEncryptedMonthCloseout, keepEncryptedMonthCloseout, reopenEncryptedMonth, updateEncryptedMonthCloseout } from "@/lib/privacy/encrypted-authority/closeout-operations"
 import { getEncryptedBudgetResolution, getEncryptedBudgetVersions, saveEncryptedBudget } from "@/lib/privacy/encrypted-authority/budget-operations"
 import { getEncryptedSavingsPlan, replaceEncryptedSavingsPlan } from "@/lib/privacy/encrypted-authority/savings-plan-operations"
 import { commitEncryptedCsvImport, exportEncryptedTransactionsCsv, getEncryptedDataRuns, getEncryptedImportTags, planEncryptedCsvImport, repairEncryptedCsvImportLineage, rollbackEncryptedCsvImport, type EncryptedCsvImportOptions } from "@/lib/privacy/encrypted-authority/import-operations"
@@ -116,6 +116,8 @@ interface FinancialAuthorityContextValue {
   closeMonth: (month: string, payload: CloseMonthRequest) => Promise<MonthCloseoutResponse>
   updateMonthCloseout: (month: string, payload: UpdateMonthCloseoutRequest) => Promise<MonthCloseoutResponse>
   reopenMonth: (month: string) => Promise<MonthCloseoutResponse>
+  /** Keeps a closed month's closeout after it changed, clearing "Changed since closing". */
+  keepMonthCloseout: (month: string) => Promise<MonthCloseoutResponse>
 }
 
 const FinancialAuthorityContext = createContext<FinancialAuthorityContextValue | undefined>(undefined)
@@ -422,6 +424,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     closeMonth: (month: string, payload: CloseMonthRequest) => runEncrypted((deps) => closeEncryptedMonth(deps, month, payload)),
     updateMonthCloseout: (month: string, payload: UpdateMonthCloseoutRequest) => runEncrypted((deps) => updateEncryptedMonthCloseout(deps, month, { ...payload })),
     reopenMonth: (month: string) => runEncrypted((deps) => reopenEncryptedMonth(deps, month)),
+    keepMonthCloseout: (month: string) => runEncrypted((deps) => keepEncryptedMonthCloseout(deps, month)),
   }), [runEncrypted])
 
   const value = useMemo<FinancialAuthorityContextValue>(() => ({

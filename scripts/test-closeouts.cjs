@@ -8,7 +8,7 @@ require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileMo
 global.window = { isSecureContext: true, crypto: webcrypto, location: { hostname: "example.com" } }; global.crypto = webcrypto
 
 const { EncryptedFinancialAuthority } = require("../lib/privacy/encrypted-authority/authority.ts")
-const { closeEncryptedMonth, updateEncryptedMonthCloseout, reopenEncryptedMonth } = require("../lib/privacy/encrypted-authority/closeout-operations.ts")
+const { closeEncryptedMonth, updateEncryptedMonthCloseout, reopenEncryptedMonth, keepEncryptedMonthCloseout } = require("../lib/privacy/encrypted-authority/closeout-operations.ts")
 const { isCloseoutConflict, closeoutConflictMessage } = require("../lib/month-closeout.ts")
 
 const MONTH = "2025-01"
@@ -70,6 +70,7 @@ async function setup() {
 
 const deps = (authority) => ({ authority, isAuthenticated: true })
 const closeoutEntries = (authority) => authority.getState().fundLedgerEntries.filter((entry) => entry.source_type === "month_closeout" && entry.is_voided !== true)
+const savedCloseout = (authority) => authority.getState().closeouts.find((item) => item.month === MONTH && item.is_deleted !== true)
 const monthCloseouts = (backend, authority) => backend.active().filter((envelope) => authority.store.get(envelope.record_id)?.family === "month_closeout")
 
 ;(async () => {
@@ -117,6 +118,59 @@ const monthCloseouts = (backend, authority) => backend.active().filter((envelope
 
     await reopenEncryptedMonth(deps(deviceA), MONTH)
     await assert.rejects(() => updateEncryptedMonthCloseout(deps(deviceA), MONTH, { notes: "x", allocations: [] }), /MONTH_CLOSEOUT_NOT_CLOSED/, "only a closed month can be edited")
+  }
+
+  // A closed month records the totals it was closed with, and says what changed since then.
+  {
+    const { deviceA } = await setup()
+    const closed = await closeEncryptedMonth(deps(deviceA), MONTH, { allocations: [{ allocation_type: "fund", fund_id: "rec_fund", amount: "1000.00" }] })
+    assert.equal(closed.closeout.is_stale, false)
+    assert.deepEqual(closed.closeout.stale_reasons, [])
+    assert.deepEqual(savedCloseout(deviceA).snapshot_totals_cents, { planned: { needs: 250000, wants: 150000, savings: 100000 }, actual: { needs: 200000, wants: 100000, savings: 100000 } })
+    assert.equal(closed.closeout.allocations[0].fund_name, "Emergency", "allocations carry the fund's name")
+
+    // A late $100 Wants charge and a budget change on the same month.
+    await deviceA.commitSourceDiff({ creates: [transaction("rec_tx_late", "wants", 10000)], updates: [], tombstones: [] })
+    const budget = deviceA.store.get("rec_budget")
+    await deviceA.commitSourceDiff({ creates: [], updates: [{ id: "rec_budget", family: "budget_version", data: { ...budget.data, needs_amount_cents: 260000, wants_amount_cents: 140000 } }], tombstones: [] })
+    const { encryptedCloseout } = require("../lib/privacy/encrypted-authority/derived.ts")
+    const stale = encryptedCloseout(deviceA.getState(), MONTH).closeout
+    assert.equal(stale.is_stale, true)
+    assert.deepEqual(stale.stale_reasons, ["Needs budget: was $2,500.00, now $2,600.00", "Wants budget: was $1,500.00, now $1,400.00", "Wants spending: was $1,000.00, now $1,100.00"])
+
+    // Editing allocations doesn't count as reviewing the change.
+    await updateEncryptedMonthCloseout(deps(deviceA), MONTH, { allocations: [{ allocation_type: "fund", fund_id: "rec_fund", amount: "900.00" }] })
+    assert.equal(encryptedCloseout(deviceA.getState(), MONTH).closeout.is_stale, true, "an edit keeps the original baseline")
+
+    // Keeping the closeout accepts the live totals without touching the result, allocations or fund entries.
+    const kept = await keepEncryptedMonthCloseout(deps(deviceA), MONTH)
+    assert.equal(kept.closeout.is_stale, false)
+    assert.equal(kept.closeout.surplus_amount, "1000.00", "keeping does not recalculate the result")
+    assert.deepEqual(kept.closeout.allocations.map((item) => item.amount), ["900.00"])
+    assert.deepEqual(closeoutEntries(deviceA).map((entry) => entry.amount_cents), [90000])
+    assert.deepEqual(savedCloseout(deviceA).snapshot_totals_cents.actual.wants, 100000, "the snapshot stays as closed")
+    assert.equal(savedCloseout(deviceA).reviewed_totals_cents.actual.wants, 110000)
+
+    // A further change makes it stale again, measured from the kept totals.
+    await deviceA.commitSourceDiff({ creates: [transaction("rec_tx_later", "needs", 5000)], updates: [], tombstones: [] })
+    assert.deepEqual(encryptedCloseout(deviceA.getState(), MONTH).closeout.stale_reasons, ["Needs spending: was $2,000.00, now $2,050.00"])
+
+    // Re-closing starts a fresh snapshot.
+    const reclosed = await closeEncryptedMonth(deps(deviceA), MONTH, { allocations: [] })
+    assert.equal(reclosed.closeout.is_stale, false)
+    assert.equal(savedCloseout(deviceA).reviewed_totals_cents, null)
+
+    await reopenEncryptedMonth(deps(deviceA), MONTH)
+    await assert.rejects(() => keepEncryptedMonthCloseout(deps(deviceA), MONTH), /MONTH_CLOSEOUT_NOT_CLOSED/, "only a closed month can be kept")
+  }
+
+  // A closeout saved before totals were recorded compares its result instead.
+  {
+    const { closeoutStaleReasons } = require("../lib/privacy/encrypted-authority/derived.ts")
+    const live = { planned: { needs: 250000, wants: 150000, savings: 100000 }, actual: { needs: 200000, wants: 110000, savings: 100000 } }
+    assert.deepEqual(closeoutStaleReasons({ surplus_amount_cents: 100000, deficit_amount_cents: 0 }, live), ["Result: $1,000.00 under plan when closed, $900.00 under plan now"])
+    assert.deepEqual(closeoutStaleReasons({ surplus_amount_cents: 90000, deficit_amount_cents: 0 }, live), [])
+    assert.deepEqual(closeoutStaleReasons({}, live), [], "a closeout with no saved result can't be compared")
   }
 
   // Two devices closing the same month at once: the second write conflicts instead of creating a

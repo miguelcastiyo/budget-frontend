@@ -1,6 +1,6 @@
 import type { MonthCloseoutResponse } from "@/lib/domain/financial/app-types"
 import { encryptedCloseout } from "./derived"
-import { commitEncryptedCloseout, reopenEncryptedCloseout, type CloseoutPayload } from "./closeout-mutation"
+import { commitEncryptedCloseout, keepEncryptedCloseout, reopenEncryptedCloseout, type CloseoutPayload } from "./closeout-mutation"
 import { requireEncryptedAuthority, type EncryptedOperationDependencies } from "./authority-adapters"
 
 export function getEncryptedMonthCloseout(deps: EncryptedOperationDependencies, month: string): MonthCloseoutResponse {
@@ -18,4 +18,9 @@ export async function updateEncryptedMonthCloseout(deps: EncryptedOperationDepen
 
 export async function reopenEncryptedMonth(deps: EncryptedOperationDependencies, month: string): Promise<MonthCloseoutResponse> {
   return reopenEncryptedCloseout(requireEncryptedAuthority(deps), month)
+}
+
+/** Keeps a closed month's closeout after it changed: clears "Changed since closing" until it changes again. */
+export async function keepEncryptedMonthCloseout(deps: EncryptedOperationDependencies, month: string): Promise<MonthCloseoutResponse> {
+  return keepEncryptedCloseout(requireEncryptedAuthority(deps), month)
 }

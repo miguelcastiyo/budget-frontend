@@ -31,10 +31,13 @@ import {
   inferCloseoutDecision,
   isCloseoutConflict,
   closeoutConflictMessage,
+  defaultCloseoutFundId,
+  getAllocationTypeEffect,
   type CloseoutDecision,
   type CloseoutOutcome,
 } from "@/lib/month-closeout"
 import { cn } from "@/lib/utils"
+import { readLastFund, rememberLastFund } from "@/components/budget/transaction-fund-field"
 import type { FundListItem, MonthCloseoutAllocation, MonthCloseoutAllocationInput, MonthCloseoutAllocationType, MonthCloseoutComputed, MonthCloseoutResponse, MonthCloseoutResultType, MonthCloseoutSaved } from "@/lib/domain/financial/app-types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 
@@ -67,9 +70,9 @@ interface TrayPresentation {
   isReadOnly: boolean
 }
 
+// "savings" (a label with no fund) is no longer offered: saving goes to a fund. Older closeouts still show it.
 const SURPLUS_TYPES: MonthCloseoutAllocationType[] = [
   "fund",
-  "savings",
   "buffer",
   "rollover",
   "debt",
@@ -109,11 +112,11 @@ function allocationToRow(allocation: MonthCloseoutAllocation): EditableAllocatio
   }
 }
 
-function createAllocationRow(month: string, type: MonthCloseoutAllocationType, amount = ""): EditableAllocationRow {
+function createAllocationRow(month: string, type: MonthCloseoutAllocationType, amount = "", fundId = ""): EditableAllocationRow {
   return {
     id: `draft-${Math.random().toString(36).slice(2, 10)}`,
     allocation_type: type,
-    fund_id: "",
+    fund_id: type === "fund" ? fundId : "",
     label: "",
     amount,
     target_month: type === "rollover" ? getNextMonthKey(month) : "",
@@ -237,6 +240,15 @@ export function MonthCloseoutTray({
     }
   }, [open, saved, canManageSurplusAllocations, availableAllocationCents, savedUnallocatedCents])
 
+  // "Add to savings" can be picked before the funds arrive: give those rows the default fund once they do.
+  useEffect(() => {
+    if (funds.length === 0) return
+    const fallback = defaultCloseoutFundId(funds.map((fund) => fund.id), readLastFund())
+    setAllocations((current) => current.some((row) => row.allocation_type === "fund" && !row.fund_id)
+      ? current.map((row) => row.allocation_type === "fund" && !row.fund_id ? { ...row, fund_id: fallback } : row)
+      : current)
+  }, [funds])
+
   // Cleared on open only: a conflict refreshes `saved` while the tray stays open with its message.
   useEffect(() => {
     if (open) setError(null)
@@ -353,6 +365,8 @@ export function MonthCloseoutTray({
           ? await authority.updateMonthCloseout(month, payload)
           : await authority.closeMonth(month, payload)
 
+      const fundPicked = payload.allocations.find((allocation) => allocation.allocation_type === "fund" && allocation.fund_id)
+      if (fundPicked?.fund_id) rememberLastFund(fundPicked.fund_id)
       onSaved(response)
       onOpenChange(false)
     } catch (err) {
@@ -409,6 +423,27 @@ export function MonthCloseoutTray({
     }
   }
 
+  const handleKeep = async () => {
+    setIsSubmitting(true)
+    setError(null)
+
+    try {
+      const response = await authority.keepMonthCloseout(month)
+      onSaved(response)
+      onOpenChange(false)
+    } catch (err) {
+      if (isCloseoutConflict(err)) {
+        await showLatestAfterConflict()
+      } else if (err instanceof ApiError) {
+        setError(err.error.message)
+      } else {
+        setError("Unable to keep the closeout")
+      }
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   const handleDecisionChange = (nextDecision: CloseoutDecision) => {
     setDecision(nextDecision)
     setError(null)
@@ -419,15 +454,18 @@ export function MonthCloseoutTray({
     }
 
     if (nextDecision === "savings") {
-      setAllocations([createAllocationRow(month, "savings", (availableAllocationCents / 100).toFixed(2))])
+      setAllocations([createAllocationRow(month, "fund", (availableAllocationCents / 100).toFixed(2), defaultFundId())])
       return
     }
 
-    setAllocations((current) => (current.length > 0 ? current : [createAllocationRow(month, "savings")]))
+    setAllocations((current) => (current.length > 0 ? current : [createAllocationRow(month, "fund", "", defaultFundId())]))
   }
 
+  /** Saving goes to a fund: start on the last fund picked on this device (shared with the Add sheet and Review). */
+  const defaultFundId = () => defaultCloseoutFundId(funds.map((fund) => fund.id), readLastFund())
+
   const addAllocation = () => {
-    setAllocations((current) => [...current, createAllocationRow(month, allocationTypeOptions[0] ?? "other")])
+    setAllocations((current) => [...current, createAllocationRow(month, allocationTypeOptions[0] ?? "other", "", defaultFundId())])
   }
 
   const updateAllocation = (id: string, patch: Partial<EditableAllocationRow>) => {
@@ -443,6 +481,9 @@ export function MonthCloseoutTray({
         }
         if (patch.allocation_type && patch.allocation_type !== "fund") {
           next.fund_id = ""
+        }
+        if (patch.allocation_type === "fund" && !next.fund_id) {
+          next.fund_id = defaultFundId()
         }
         if (patch.allocation_type === "rollover" && !next.target_month) {
           next.target_month = getNextMonthKey(month)
@@ -478,6 +519,7 @@ export function MonthCloseoutTray({
             onOpenChange={onOpenChange}
             onModeChange={onModeChange}
             onShowReopenConfirm={() => setShowReopenConfirm(true)}
+            onKeep={() => void handleKeep()}
           />
         }
         desktopClassName="sm:w-[min(calc(100dvw-2rem),64rem)] sm:max-w-[64rem]"
@@ -553,6 +595,7 @@ function MonthCloseoutTrayFooter({
   onOpenChange,
   onModeChange,
   onShowReopenConfirm,
+  onKeep,
 }: {
   mode: MonthCloseoutTrayMode
   isSubmitting: boolean
@@ -564,6 +607,7 @@ function MonthCloseoutTrayFooter({
   onOpenChange: (open: boolean) => void
   onModeChange: (mode: MonthCloseoutTrayMode) => void
   onShowReopenConfirm: () => void
+  onKeep: () => void
 }) {
   if (mode === "review") {
     return (
@@ -574,8 +618,8 @@ function MonthCloseoutTrayFooter({
         <Button type="button" variant="outline" className="h-12 rounded-xl" onClick={() => onShowReopenConfirm()}>
           Reopen month
         </Button>
-        <Button type="button" variant="ghost" className="h-12 rounded-xl" onClick={() => onOpenChange(false)}>
-          Keep current closeout
+        <Button type="button" variant="ghost" className="h-12 rounded-xl" disabled={isSubmitting} onClick={() => onKeep()}>
+          {isSubmitting ? "Saving..." : "Keep current closeout"}
         </Button>
       </div>
     )
@@ -942,7 +986,7 @@ function ExtraMoneyDecision({
     {
       value: "savings",
       title: "Add to savings",
-      helper: `Move the full ${formatCurrencyCents(availableAllocationCents)} into savings.`,
+      helper: `Move the full ${formatCurrencyCents(availableAllocationCents)} into a savings fund.`,
     },
     {
       value: "buffer",
@@ -952,7 +996,7 @@ function ExtraMoneyDecision({
     {
       value: "split",
       title: "Split it up",
-      helper: "Divide it across savings, debt, or another goal.",
+      helper: "Divide it across funds, debt, or another goal.",
     },
   ]
 
@@ -1076,6 +1120,8 @@ function AllocationEditorRow({
   onRemove: (id: string) => void
 }) {
   const hasCustomLabel = Boolean(allocation.label.trim())
+  // An older closeout may use a type no longer offered (a fundless "Savings"); keep it selectable while editing.
+  const typeOptions = allocationTypeOptions.includes(allocation.allocation_type) ? allocationTypeOptions : [...allocationTypeOptions, allocation.allocation_type]
 
   return (
     <div className="rounded-2xl border border-border/60 bg-background/80 p-4">
@@ -1102,12 +1148,13 @@ function AllocationEditorRow({
               })
             }
           >
-            {allocationTypeOptions.map((option) => (
+            {typeOptions.map((option) => (
               <option key={option} value={option}>
                 {getAllocationTypeLabel(option)}
               </option>
             ))}
           </select>
+          <p className="text-xs text-muted-foreground">{getAllocationTypeEffect(allocation.allocation_type)}</p>
         </div>
 
         <CompactCurrencyInput

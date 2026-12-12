@@ -4,7 +4,7 @@ import type { EncryptedFinancialAuthority } from "./authority"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { resolvedBudget } from "@/lib/domain/financial/budgets"
-import { encryptedCloseout } from "./derived"
+import { closeoutTotalsCents, encryptedCloseout } from "./derived"
 
 export type CloseoutPayload = {
   notes?: string | null
@@ -66,6 +66,8 @@ export async function commitEncryptedCloseout(
       deficit_amount_cents: current.data.deficit_amount_cents ?? null,
       notes: payload.notes !== undefined ? payload.notes : current.data.notes ?? null,
       closed_at: current.data.closed_at ?? null,
+      snapshot_totals_cents: current.data.snapshot_totals_cents ?? null,
+      reviewed_totals_cents: current.data.reviewed_totals_cents ?? null,
     }
   } else {
     const computed = encryptedCloseout(state, month).computed
@@ -77,6 +79,9 @@ export async function commitEncryptedCloseout(
       notes: payload.notes ?? null,
       // Shown as "Closed Jan 2" on Overview and in the closeout tray. Older closeouts have none.
       closed_at: new Date().toISOString(),
+      // Category totals at close; a later difference marks the closeout "Changed since closing".
+      snapshot_totals_cents: closeoutTotalsCents(state, month),
+      reviewed_totals_cents: null,
     }
   }
   const closeoutData = { id: closeoutId, month, status: "closed", ...snapshot, is_reopened: false, is_deleted: false }
@@ -142,6 +147,24 @@ function budgetBoundary(authority: EncryptedFinancialAuthority, month: string) {
   try { budgetId = resolvedBudget(authority.getState().budgets, month).settings.id } catch { return [] }
   const record = authority.store.values().find((item) => item.family === "budget_version" && item.sourceId === budgetId)
   return record ? [{ id: record.envelope.record_id, family: record.family, data: record.data }] : []
+}
+
+/**
+ * "Keep current closeout": the closed result stands, and the month's current totals become the
+ * baseline for change detection, so it stops showing "Changed since closing" until it changes again.
+ */
+export async function keepEncryptedCloseout(authority: EncryptedFinancialAuthority, month: string) {
+  await authority.bootstrap()
+  const state = authority.getState()
+  const closeout = authority.store.values().find((record) => record.family === "month_closeout" && String(record.data.month ?? "") === month && isClosedCloseout(record.data))
+  const totals = closeoutTotalsCents(state, month)
+  if (!closeout || !totals) throw new Error("MONTH_CLOSEOUT_NOT_CLOSED")
+  await authority.commitSourceDiff({
+    creates: [],
+    updates: [{ id: closeout.envelope.record_id, family: "month_closeout", data: { ...closeout.data, reviewed_totals_cents: totals } }],
+    tombstones: [],
+  })
+  return encryptedCloseout(authority.getState(), month)
 }
 
 export async function reopenEncryptedCloseout(authority: EncryptedFinancialAuthority, month: string) {

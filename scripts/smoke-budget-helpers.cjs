@@ -376,6 +376,26 @@ assertEqual(
   "closeout decision infers single full savings allocation"
 )
 assertEqual(
+  monthCloseout.inferCloseoutDecision([{ allocation_type: "fund", amount: "315.60" }], 31560),
+  "savings",
+  "closeout decision treats the full amount in one fund as Add to savings"
+)
+assertEqual(
+  monthCloseout.inferCloseoutDecision([{ allocation_type: "fund", amount: "200.00" }], 31560),
+  "split",
+  "closeout decision treats part of the amount in one fund as a split"
+)
+assertEqual(
+  monthCloseout.inferCloseoutDecision([{ allocation_type: "debt", amount: "315.60" }], 31560),
+  "split",
+  "closeout decision treats the full amount to debt as a split"
+)
+assertEqual(monthCloseout.getAllocationTypeEffect("fund"), "Adds this to the fund's balance.", "fund allocations say they move money")
+assertEqual(monthCloseout.getAllocationTypeEffect("debt"), "Recorded on the closeout only. No money moves between funds.", "label allocations say they don't move money")
+assertEqual(monthCloseout.defaultCloseoutFundId(["fund_a", "fund_b"], "fund_b"), "fund_b", "closeout fund starts on the last fund used")
+assertEqual(monthCloseout.defaultCloseoutFundId(["fund_a", "fund_b"], "fund_gone"), "fund_a", "closeout fund falls back to the first active fund")
+assertEqual(monthCloseout.defaultCloseoutFundId([], "fund_b"), "", "closeout fund is empty without active funds")
+assertEqual(
   monthCloseout.inferCloseoutDecision([], 31560, 31560),
   "buffer",
   "closeout decision infers explicit buffer when all surplus stays unassigned"
@@ -429,6 +449,22 @@ assertDeepEqual(
     detailLine: "You finished the month under plan.",
   },
   "closed closeout summary describes single savings transfer"
+)
+assertDeepEqual(
+  monthCloseout.buildClosedSummary({
+    monthLabel: "June",
+    outcome: "under",
+    varianceCents: 31560,
+    allocatedCents: 31560,
+    unallocatedCents: 0,
+    allocations: [{ allocation_type: "fund", fund_name: "Emergency" }],
+  }),
+  {
+    title: "June is closed",
+    amountLine: "$315.60 moved to Emergency",
+    detailLine: "You finished the month under plan.",
+  },
+  "closed summary names the fund the surplus moved to"
 )
 assertDeepEqual(
   monthCloseout.buildClosedSummary({

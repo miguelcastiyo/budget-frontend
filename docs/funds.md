@@ -73,9 +73,21 @@ When the category is Savings and active funds exist, the Add and Edit transactio
 
 The month closeout tray can assign leftover money to an active fund (`allocation_type: "fund"` with `fund_id`) and links "Create new fund" to `/funds?create=1`. Those entries appear in Activity as "<Month> leftover".
 
+**Add to savings** is one fund allocation for the whole amount. The fund starts on the last fund used on this device (`budget.add-sheet-fund`, shared with the transaction sheet; `defaultCloseoutFundId` in `lib/month-closeout.ts`), else the first active fund; the tray remembers the fund picked when the closeout saves. With no active fund the picker says "No active funds yet" and the save asks for a fund. **Split it up** rows also start on that fund.
+
+Only fund allocations move money. Debt, Investment and Other are labels kept on the closeout, and each row says so under "Send to" (`getAllocationTypeEffect`). Rollover is recorded too, but does not change next month's budget yet. Closeouts saved before this change may have a fundless "Savings" allocation: it still shows, can still be kept when editing, and is no longer offered for new rows.
+
 Reopening a month marks the closeout reopened and voids its fund entries, which stay in the history. Closing a month again replaces the earlier closeout: its record, allocations and linked fund entries are deleted in the same batch that writes the new ones (`commitEncryptedCloseout` in `lib/privacy/encrypted-authority/closeout-mutation.ts`), so only the latest closeout's entries remain.
 
 **Edit closeout** (from View closeout) goes through the same replace, but keeps the closed snapshot: the result, the surplus or deficit amount and the closed date are copied from the current closeout, and only the allocations, their fund entries and the note change. Only a closed month can be edited.
+
+**Changed since closing.** Closing stores the month's planned and spent totals by category (`snapshot_totals_cents` on the closeout record, from `closeoutTotalsCents` in `derived.ts`). When the live totals differ, because of a late or edited transaction or a budget change, the closeout reads `is_stale` with `stale_reasons` such as "Wants spending: was $1,000.00, now $1,100.00". Closeouts saved before totals were stored compare their saved result instead ("Result: $X under plan when closed, $Y under plan now"). Review closeout offers:
+
+- **Update closeout**: closes the month again from the live totals (a new snapshot).
+- **Reopen month**.
+- **Keep current closeout** (`keepEncryptedCloseout`): stores the live totals as `reviewed_totals_cents`, which clears the warning until the month changes again. The result, allocations and fund entries stay as they are.
+
+Editing allocations keeps both the snapshot and the reviewed totals, so an edit alone doesn't clear the warning.
 
 Every closeout write carries the month's budget record, unchanged, as a compare-and-swap boundary. If another device closed, edited or reopened the month, or changed its budget, after this device last synced, the batch fails with a conflict instead of writing a second closeout. The tray then syncs, shows the month as it now is (switching to the closed view if it was closed elsewhere) and says it changed on another device.
 
@@ -90,6 +102,6 @@ Every closeout write carries the month's budget record, unchanged, as a compare-
 ## Tests
 
 - `npm run test:funds` (`scripts/test-funds.cjs`): pace, the screen sentences, entry views, payloads, `lastTagFor`, `splitSavings`.
-- `npm run test:closeouts`: closing, editing (allocations and fund entries replaced, snapshot kept), and conflicts when two devices close the same month or the budget changes first, against an in-memory backend that enforces revisions.
+- `npm run test:closeouts`: closing, editing (allocations and fund entries replaced, snapshot kept), changed-since-closing reasons and Keep current closeout, and conflicts when two devices close the same month or the budget changes first, against an in-memory backend that enforces revisions.
 - `npm run test:authority-operations`: fund spending, and creating, keeping, moving and removing a transaction's fund.
 - `tests/e2e/funds.spec.ts` (in `test:e2e:ui`): the redirects; the list (empty state, goals and open-ended, archive, restore, edit); the fund page (every Add and Use mode, balance and pace copy, editing and deleting entries); the Fund row in the transaction sheet; the plan sheet. `tests/e2e/review.spec.ts` covers filing a capture into a fund; `test:pending-rollout` and `test:pending-lifecycle` cover the finalize batch.

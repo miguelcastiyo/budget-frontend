@@ -75,6 +75,17 @@ test("the current month shows what is left, the daily amount, pace and the To do
   await expect(page).toHaveURL(/month=2026-12/)
 })
 
+async function createFund(page: Page, name: string) {
+  await page.getByRole("link", { name: /^(Open Funds|Funds, )/ }).filter({ visible: true }).first().click()
+  await expect(page).toHaveURL(/\/funds$/)
+  await page.getByRole("button", { name: "New fund" }).filter({ visible: true }).first().click()
+  const dialog = page.getByRole("dialog", { name: "Create fund" })
+  await dialog.getByLabel("Name").fill(name)
+  await dialog.getByRole("button", { name: "Create fund" }).click()
+  await expect(dialog).toHaveCount(0)
+  await openOverview(page)
+}
+
 test("a finished month is closed from Overview and then shows how it closed", async ({ page }) => {
   test.setTimeout(150000)
   await page.clock.setFixedTime(DEC_11)
@@ -83,6 +94,7 @@ test("a finished month is closed from Overview and then shows how it closed", as
   await openOverview(page)
   await setBudget(page, "1000")
   await addNeedsTransaction(page, "Market", "100.00")
+  await createFund(page, "Emergency")
 
   // Move to January: December is over and ready to close.
   await page.clock.setFixedTime(JAN_5)
@@ -104,12 +116,15 @@ test("a finished month is closed from Overview and then shows how it closed", as
   const tray = page.getByRole("dialog")
   await expect(tray.getByRole("heading", { name: "Month closeout" })).toBeVisible()
   await tray.getByRole("radio", { name: /Add to savings/ }).click()
+  // "Add to savings" puts the whole amount in a fund, starting on the only one there is.
+  await expect(tray.getByRole("combobox", { name: /Fund/ }).locator("option:checked")).toHaveText("Emergency")
+  await expect(tray).toContainText("Adds this to the fund's balance.")
   await tray.getByRole("button", { name: "Close December" }).click()
   await expect(tray).toHaveCount(0)
 
   await expect(summary).toContainText("Closed Jan 5")
   await expect(summary).toContainText("Where the $900 went")
-  await expect(summary).toContainText("Savings$900")
+  await expect(summary).toContainText("Emergency$900")
   await expect(summary.getByRole("button", { name: "Close December" })).toHaveCount(0)
   await summary.getByRole("button", { name: "View closeout" }).click()
   await expect(page.getByRole("dialog").getByRole("heading", { name: /^December( 2026)? is closed$/ }).first()).toBeVisible()
@@ -140,4 +155,47 @@ test("on a phone, a long transaction description does not widen the page", async
   expect(layout.scrollWidth).toBe(layout.viewport)
   expect(Math.round(layout.summary.left)).toBe(16)
   expect(Math.round(layout.viewport - layout.summary.right)).toBe(16)
+})
+
+test("a closed month that changes afterwards asks for a review, and keeping it clears the warning", async ({ page }) => {
+  test.setTimeout(150000)
+  await page.clock.setFixedTime(DEC_11)
+  await setupEncryptedFixture(page, true)
+  await openSettings(page)
+  await openOverview(page)
+  await setBudget(page, "1000")
+  await addNeedsTransaction(page, "Market", "100.00")
+
+  await page.clock.setFixedTime(JAN_5)
+  await openSettings(page)
+  await openOverview(page)
+  await page.getByRole("region", { name: "To do" }).getByRole("button", { name: /Close December/ }).click()
+  const summary = page.getByRole("region", { name: "Month summary" })
+  await summary.getByRole("button", { name: "Close December" }).click()
+  const tray = page.getByRole("dialog")
+  await tray.getByRole("radio", { name: /Keep as buffer/ }).click()
+  await tray.getByRole("button", { name: "Close with buffer" }).click()
+  await expect(tray).toHaveCount(0)
+  await expect(summary).toContainText("Closed Jan 5")
+
+  // The December charge turns out to be $40 more, corrected in January after the month was closed.
+  await page.getByRole("main").getByRole("button", { name: /Market/ }).first().click()
+  const editor = page.getByRole("dialog", { name: "Edit Transaction" })
+  await editor.getByLabel("Amount", { exact: true }).fill("140.00")
+  await editor.getByRole("button", { name: /Save changes/i }).click()
+  await expect(editor).toHaveCount(0)
+
+  // Overview stays on the month it was showing, December.
+  await expect(page.getByRole("heading", { name: "December 2026" })).toBeVisible()
+  await expect(summary).toContainText("Changed since closing")
+  await summary.getByRole("button", { name: "Review closeout" }).click()
+  const review = page.getByRole("dialog")
+  await expect(review.getByRole("heading", { name: "Closeout review" })).toBeVisible()
+  await expect(review).toContainText("Needs spending: was $100.00, now $140.00")
+  await review.getByRole("button", { name: "Keep current closeout" }).click()
+  await expect(review).toHaveCount(0)
+
+  await expect(summary).not.toContainText("Changed since closing")
+  await expect(summary).toContainText("Closed Jan 5")
+  await expect(summary.getByRole("button", { name: "View closeout" })).toBeVisible()
 })

@@ -53,7 +53,7 @@ The card has no flip. Its state comes from `summaryView(overview, closeout)`:
 | `ended`, ready to close | past month, closeout `ready_to_close` | the closeout result ("Under plan", "Over plan" or "On plan"), spent of budget, and a full-width "Close [Month]" button |
 | `ended`, reopened | closeout `reopened` | the same, with "[Month] was reopened for review." |
 | `ended`, closed | closeout `closed` | a "✓ Closed [date]" label, the saved result, the allocations under "Where the $X went" (or "How the $X was covered"), and "View closeout" |
-| `ended`, changed since closing | closed and `is_stale` | an amber "Changed since closing" label and "Review closeout" |
+| `ended`, changed since closing | closed and `is_stale` (the month's totals no longer match what it closed with; see `docs/funds.md`) | an amber "Changed since closing" label and "Review closeout", which lists what changed and offers Update closeout, Reopen month and Keep current closeout |
 
 Notes on those states:
 
@@ -120,13 +120,16 @@ The first load shows `OverviewSkeleton`. That is the summary and budget layout w
   - the current month's figures and pace notes
   - the Review item in To do
   - category drill-down
-  - closing a finished month from the To do card, and the closed state with View closeout
+  - closing a finished month from the To do card with Add to savings into a fund, and the closed state with View closeout
+  - a December charge logged after closing: "Changed since closing", Review closeout listing the change, and Keep current closeout clearing it
 
 ## QA Checklist
 
 - On an iPhone, check that the summary and all three budget rows fit above the nav.
 - Check every summary state: no budget, future, current, over budget, ready to close, reopened, closed, and changed since closing.
 - Close a month with and without allocations, then View closeout and reopen it.
+- Add to savings with no funds, one fund, and several (it should start on the last fund used).
+- After closing, add a transaction dated in that month or change its budget: the card should say "Changed since closing"; Keep current closeout should clear it, and another change should bring it back.
 - Edit a closed month's allocations and check the fund's balance changes once and the closed date stays.
 - Close the same month on two devices without syncing in between: the second shows the changed-on-another-device message and the first device's closeout.
 - Confirm a closeout read failure still shows the month without closeout actions.

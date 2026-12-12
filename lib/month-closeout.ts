@@ -145,7 +145,8 @@ export function inferCloseoutDecision(
     return null
   }
 
-  if (allocations.length === 1 && allocations[0].allocation_type === "savings") {
+  // "Add to savings": the whole amount to one fund. Older closeouts recorded it as a "savings" label.
+  if (allocations.length === 1 && (allocations[0].allocation_type === "fund" || allocations[0].allocation_type === "savings")) {
     const amountCents = parseDisplayMoneyCents(allocations[0].amount)
     if (availableCents > 0 && amountCents === availableCents) {
       return "savings"
@@ -297,7 +298,7 @@ export function buildClosedSummary({
   varianceCents: number
   allocatedCents: number
   unallocatedCents: number
-  allocations: Pick<MonthCloseoutAllocation, "allocation_type">[]
+  allocations: (Pick<MonthCloseoutAllocation, "allocation_type"> & { fund_name?: string | null })[]
 }): {
   title: string
   amountLine: string
@@ -310,7 +311,7 @@ export function buildClosedSummary({
       if (allocations.length === 1) {
         return {
           title,
-          amountLine: `${formatCurrencyCents(allocatedCents)} moved to ${getAllocationTypeLabel(allocations[0].allocation_type).toLowerCase()}`,
+          amountLine: `${formatCurrencyCents(allocatedCents)} moved to ${allocations[0].fund_name?.trim() || getAllocationTypeLabel(allocations[0].allocation_type).toLowerCase()}`,
           detailLine: "You finished the month under plan.",
         }
       }
@@ -351,4 +352,23 @@ export function isCloseoutConflict(error: unknown): boolean {
 
 export function closeoutConflictMessage(monthLabel: string): string {
   return `${monthLabel} was changed on another device. This now shows the latest; check it and try again.`
+}
+
+/** Under each allocation in the closeout tray: what that choice does with the money, plainly. */
+export function getAllocationTypeEffect(type: MonthCloseoutAllocationType): string {
+  switch (type) {
+    case "fund":
+      return "Adds this to the fund's balance."
+    case "buffer":
+      return "Stays unassigned in your accounts."
+    case "rollover":
+      return "Recorded on the closeout. Next month's budget doesn't change yet."
+    default:
+      return "Recorded on the closeout only. No money moves between funds."
+  }
+}
+
+/** The fund "Add to savings" starts on: the last fund picked on this device if still active, else the first active one. */
+export function defaultCloseoutFundId(activeFundIds: string[], lastFundId: string): string {
+  return activeFundIds.includes(lastFundId) ? lastFundId : activeFundIds[0] ?? ""
 }
