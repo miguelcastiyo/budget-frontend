@@ -51,13 +51,12 @@ function MobileBottomNavItem({ item, href, isActive = false, onAction }: MobileB
   const className = cn(
     "mobile-nav-item",
     item.type === "action" && "mobile-nav-item-primary",
-    item.type === "route" && item.href === "/transactions" && "mobile-nav-item-transactions",
     item.type === "route" && isActive && "mobile-nav-item-active"
   )
   const content = (
     <>
-      <span className={cn("mobile-nav-icon relative", item.type === "route" && isActive && "mobile-nav-icon-active")}>
-        <Icon className="size-5" aria-hidden="true" />
+      <span className="mobile-nav-icon">
+        <Icon className={item.type === "action" ? "size-[18px]" : "size-[22px]"} aria-hidden="true" />
       </span>
       <span className="mobile-nav-label">{item.label}</span>
     </>
@@ -92,7 +91,7 @@ export function BottomNav() {
 
   return (
     <nav className="mobile-bottom-nav lg:hidden" aria-label="Primary">
-      <div className="mx-auto grid h-full max-w-lg grid-cols-5 items-center gap-0.5 px-1.5 py-1">
+      <div className="mx-auto grid h-full max-w-lg grid-cols-5 items-center px-2">
         {mobileNavItems.map((item) => {
           if (item.type === "action") {
             return (

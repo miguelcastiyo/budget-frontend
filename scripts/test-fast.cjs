@@ -30,6 +30,7 @@ const checks = [
   ["Backend proxy", "test:backend-proxy"],
   ["Shared transaction sheet", "test:shared-transaction-sheet"],
   ["Responsive trays", "test:responsive-trays"],
+  ["Mobile nav", "test:mobile-nav"],
   ["Browser test areas", "test:e2e-areas"],
   ["Compatibility audit", "test:compatibility-audit"],
   ["Encrypted-record adapters", "test:encrypted-record-adapters"],
