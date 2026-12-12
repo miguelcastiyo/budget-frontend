@@ -1,8 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import { VaultManager } from "../../../../lib/privacy/vault-manager"
-import { createPassphraseWrapper, createRecoveryWrapper, decryptSynthetic, encryptSynthetic, generateRecoverySecret } from "../../../../lib/privacy/vault-crypto"
+import { VaultManager } from "@/lib/privacy/vault-manager"
+import { createPassphraseWrapper, createRecoveryWrapper, generateRecoverySecret } from "@/lib/privacy/vault-crypto"
+import { decryptRecord, encryptRecord } from "@/lib/privacy/encrypted-records/crypto"
 
 const manager = new VaultManager()
 
@@ -21,16 +22,16 @@ export function VaultValidationClient() {
       add("Web Crypto", window.crypto?.subtle ? "pass" : "fail", window.crypto?.subtle ? "available" : "unavailable")
       const created = await manager.initialize("phase2-validation-passphrase", async () => undefined)
       add("Vault create and wraps", "pass", `${created.payload.passphrase_wrap.iterations} PBKDF2 iterations`)
-      const envelope = await encryptSynthetic(created.runtimeKey, { marker: "synthetic-vault-validation" })
-      const original = await decryptSynthetic(created.runtimeKey, envelope)
+      const { envelope } = await encryptRecord(created.runtimeKey, "vault-validation", { marker: "synthetic-vault-validation" })
+      const original = await decryptRecord(created.runtimeKey, envelope)
       add("AES-GCM round trip", "pass", JSON.stringify(original))
       manager.lock()
       add("Explicit lock", manager.getRuntimeKey() === null ? "pass" : "fail", manager.getState())
       await manager.unlockWithPassphrase("phase2-validation-passphrase", created.payload)
-      add("Passphrase unlock", "pass", "synthetic key restored in memory")
+      add("Passphrase unlock", "pass", "Vault key restored in memory")
       manager.lock()
       await manager.unlockWithRecoverySecret(created.recoverySecret, created.payload)
-      add("Recovery unlock", "pass", "synthetic key restored in memory")
+      add("Recovery unlock", "pass", "Vault key restored in memory")
       const rotatedPassphrase = "phase2-rotated-passphrase"
       const rotatedWrapper = await createPassphraseWrapper(manager.getRuntimeKey()!, rotatedPassphrase)
       const rotatedPayload = { ...created.payload, passphrase_wrap: rotatedWrapper }

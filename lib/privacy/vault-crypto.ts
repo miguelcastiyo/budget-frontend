@@ -188,16 +188,3 @@ export async function createRecoveryWrapper(runtimeKey: CryptoKey, recoverySecre
 export function generateRecoverySecret(): string {
   return bytesToBase64Url(cryptoApi().getRandomValues(new Uint8Array(VAULT_CRYPTO_PROFILE.recoverySecretBytes)))
 }
-
-export async function encryptSynthetic(runtimeKey: CryptoKey, value: unknown) {
-  const iv = cryptoApi().getRandomValues(new Uint8Array(VAULT_CRYPTO_PROFILE.ivBytes))
-  const plaintext = new TextEncoder().encode(JSON.stringify(value))
-  const ciphertext = await cryptoApi().subtle.encrypt({ name: "AES-GCM", iv }, runtimeKey, plaintext)
-  return { algorithm: "AES-GCM" as const, iv: bytesToBase64Url(iv), ciphertext: bytesToBase64Url(new Uint8Array(ciphertext)) }
-}
-
-export async function decryptSynthetic(runtimeKey: CryptoKey, envelope: { algorithm: "AES-GCM"; iv: string; ciphertext: string }) {
-  if (envelope.algorithm !== "AES-GCM") throw new Error("Unsupported synthetic envelope")
-  const plaintext = await cryptoApi().subtle.decrypt({ name: "AES-GCM", iv: base64UrlToBytes(envelope.iv) }, runtimeKey, base64UrlToBytes(envelope.ciphertext))
-  return JSON.parse(new TextDecoder().decode(plaintext)) as unknown
-}

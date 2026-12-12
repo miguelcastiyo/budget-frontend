@@ -11,7 +11,7 @@ require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileMo
 global.window = { isSecureContext: true, crypto: webcrypto }
 global.crypto = webcrypto
 const { EncryptedFinancialAuthority } = require("../lib/privacy/encrypted-authority/authority.ts")
-const { encryptSyntheticRecord } = require("../lib/privacy/encrypted-records/crypto.ts")
+const { encryptRecord } = require("../lib/privacy/encrypted-records/crypto.ts")
 const { pendingMonthSummary, pendingCloseoutConflicts } = require("../lib/privacy/encrypted-authority/pending-summary.ts")
 const { encryptedCloseout, encryptedMonthOverview } = require("../lib/privacy/encrypted-authority/derived.ts")
 const { commitEncryptedCloseout, reopenEncryptedCloseout } = require("../lib/privacy/encrypted-authority/closeout-mutation.ts")
@@ -21,7 +21,7 @@ const { createEncryptedMonthCloseout } = require("../lib/privacy/encrypted-autho
   const key = await webcrypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])
   let seq = 0
   async function encrypted(id, family, data) {
-    const result = await encryptSyntheticRecord(key, "vault", { record_family: family, record_schema_version: `${family}_v1`, source_id: id, data }, 1, id)
+    const result = await encryptRecord(key, "vault", { record_family: family, record_schema_version: `${family}_v1`, source_id: id, data }, 1, id)
     return { ...result.envelope, sync_sequence: String(++seq) }
   }
   const pending = await encrypted("rec_pending1", "pending_transaction", { captured_at: "2026-01-01T12:00:00.000Z", date: "2026-01-03", amount_cents: 250, description: null })

@@ -6,7 +6,7 @@ const { execFileSync } = require("node:child_process")
 const ts = require("typescript")
 const root = path.resolve(__dirname, ".."), backend = path.resolve(root, "../budget-backend")
 const dsn = process.env.DB_DSN || ""
-if (process.env.PRIVACY_PARITY_TEST !== "1" || !/host=127\.0\.0\.1;port=33317;dbname=budget_privacy_parity_test(?:;|$)/.test(dsn) || process.env.PENDING_TEST_URL !== "http://127.0.0.1:18137") throw Error("isolated test database and local API required")
+if (process.env.PRIVACY_PARITY_TEST !== "1" || !/host=127\.0\.0\.1;port=3307;dbname=budget_privacy_parity_test(?:;|$)/.test(dsn) || process.env.PENDING_TEST_URL !== "http://127.0.0.1:18137") throw Error("isolated test database and local API required")
 const resolution = Module._resolveFilename
 Module._resolveFilename = function (request, parent, isMain, options) { return resolution(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
 require.extensions[".ts"] = (module, filename) => {

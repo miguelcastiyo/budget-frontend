@@ -67,9 +67,20 @@ The page composes its sections in `app/review/page.tsx`. State lives in `app/rev
 - **Unavailable**: with capture and recovery off and nothing pending, the page says "Review is unavailable." If recovery is off while captures exist, they stay encrypted and readable, but nothing can be filed or deleted.
 - **Recovery**: a previous finalization with an unknown outcome blocks the card until it is checked.
 
+## Rollout controls
+
+Quick Capture is off unless a server switch or the local development gate turns it on. The switches change what the client offers. They are not access control: the backend stores opaque records and cannot enforce these rules.
+
+- **Production switches** (`/api/pending-capabilities`, `lib/pending-rollout-server.ts`): the route reads the signed-in account's ID from the PHP API and returns `{ capture, recovery }` with `no-store`. `BUDGET_PENDING_CAPTURE_ENABLED=1` plus the account's ID in the comma-separated `BUDGET_PENDING_ACCOUNT_IDS` turn on capture. `BUDGET_PENDING_RECOVERY_ENABLED=1` turns on recovery for every signed-in account. All are off by default. The client needs both flags to capture. Finalize, Undo, delete and restore need recovery only.
+- **Turning capture off**: set `BUDGET_PENDING_CAPTURE_ENABLED=0` and keep recovery on. Existing captures stay readable and can still be filed or deleted. With recovery off they stay readable, but nothing can be written.
+- **Local development gate**: `BUDGET_ENABLE_PENDING_DEV=1 npm run dev` with a loopback `BACKEND_ORIGIN` sets `NEXT_PUBLIC_PENDING_DEVELOPMENT` in `next.config.mjs`. `pendingDevelopmentEnabled()` also requires a loopback browser host. The gate turns on capture and every pending write and overrides the switches, so turn it off when testing the production switches. A production build never enables it.
+- **Client version check** (`/api/client-readiness`): returns `BUDGET_MIN_CLIENT_VERSION` (default 1) with `no-store`. `components/common/client-update-notice.tsx` checks it at startup and on return to the foreground and offers a reload when the minimum is above its `CLIENT_VERSION` (currently 1). It never reloads by itself. To require an update, ship a client with a higher `CLIENT_VERSION` first, then raise the minimum.
+- **Older clients**: a client built before `pending_transaction_v1` support refuses to unlock when it meets a pending record (`unsupported_family`). Never roll back to such a build once pending records exist.
+
 ## Tests
 
 - `npm run test:review-flow`: drafts, suggestions, missing fields, labels, the session summary and queue order.
 - `npm run test:review-swipe`: gesture thresholds and the axis lock.
 - `npm run test:pending-rollout`: the discard and restore scopes.
+- `npm run test:pending-php-integration`: capture, retry after a lost batch response, stale revisions across two devices, finalize and Undo, the closeout conflict, and a check that no plaintext reaches storage, all against the real PHP API and the isolated parity database. Not in `npm test`: it refuses to run unless `PRIVACY_PARITY_TEST=1`, `DB_DSN` names `budget_privacy_parity_test` on `127.0.0.1:3307`, and `PENDING_TEST_URL=http://127.0.0.1:18137`.
 - `tests/e2e/review.spec.ts` (`test:e2e:ui`): capture, suggestions, finalize by button and by swipe, Undo, missing fields, skip, Details, the summary, list delete with Undo, the Activity entry, reopening a closed month, and filing a Savings capture into a fund (with Undo).

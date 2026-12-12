@@ -83,6 +83,12 @@ Cross-domain commands use the batch endpoint so related creates, updates, and
 tombstones commit together. The local store is updated only after the server
 accepts the mutation.
 
+## Record compatibility
+
+The reader accepts spellings written by earlier clients: family aliases (for example `budget_settings` for `budget_version`) and camelCase field names in `lib/privacy/encrypted-records/adapters.ts`, and older amount, date and budget field names in `lib/privacy/encrypted-authority/rehydrate.ts`. Writers always use the canonical family, snake_case fields and a `*_v1` schema version. Unknown families and other schema versions are rejected, so an older client stops at unlock rather than misreading new records.
+
+Records are never rewritten to the canonical form. An alias may be removed only when a production audit shows it is unused and no fixture or test depends on it. `EncryptedFinancialAuthority.getCompatibilityAudit()` gathers that evidence during bootstrap (`lib/privacy/encrypted-records/compatibility-audit.ts`): counts of each alias, reference shape and legacy schema version, with no record IDs or values.
+
 ## Runtime memory boundary
 
 While unlocked, decrypted financial data necessarily exists in JavaScript

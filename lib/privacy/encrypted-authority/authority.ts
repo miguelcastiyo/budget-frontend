@@ -1,8 +1,8 @@
 import { createDeterministicEncryptedRecordId } from "../encrypted-records/crypto"
 import { pendingDevelopmentEnabled } from "./pending-development"
 import type { ApiClientCore } from "../../api/core"
-import type { EncryptedRecordEnvelope } from "../encrypted-records/types"
-import { decryptSyntheticRecord, encryptSyntheticRecord } from "../encrypted-records/crypto"
+import type { EncryptedRecordEnvelope, EncryptedRecordSyncResponse } from "../encrypted-records/types"
+import { decryptRecord, encryptRecord } from "../encrypted-records/crypto"
 import { EncryptedRecordClientError } from "../encrypted-records/types"
 import { EncryptedRecordStore, type DecryptedFinancialRecord } from "./record-store"
 import { rehydrateFinancialState, type RehydratedFinancialState } from "./rehydrate"
@@ -48,11 +48,11 @@ export class EncryptedFinancialAuthority {
     let cursor = "0"
     let more = true
     while (more) {
-      const batch = await this.api.request<{ changes: EncryptedRecordEnvelope[]; next_cursor: string; has_more: boolean }>(`/me/encrypted-records/sync?after=${encodeURIComponent(cursor)}&limit=100`)
+      const batch = await this.api.request<EncryptedRecordSyncResponse>(`/me/encrypted-records/sync?after=${encodeURIComponent(cursor)}&limit=100`)
       for (const envelope of batch.changes) {
         if (envelope.deleted) { staged.remove(envelope.record_id); continue }
         let value: unknown
-        try { value = await decryptSyntheticRecord(this.runtimeKey, envelope) }
+        try { value = await decryptRecord(this.runtimeKey, envelope) }
         catch (error) {
           if (error instanceof EncryptedRecordClientError) throw new Error(`${error.code}:${envelope.record_id}`, { cause: error })
           throw error
@@ -75,7 +75,7 @@ export class EncryptedFinancialAuthority {
   async create(family: string, schemaVersion: string, sourceId: string, data: Record<string, unknown>) {
     if (family === "pending_transaction" && !pendingDevelopmentEnabled()) throw new Error("PENDING_TRANSACTION_WRITES_DISABLED")
     const payload = serializeEncryptedRecord({ family: family as DecryptedFinancialRecord["family"], schemaVersion, sourceId, data })
-    const encrypted = await encryptSyntheticRecord(this.runtimeKey, this.vaultId, payload, 1)
+    const encrypted = await encryptRecord(this.runtimeKey, this.vaultId, payload, 1)
     const envelope = await this.api.request<EncryptedRecordEnvelope>("/me/encrypted-records", { method: "POST", body: JSON.stringify({ envelope: encrypted.envelope, idempotency_key: encrypted.idempotencyKey }) })
     this.store.replace({ envelope, family: payload.record_family, schemaVersion: payload.record_schema_version, sourceId, data: payload.data }); this.publish(rehydrateFinancialState(this.store.values())); return this.getState()
   }
@@ -89,7 +89,7 @@ export class EncryptedFinancialAuthority {
     const current = this.store.get(recordId); if (!current) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
     if (current.family === "pending_transaction" && !pendingDevelopmentEnabled()) throw new Error("PENDING_TRANSACTION_WRITES_DISABLED")
     const payload = serializeEncryptedRecord({ family: current.family, schemaVersion: current.schemaVersion, sourceId: current.sourceId, data })
-    const encrypted = await encryptSyntheticRecord(this.runtimeKey, this.vaultId, payload, current.envelope.record_revision + 1, recordId)
+    const encrypted = await encryptRecord(this.runtimeKey, this.vaultId, payload, current.envelope.record_revision + 1, recordId)
     const envelope = await this.api.request<EncryptedRecordEnvelope>(`/me/encrypted-records/${encodeURIComponent(recordId)}`, { method: "PUT", body: JSON.stringify({ envelope: encrypted.envelope, expected_revision: current.envelope.record_revision, idempotency_key: encrypted.idempotencyKey }) })
     this.store.replace({ ...current, envelope, data }); this.publish(rehydrateFinancialState(this.store.values())); return this.getState()
   }
@@ -175,7 +175,7 @@ export class EncryptedFinancialAuthority {
     const mutationIds = () => `mut_${crypto.randomUUID()}`
     for (const record of diff.creates) {
       const payload = serializeEncryptedRecord({ family: record.family as DecryptedFinancialRecord["family"], schemaVersion: `${record.family}_v1`, sourceId: record.id, data: record.data })
-      const encrypted = await encryptSyntheticRecord(this.runtimeKey, this.vaultId, payload, 1, record.id)
+      const encrypted = await encryptRecord(this.runtimeKey, this.vaultId, payload, 1, record.id)
       creates.push({ envelope: encrypted.envelope, idempotency_key: mutationIds() })
     }
     for (const record of diff.updates) {
@@ -185,7 +185,7 @@ export class EncryptedFinancialAuthority {
       // the decrypted source ID stable so a migrated record does not acquire
       // a second identity after its first edit.
       const payload = serializeEncryptedRecord({ family: record.family as DecryptedFinancialRecord["family"], schemaVersion: current.schemaVersion, sourceId: current.sourceId, data: record.data })
-      const encrypted = await encryptSyntheticRecord(this.runtimeKey, this.vaultId, payload, expectedRevision + 1, record.id)
+      const encrypted = await encryptRecord(this.runtimeKey, this.vaultId, payload, expectedRevision + 1, record.id)
       updates.push({ envelope: encrypted.envelope, expected_revision: expectedRevision, idempotency_key: mutationIds() })
     }
     for (const record of diff.tombstones) { const current = this.store.get(record.id); if (!current) throw new Error(`ENCRYPTED_RECORD_NOT_FOUND:${record.id}`); tombstones.push({ record_id: record.id, expected_revision: options.expectedRevisionOverrides?.[record.id] ?? current.envelope.record_revision, idempotency_key: mutationIds() }) }

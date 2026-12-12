@@ -25,7 +25,7 @@ async function deterministicToken(prefix: string, value: string): Promise<string
 export function createDeterministicEncryptedRecordId(value: string): Promise<string> { return deterministicToken("rec_", value) }
 export function createDeterministicEncryptedRecordMutationId(value: string): Promise<string> { return deterministicToken("mut_", value) }
 
-export async function encryptSyntheticRecord(runtimeKey: CryptoKey, vaultId: string, value: unknown, revision = 1, id = recordId()): Promise<{ envelope: EncryptedRecordEnvelope; idempotencyKey: string }> {
+export async function encryptRecord(runtimeKey: CryptoKey, vaultId: string, value: unknown, revision = 1, id = recordId()): Promise<{ envelope: EncryptedRecordEnvelope; idempotencyKey: string }> {
   if (!runtimeKey || runtimeKey.extractable) throw new EncryptedRecordClientError("VAULT_LOCKED", "An unlocked non-extractable Vault is required")
   const crypto = webCrypto()
   const iv = crypto.getRandomValues(new Uint8Array(12))
@@ -37,10 +37,10 @@ export async function encryptSyntheticRecord(runtimeKey: CryptoKey, vaultId: str
       envelope: { vault_id: vaultId, record_id: id, envelope_version: 1, record_revision: revision, iv: bytesToBase64Url(iv), ciphertext: bytesToBase64Url(new Uint8Array(ciphertext)), sync_sequence: "0", deleted: false },
       idempotencyKey: mutationId(),
     }
-  } catch { throw new EncryptedRecordClientError("ENCRYPTED_RECORD_ENCRYPT_FAILED", "The synthetic record could not be encrypted") }
+  } catch { throw new EncryptedRecordClientError("ENCRYPTED_RECORD_ENCRYPT_FAILED", "The record could not be encrypted") }
 }
 
-export async function decryptSyntheticRecord(runtimeKey: CryptoKey | null, envelope: EncryptedRecordEnvelope): Promise<unknown> {
+export async function decryptRecord(runtimeKey: CryptoKey | null, envelope: EncryptedRecordEnvelope): Promise<unknown> {
   if (!runtimeKey || runtimeKey.extractable) throw new EncryptedRecordClientError("VAULT_LOCKED", "An unlocked non-extractable Vault is required")
   if (envelope.deleted) throw new EncryptedRecordClientError("ENCRYPTED_RECORD_TOMBSTONED", "The encrypted record is deleted")
   if (envelope.envelope_version !== 1 || !envelope.iv || !envelope.ciphertext) throw new EncryptedRecordClientError("ENCRYPTED_RECORD_VERSION_UNSUPPORTED", "The encrypted record envelope is unsupported")
