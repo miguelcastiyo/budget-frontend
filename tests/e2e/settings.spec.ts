@@ -1,0 +1,111 @@
+import { expect, test, type Page } from "@playwright/test"
+import { openSettings, setupEncryptedFixture } from "./encrypted-fixture"
+
+test.use({ actionTimeout: 12000 })
+
+const row = (page: Page, name: RegExp) => page.locator("main").getByRole("link", { name })
+
+async function start(page: Page) {
+  await page.clock.setFixedTime(new Date("2026-12-11T12:00:00"))
+  await setupEncryptedFixture(page, false)
+  await openSettings(page)
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible()
+}
+
+test("Settings: rows keep their links and show values from the unlocked Vault", async ({ page }) => {
+  await start(page)
+
+  for (const [name, href] of [
+    [/^Budget/, "/settings/budget"],
+    [/^Recurring/, "/recurring"],
+    [/^Tags/, "/settings/tags"],
+    [/^Contexts/, "/settings/contexts"],
+    [/^Cards/, "/settings/cards"],
+    [/^Privacy & Vault/, "/settings/vault"],
+    [/^Import & export/, "/settings/data"],
+  ] as const) {
+    await expect(row(page, name)).toHaveAttribute("href", href)
+  }
+
+  await expect(page.getByRole("region", { name: "Vault locked" })).toHaveCount(0)
+  await expect(row(page, /^Privacy & Vault/)).toContainText("Unlocked")
+  // A new Vault has no budget and nothing recurring yet.
+  await expect(row(page, /^Budget/)).toContainText("Not set")
+  await expect(row(page, /^Recurring/)).toContainText("None")
+
+  // A card added elsewhere is counted when Settings opens again.
+  await row(page, /^Cards/).click()
+  await expect(page).toHaveURL(/\/settings\/cards$/)
+  await page.getByRole("button", { name: /^(New card|Create card)$/ }).filter({ visible: true }).first().click()
+  await page.getByPlaceholder("Card name (e.g., Chase Sapphire)").fill("Everyday debit")
+  await page.getByPlaceholder("Card name (e.g., Chase Sapphire)").press("Enter")
+  await expect(page.getByText("Everyday debit")).toBeVisible()
+  await page.getByRole("button", { name: "Back to settings" }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await expect(row(page, /^Cards/).getByTestId("settings-row-value")).toHaveText("1")
+})
+
+test("Settings: while the Vault is locked, values are hidden and Unlock opens the passphrase", async ({ page }) => {
+  await start(page)
+  await expect(row(page, /^Budget/)).toContainText("Not set")
+
+  await row(page, /^Privacy & Vault/).click()
+  await page.getByRole("button", { name: /Lock now/ }).click()
+  await page.getByRole("button", { name: "Back to Settings" }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+
+  const banner = page.getByRole("region", { name: "Vault locked" })
+  await expect(banner).toContainText("Your Vault is locked")
+  await expect(page.getByTestId("settings-row-value")).toHaveCount(0)
+  await expect(row(page, /^Budget/).getByLabel("Locked")).toBeVisible()
+  await expect(row(page, /^Privacy & Vault/)).toContainText("Locked")
+
+  await banner.getByRole("button", { name: "Unlock" }).click()
+  const dialog = page.getByRole("dialog", { name: "Unlock your Vault" })
+  await dialog.getByLabel("Vault passphrase", { exact: true }).fill("test v2 vault password 2026")
+  await dialog.getByRole("button", { name: "Unlock Vault" }).click()
+
+  await expect(banner).toHaveCount(0, { timeout: 20000 })
+  await expect(row(page, /^Budget/)).toContainText("Not set")
+  await expect(row(page, /^Privacy & Vault/)).toContainText("Unlocked")
+})
+
+test("Settings: Appearance saves System, Light or Dark and rolls back when the save fails", async ({ page }) => {
+  await start(page)
+  const themes: string[] = []
+  let fail = false
+  await page.route("**/api/v1/me/preferences", async (route) => {
+    const body = route.request().postDataJSON() as { appearance: { theme: string } }
+    themes.push(body.appearance.theme)
+    if (fail) return route.fulfill({ status: 422, json: { error: { code: "VALIDATION_ERROR", message: "Could not save appearance" } } })
+    return route.fulfill({ json: { appearance: { theme: body.appearance.theme }, onboarding: { dismissed: true } } })
+  })
+
+  const appearance = page.getByRole("group", { name: "Appearance" })
+  await expect(appearance.getByRole("button", { name: "Light", pressed: true })).toBeVisible()
+
+  await appearance.getByRole("button", { name: "Dark" }).click()
+  await expect(appearance.getByRole("button", { name: "Dark", pressed: true })).toBeVisible()
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/)
+
+  await appearance.getByRole("button", { name: "System" }).click()
+  await expect(appearance.getByRole("button", { name: "System", pressed: true })).toBeVisible()
+  await expect(page.getByText(/^Matches this device/)).toBeVisible()
+  expect(themes).toEqual(["dark", "system"])
+
+  fail = true
+  await appearance.getByRole("button", { name: "Light" }).click()
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Could not save appearance")
+  await expect(appearance.getByRole("button", { name: "System", pressed: true })).toBeVisible()
+})
+
+test("Settings: People shows for the owner only", async ({ page }) => {
+  await start(page)
+  await expect(row(page, /^People/)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /Tester/ })).toContainText("test@example.test · Member")
+
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { id: "test-v2", email: "test@example.test", display_name: "Tester", avatar_url: null, role: "owner", onboarding_complete: true, email_verified: true, user_preferences: { appearance: { theme: "light" }, onboarding: { dismissed: true } } } }))
+  await page.reload()
+  await expect(row(page, /^People/)).toHaveAttribute("href", "/settings/invites")
+  await expect(page.getByRole("button", { name: /Tester/ })).toContainText("Owner")
+})

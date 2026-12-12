@@ -1,116 +1,87 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
+import { ArrowDownUp, ChevronRight, Contrast, CreditCard, Layers, LockKeyhole, LogOut, Repeat, Tag, Users, Wallet } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { ProfileEditDialog } from "@/components/settings/profile-edit-dialog"
-import { Card } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Wallet, Tag, CreditCard, Repeat, UserPlus, ChevronRight, Moon, LogOut, Pencil, Database, Layers, LockKeyhole } from "lucide-react"
-import Link from "next/link"
-import { Switch } from "@/components/ui/switch"
+import { Button } from "@/components/ui/button"
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { useAuth } from "@/components/auth/auth-provider"
+import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
+import { VaultRecoveryPanel } from "@/components/privacy/vault-recovery-panel"
 import { ApiError, apiClient } from "@/lib/api/client"
+import type { ThemePreference, UserRole } from "@/lib/api/types"
+import { isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
 import { cn } from "@/lib/utils"
+import { SettingsGroup, SettingsIcon, SettingsRow, StatusPill } from "./_components/settings-row"
+import { useSettingsSummary } from "./_hooks/use-settings-summary"
 
-interface SettingsItemProps {
-  icon: React.ReactNode
-  label: string
-  description?: string
-  meta?: string
-  href?: string
-  onClick?: () => void
-  rightElement?: React.ReactNode
-}
+const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+]
 
-function SettingsItem({ icon, label, description, meta, href, onClick, rightElement }: SettingsItemProps) {
-  const isClickable = typeof onClick === "function"
+const ROLE_LABELS: Record<UserRole, string> = { owner: "Owner", admin: "Admin", member: "Member" }
 
-  const content = (
-    <div className="flex min-h-[76px] items-center gap-3 px-4 py-3.5 sm:gap-4">
-      <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-secondary/70">
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <p className="truncate font-medium leading-tight">{label}</p>
-          {meta && (
-            <p className="hidden shrink-0 text-sm text-muted-foreground sm:block">
-              {meta}
-            </p>
-          )}
-        </div>
-        {description && (
-          <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-muted-foreground">
-            {description}
-          </p>
-        )}
-        {meta && (
-          <p className="mt-1 text-sm text-muted-foreground sm:hidden">
-            {meta}
-          </p>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center">
-        {rightElement !== undefined ? rightElement : <ChevronRight className="h-5 w-5 text-muted-foreground" />}
-      </div>
-    </div>
-  )
+function VaultLockedBanner() {
+  const authority = useFinancialAuthority()
+  const [passphraseOpen, setPassphraseOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState("")
+  const quickAvailable = authority.quickUnlockCapability === "supported" && authority.quickUnlockStatus === "enrolled"
 
-  if (href) {
+  if (authority.isVaultSetupRequired) {
     return (
-      <Link href={href} className="block transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-        {content}
-      </Link>
+      <section aria-label="Vault setup" className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3.5">
+        <SettingsIcon className="size-9 bg-warning/20 text-foreground"><LockKeyhole /></SettingsIcon>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold leading-tight">Set up your Vault</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">It protects your financial data</p>
+        </div>
+        <Button asChild className="h-11 rounded-full px-5"><Link href="/settings/vault">Set up</Link></Button>
+      </section>
     )
   }
 
-  return (
-    <div
-      className={cn(
-        "w-full text-left transition-colors",
-        isClickable && "cursor-pointer hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-      )}
-      onClick={isClickable ? onClick : undefined}
-      onKeyDown={isClickable
-        ? (event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault()
-              onClick()
-            }
-          }
-        : undefined}
-      role={isClickable ? "button" : undefined}
-      tabIndex={isClickable ? 0 : undefined}
-    >
-      {content}
-    </div>
-  )
-}
+  const unlock = async () => {
+    if (!quickAvailable) {
+      setPassphraseOpen(true)
+      return
+    }
+    setBusy(true)
+    setMessage("")
+    try {
+      await authority.unlockWithQuickUnlock()
+    } catch (error) {
+      if (isQuickUnlockCancellation(error)) setPassphraseOpen(true)
+      else setMessage(quickUnlockErrorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
 
-function SettingsSection({
-  title,
-  description,
-  children,
-}: {
-  title: string
-  description?: string
-  children: React.ReactNode
-}) {
   return (
-    <section className="space-y-2">
-      <div className="px-1">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        {description && (
-          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
-        )}
+    <section aria-label="Vault locked" className="rounded-2xl border border-border/70 bg-card px-4 py-3.5">
+      <div className="flex items-center gap-3">
+        <SettingsIcon className="size-9 bg-warning/20 text-foreground"><LockKeyhole /></SettingsIcon>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold leading-tight">Your Vault is locked</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Unlock to see your numbers here</p>
+        </div>
+        <Button type="button" className="h-11 rounded-full px-5" disabled={busy} onClick={() => void unlock()}>
+          {busy ? "Unlocking…" : "Unlock"}
+        </Button>
       </div>
-      <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none divide-y divide-border/70">
-        {children}
-      </Card>
+      {message && <p role="status" className="mt-2 text-sm text-destructive">{message}</p>}
+      <ResponsiveDialog open={passphraseOpen} onOpenChange={setPassphraseOpen} title="Unlock your Vault" description="Use your Vault passphrase to continue." mobileSize="compact" preventInitialFocus bodyClassName="px-4 py-5 sm:px-6">
+        <VaultRecoveryPanel flow="unlock" onComplete={() => setPassphraseOpen(false)} />
+      </ResponsiveDialog>
     </section>
   )
 }
@@ -118,6 +89,8 @@ function SettingsSection({
 export default function SettingsPage() {
   const router = useRouter()
   const { profile, setProfile, signOut } = useAuth()
+  const authority = useFinancialAuthority()
+  const summary = useSettingsSummary()
   const { resolvedTheme } = useTheme()
   const [error, setError] = useState<string | null>(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
@@ -132,13 +105,32 @@ export default function SettingsPage() {
   const displayName = profile?.display_name || "Budget User"
   const avatarUrl = profile?.avatar_url || undefined
   const email = profile?.email || ""
-
+  const role = profile?.role
+  const isOwner = role === "owner"
   const initials = displayName
     .split(" ")
     .map((n) => n[0])
     .join("")
     .toUpperCase()
     .slice(0, 2) || "BU"
+
+  const vaultReady = !authority.isLoading
+  const unlocked = authority.authority !== null
+  const locked = vaultReady && !unlocked
+  const storedTheme: ThemePreference = profile?.user_preferences.appearance.theme ?? "system"
+
+  const vaultDescription = !vaultReady
+    ? undefined
+    : authority.isVaultSetupRequired
+      ? "Not set up yet"
+      : authority.quickUnlockCapability === "unsupported"
+        ? "Passphrase on this device"
+        : authority.quickUnlockStatus === "enrolled" ? "Quick Unlock on" : "Quick Unlock off"
+  const vaultPill = !vaultReady
+    ? null
+    : authority.isVaultSetupRequired
+      ? <StatusPill tone="warn">Set up</StatusPill>
+      : unlocked ? <StatusPill tone="ok">Unlocked</StatusPill> : <StatusPill tone="warn">Locked</StatusPill>
 
   const handleSignOut = async () => {
     setIsSigningOut(true)
@@ -150,12 +142,8 @@ export default function SettingsPage() {
     }
   }
 
-  const storedTheme = profile?.user_preferences.appearance.theme ?? "system"
-  const isDarkMode = storedTheme === "dark"
-  const isOwner = profile?.role === "owner"
-
-  const handleThemeToggle = async (checked: boolean) => {
-    const nextTheme = checked ? "dark" : "light"
+  const handleThemeChange = async (nextTheme: ThemePreference) => {
+    if (nextTheme === storedTheme) return
     const previousProfile = profile
 
     setIsUpdatingTheme(true)
@@ -166,36 +154,21 @@ export default function SettingsPage() {
         ...profile,
         user_preferences: {
           ...profile.user_preferences,
-          appearance: {
-            ...profile.user_preferences.appearance,
-            theme: nextTheme,
-          },
+          appearance: { ...profile.user_preferences.appearance, theme: nextTheme },
         },
       })
     }
 
     try {
-      const preferences = await apiClient.updatePreferences({
-        appearance: {
-          theme: nextTheme,
-        },
-      })
-
+      const preferences = await apiClient.updatePreferences({ appearance: { theme: nextTheme } })
       if (profile) {
-        setProfile({
-          ...profile,
-          user_preferences: preferences,
-        })
+        setProfile({ ...profile, user_preferences: preferences })
       }
     } catch (err) {
       if (previousProfile) {
         setProfile(previousProfile)
       }
-      if (err instanceof ApiError) {
-        setError(err.error.message)
-      } else {
-        setError("Unable to update appearance preference")
-      }
+      setError(err instanceof ApiError ? err.error.message : "Unable to update appearance preference")
     } finally {
       setIsUpdatingTheme(false)
     }
@@ -205,174 +178,96 @@ export default function SettingsPage() {
     <div className="min-h-screen bg-background pb-mobile-nav">
       <Header />
 
-      <main className="mx-auto max-w-lg space-y-6 px-5 pt-standalone-safe-top lg:max-w-6xl lg:px-8 lg:pt-8">
-        <div className="hidden lg:block">
-          <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        </div>
+      <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8">
+        <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">Settings</h1>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="px-1 text-sm text-destructive">{error}</p>}
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(20rem,0.85fr)] lg:items-start">
-          <div className="space-y-6 lg:order-1">
-            <div className="lg:hidden">
-              <SettingsSection title="Profile">
-                <button
-                  type="button"
-                  className="block w-full text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  onClick={() => setShowProfileEditor(true)}
-                >
-                  <div className="flex min-h-[84px] items-center gap-4 px-4 py-4">
-                    <Avatar className="h-14 w-14">
-                      {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} />}
-                      <AvatarFallback className="bg-secondary text-secondary-foreground text-lg font-semibold">
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{displayName}</p>
-                      <p className="mt-0.5 truncate text-sm text-muted-foreground">{email}</p>
-                    </div>
-                    <Pencil className="h-4 w-4 text-muted-foreground" />
-                  </div>
-                </button>
-              </SettingsSection>
+        <button
+          type="button"
+          className="flex w-full items-center gap-3.5 rounded-2xl border border-border/70 bg-card px-4 py-3.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          onClick={() => setShowProfileEditor(true)}
+        >
+          <Avatar className="size-12" aria-hidden="true">
+            {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
+            <AvatarFallback className="bg-secondary text-base font-semibold text-secondary-foreground">{initials}</AvatarFallback>
+          </Avatar>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[17px] font-semibold leading-tight">{displayName}</span>
+            <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+              {[email, role ? ROLE_LABELS[role] : null].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+
+        {locked && <VaultLockedBanner />}
+
+        <SettingsGroup title="Planning">
+          <SettingsRow icon={<Wallet />} label="Budget" href="/settings/budget" value={summary.budget} locked={locked} />
+          <SettingsRow icon={<Repeat />} label="Recurring" href="/recurring" value={summary.recurring} locked={locked} />
+        </SettingsGroup>
+
+        <SettingsGroup title="Organize">
+          <SettingsRow icon={<Tag />} label="Tags" href="/settings/tags" value={summary.tags} locked={locked} />
+          <SettingsRow icon={<Layers />} label="Contexts" description="Trips, events, and projects" href="/settings/contexts" value={summary.contexts} locked={locked} />
+          <SettingsRow icon={<CreditCard />} label="Cards" href="/settings/cards" value={summary.cards} locked={locked} />
+        </SettingsGroup>
+
+        <SettingsGroup title="Privacy & data">
+          <SettingsRow icon={<LockKeyhole />} label="Privacy & Vault" description={vaultDescription} href="/settings/vault" trailing={vaultPill} />
+          <SettingsRow icon={<ArrowDownUp />} label="Import & export" href="/settings/data" value={summary.lastImport} locked={locked} />
+        </SettingsGroup>
+
+        <SettingsGroup title="Account">
+          {isOwner && (
+            <SettingsRow icon={<Users />} label="People" description="Invite others to your budget" href="/settings/invites" />
+          )}
+          <div className="px-4 pb-3 pt-2">
+            <div className="flex min-h-10 items-center gap-3">
+              <SettingsIcon><Contrast /></SettingsIcon>
+              <span id="settings-appearance" className="flex-1 text-[15px] font-medium">Appearance</span>
+              {themeReady && storedTheme === "system" && (
+                <span className="text-[13px] text-muted-foreground">
+                  Matches this device ({resolvedTheme === "dark" ? "dark" : "light"})
+                </span>
+              )}
             </div>
-
-            <SettingsSection title="Planning">
-              <SettingsItem
-                icon={<Wallet className="w-5 h-5 text-muted-foreground" />}
-                label="Budget"
-                href="/settings/budget"
-              />
-              <SettingsItem
-                icon={<Repeat className="w-5 h-5 text-muted-foreground" />}
-                label="Recurring"
-                href="/recurring"
-              />
-            </SettingsSection>
-
-            <SettingsSection title="Organization">
-              <SettingsItem
-                icon={<Tag className="w-5 h-5 text-muted-foreground" />}
-                label="Tags"
-                href="/settings/tags"
-              />
-              <SettingsItem
-                icon={<Layers className="w-5 h-5 text-muted-foreground" />}
-                label="Contexts"
-                description="Trips, events, and projects"
-                href="/settings/contexts"
-              />
-              <SettingsItem
-                icon={<CreditCard className="w-5 h-5 text-muted-foreground" />}
-                label="Cards"
-                href="/settings/cards"
-              />
-            </SettingsSection>
-
-            <SettingsSection title="Data">
-              <SettingsItem
-                icon={<Database className="w-5 h-5 text-muted-foreground" />}
-                label="Data"
-                href="/settings/data"
-              />
-            </SettingsSection>
-          </div>
-
-          <div className="flex flex-col gap-6 lg:order-2">
-            <div className="hidden lg:order-1 lg:block">
-              <SettingsSection title="Profile">
-                <button
-                  type="button"
-                  className="block w-full text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  onClick={() => setShowProfileEditor(true)}
-                >
-                  <div className="flex min-h-[92px] items-center gap-4 px-4 py-4">
-                    <Avatar className="h-14 w-14">
-                      {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} />}
-                      <AvatarFallback className="bg-secondary text-secondary-foreground text-lg font-semibold">
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{displayName}</p>
-                      <p className="mt-0.5 truncate text-sm text-muted-foreground">{email}</p>
-                    </div>
-                    <div
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground"
-                      aria-hidden="true"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </div>
-                  </div>
-                </button>
-              </SettingsSection>
-            </div>
-
-            <div className="lg:order-3">
-                <SettingsSection title="Account & Access">
-                  <SettingsItem
-                    icon={<LockKeyhole className="w-5 h-5 text-muted-foreground" />}
-                    label="Privacy & Vault"
-                    description="Unlock, recover, and manage device access"
-                    href="/settings/vault"
-                  />
-                  {isOwner && (
-                    <SettingsItem
-                      icon={<UserPlus className="w-5 h-5 text-muted-foreground" />}
-                      label="Invites"
-                      description="Invite others to your budget"
-                      href="/settings/invites"
-                    />
-                  )}
-                </SettingsSection>
-              </div>
-
-            <div className="lg:order-2">
-              <SettingsSection title="Preferences">
-                <SettingsItem
-                  icon={<Moon className="w-5 h-5 text-muted-foreground" />}
-                  label="Appearance"
-                  description={
-                    !themeReady
-                      ? "Loading theme"
-                      : storedTheme === "system"
-                        ? `Following system appearance (${resolvedTheme === "dark" ? "dark" : "light"})`
-                        : isDarkMode
-                          ? "Dark mode enabled"
-                          : "Light mode enabled"
-                  }
-                  rightElement={
-                    <Switch
-                      checked={isDarkMode}
-                      disabled={!themeReady || isUpdatingTheme}
-                      aria-label="Toggle dark mode"
-                      onCheckedChange={(checked) => void handleThemeToggle(checked)}
-                    />
-                  }
-                />
-              </SettingsSection>
-            </div>
-
-            <div className="lg:order-4">
-              <SettingsSection title="Account">
-                <div className="px-3 py-3">
-                  <Button
+            <div role="group" aria-labelledby="settings-appearance" className="mt-2 flex gap-0.5 rounded-xl bg-secondary/70 p-1">
+              {THEME_OPTIONS.map((option) => {
+                const selected = themeReady && storedTheme === option.value
+                return (
+                  <button
+                    key={option.value}
                     type="button"
-                    variant="ghost"
-                    onClick={() => void handleSignOut()}
-                    disabled={isSigningOut}
-                    className="h-11 w-full justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    aria-pressed={selected}
+                    disabled={!themeReady || isUpdatingTheme}
+                    onClick={() => void handleThemeChange(option.value)}
+                    className={cn(
+                      "h-9 flex-1 rounded-[9px] text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-default",
+                      selected ? "bg-background font-semibold text-foreground shadow-sm" : "font-medium text-muted-foreground hover:text-foreground",
+                    )}
                   >
-                    <LogOut className="w-4 h-4 mr-2" />
-                    {isSigningOut ? "Logging out..." : "Log out"}
-                  </Button>
-                </div>
-              </SettingsSection>
+                    {option.label}
+                  </button>
+                )
+              })}
             </div>
           </div>
-        </div>
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            disabled={isSigningOut}
+            className="flex min-h-[52px] w-full items-center gap-3 px-4 py-1.5 text-left text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
+          >
+            <SettingsIcon className="text-destructive"><LogOut /></SettingsIcon>
+            <span className="text-[15px] font-medium">{isSigningOut ? "Logging out..." : "Log out"}</span>
+          </button>
+        </SettingsGroup>
 
+        <p className="px-1 text-center text-xs text-muted-foreground">
+          Your financial data is encrypted on this device before it’s saved.
+        </p>
       </main>
 
       <ProfileEditDialog open={showProfileEditor} onOpenChange={setShowProfileEditor} />
