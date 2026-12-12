@@ -31,7 +31,7 @@ test("real encrypted authority supports budget, capture, review, edit, delete, i
   await page.getByTestId("v2-overview").getByRole("button", { name: "Set budget" }).click()
   const budget = page.getByRole("dialog", { name: "Edit Budget" })
   await budget.getByLabel("Monthly take-home income").fill("1000")
-  await budget.getByRole("button", { name: /Save Budget Starting/ }).click()
+  await budget.getByRole("button", { name: /^Save · starts/ }).click()
   await expect(budget).toHaveCount(0)
   await page.getByTestId("v2-budget").getByRole("button", { name: "Edit budget" }).click()
   await budget.getByLabel("Monthly take-home income").fill("1200")

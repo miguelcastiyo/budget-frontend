@@ -79,7 +79,7 @@ test("saved Classic budgets retain their totals and keyboard category navigation
   await page.getByRole("button", { name: "Set budget" }).click()
   const dialog = page.getByRole("dialog", { name: "Edit Budget" })
   await dialog.getByLabel("Monthly take-home income").fill("1000")
-  await dialog.getByRole("button", { name: /Save Budget Starting/ }).click()
+  await dialog.getByRole("button", { name: /^Save · starts/ }).click()
   await expect(dialog).toHaveCount(0)
   await page.getByRole("button", { name: "Back to settings" }).click()
   await page.getByRole("link", { name: "Overview", exact: true }).filter({ visible: true }).first().click()

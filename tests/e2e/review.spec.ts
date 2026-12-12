@@ -154,7 +154,7 @@ test("a capture backdated into a closed month can reopen it from its card", asyn
   await page.getByRole("button", { name: "Set budget" }).click()
   const budget = page.getByRole("dialog", { name: "Edit Budget" })
   await budget.getByLabel("Monthly take-home income").fill("1000")
-  await budget.getByRole("button", { name: /Save Budget Starting/ }).click()
+  await budget.getByRole("button", { name: /^Save · starts/ }).click()
   await expect(budget).toHaveCount(0)
   await page.getByRole("button", { name: "Back to settings" }).click()
   await openOverview(page)

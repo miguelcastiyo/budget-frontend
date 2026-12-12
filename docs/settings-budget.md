@@ -1,87 +1,47 @@
 # Settings: Budget
 
 Status: Current
-Last reviewed: 2026-06-11
+Last reviewed: 2026-12-12
 
-The Settings -> Budget page manages the monthly budget basis and category allocation used by the dashboard and insights.
+`/settings/budget` shows the plan for one month (monthly income and how it splits into Needs, Wants and Savings), lists every change to it, and edits it. Overview and Insights measure spending against these amounts. It is reached from Settings › Planning › Budget, Overview's Set budget and Edit links (`?month=…&edit=1`) and the Funds pages.
 
-## Current Experience
+## Words
 
-- The page is summary-first by default on mobile and desktop.
-- The page defaults to the current month and includes compact month navigation for choosing which budget to view or edit.
-- The page loads the selected month resolution and the read-only budget version timeline independently, so a timeline failure does not block the main budget view.
-- When the previous month's closeout rolled money into this month, a "Rolled over from [month]" card sits under the budget basis: the total, the split by category, and that it comes on top of the budget (reopening that month takes it out). The resolution's `rollover_in` carries it; the budget itself is unchanged, and editing the budget doesn't touch it.
-- Mobile uses a single-column flow: header, monthly budget basis, budget allocation, then supporting usage/details cards.
-- Desktop uses a two-column layout: the main column shows budget basis and allocation; the secondary column explains how the budget is used and shows compact details.
-- Editing happens through the pencil action on the Monthly budget basis card instead of showing the raw income/configuration form by default.
-- The page intentionally exposes one edit action on the main budget card to avoid duplicate CTAs for the same budget edit flow.
-- Mobile uses the shared `ResponsiveDialog` tray behavior. Desktop uses the same shell as a centered modal.
-- Near the top of the page, a short status message explains the selected month using one of three cases: exact month, inherited month, or no budget yet.
-- Exact month copy uses: `This is an exact budget for [month].`
-- Inherited month copy uses: `This month is using the budget from [month].`
-- Empty-month copy uses: `No budget has been created for this month yet.`
-- The selected-month copy now also explains the save impact, including when the edit will update an exact version, create a new version that ends before the next one, or create a new version starting the selected month.
-- The page includes a read-only Budget Timeline section that lists version history, apply ranges, income, allocation mode, and resolved category amounts.
-- The active timeline version is marked with an `Applied to [month]` badge so the current version is easy to spot.
-- The page avoids user-facing technical terms such as version, resolver, and effective date in the primary copy, but the timeline section is intentionally more explicit because it explains how month resolution works.
-- Mobile adds extra safe-area-aware bottom padding so the allocation card can scroll fully above the fixed bottom navigation and iOS home indicator.
+- **Plan**: one budget version. It applies from its start month until the next plan starts (`applies_from_month`, `applies_until_month`).
+- **Changes**: the list of plans. A plan that starts after the current month is **scheduled**.
 
-## Components
+## The page
 
-- `BudgetSettingsPage` owns loading, edit state, save state, validation state, and API calls.
-- `BudgetSummaryCard` presents the monthly budget basis and owns the single visible edit action.
-- `BudgetAllocationCard` presents the stacked allocation summary and category targets.
-- `BudgetUsageCard` explains how the monthly budget affects dashboard targets, spending progress, and insights.
-- `BudgetDetailsCard` provides compact supporting details for budget basis, main income, extra income, and allocation mode.
-- `BudgetTimelineCard` renders the read-only list of budget versions and handles empty/loading/error states for the versions endpoint.
-- `BudgetAllocationSummary` is presentation-only and derives display values from existing budget allocation state and income.
-- `IncomeBreakdownForm` and `BudgetAllocationForm` remain the editable form controls.
-- `MonthSelector` controls the selected budget month and allows future months on this page.
-- `ResponsiveDialog` owns the edit modal/tray shell, including mobile swipe-dismiss, drag handle, close button, scroll body, and safe-area footer spacing.
+One column on every screen size (`max-w-lg`):
 
-Budget calculation logic remains in `lib/income-breakdown.ts` and `lib/budget-allocation.ts`. The page continues to use those utilities for monthly income, hourly income, extra income, payload shape, allocation validation, and saved budget behavior. Saves include `effective_month` so the backend can create or replace the selected month's version.
-The page now uses `GET /me/budget-settings?month=YYYY-MM` for selected-month resolution and `GET /me/budget-settings/versions` for the timeline.
+- A "Settings" back button (named "Back to settings"), the "Budget" title, and the month arrows (`MonthSelector` with `maxMonth`). The page reaches **one month past the current month**, so a scheduled change can be opened. A `?month=` further ahead, or not a month, falls back to the current month.
+- **Plan card** (`_components/plan-card.tsx`):
+  - "Monthly income", the plan's start ("Since October 2026"), and the income;
+  - where it comes from: "Take-home $8,400 · Freelance $700", or "$42/hr × 40 hrs a week";
+  - a split bar, then Needs, Wants and Savings with percent and amount;
+  - under each part, what recurring items take from it this month ("$2,721 of it is recurring bills"; "transfers" for Savings), from `getRecurringExpenses(month)` and `recurringMonthView(...).byCategory`. If that read fails, the lines are left out;
+  - in the warning colour, the next change after the month shown: "Goes up to $9,400 in January 2027", "Goes down to…", "Split changes in…", or "Changes in…";
+  - one **Edit** button.
+- **Rolled over** card when the previous month's closeout rolled money in: "Rolled over from [month]", the total, the split, and that reopening that month takes it back out (`rollover_in`; the plan itself is unchanged).
+- **No plan yet**: "No plan for [month] yet", a 50/30/20 hint and **Set up your plan**, which opens the sheet with 50/30/20 filled in. Nothing is saved until Save.
+- **Changes** (`_components/budget-cards.tsx`): every plan, newest first. Each row is a date range ("October – December 2026", "Since October 2026", "From January 2027") and the plan ("$9,100 · 50/30/20", or "$9,100 · $4,550 / $2,730 / $1,820" when split by amount). Pills: **This month**, **Showing** (the plan of a past month being viewed) or **Scheduled**. A row opens its start month.
+- A closing line: "Overview and Insights measure your spending against these amounts."
 
-## Design Decisions
+The month's plan, the plan list and the recurring read load independently: a failed plan list leaves the plan card usable and shows a short message.
 
-- Desktop now follows the stronger mobile summary-first model.
-- The raw income/configuration form is no longer the default desktop state.
-- "Budget basis" is used for the user-facing concept because this page sets the monthly amount the app plans against.
-- Editing is treated as a secondary action behind the single pencil action on the main budget card.
-- Helper cards are informational only; the right column explains and summarizes instead of duplicating edit actions from the main page.
-- Existing calculation logic and API payload behavior were preserved.
-- Month-aware API metadata is used to distinguish inherited budgets from exact month matches.
-- The read-only budget timeline uses backend-resolved amounts instead of recalculating category totals on the client.
-- Timeline cards use the selected month badge to connect the top summary to the active budget version.
-- The mobile allocation summary keeps the allocation bar, then switches the three targets into stacked label/value rows to avoid cramped cards on narrow screens.
-- The visual direction remains a modern financial notebook: calm surfaces, compact settings-style hierarchy, subtle borders, and restrained copy.
+## Edit sheet
 
-## iOS Home Screen QA Checklist
+`_components/edit-sheet.tsx`, a `ResponsiveDialog` named **Edit budget** (a tray on phones, a centred dialog on desktop). Opening it resets the fields to the saved plan.
 
-- Open Settings -> Budget from the iOS Home Screen web app.
-- Repeat the core checks in mobile Safari.
-- Check light mode and dark mode.
-- Confirm bottom navigation clears the home indicator.
-- Confirm page content can scroll to the bottom and the allocation card is not hidden behind bottom navigation.
-- Confirm previous and next month controls remain tappable.
-- Confirm inherited month copy uses `Using your [month] budget.`
-- Confirm exact-match month copy uses `Editing your [month] budget.`
-- Open Edit Budget and confirm the tray handle, close button, and footer are visible.
-- Toggle Monthly / Hourly for main income.
-- Focus amount inputs with the software keyboard open.
-- Change extra income controls and inputs.
-- Edit allocation fields.
-- Confirm the Preview section updates while editing.
-- Confirm the tray scrolls to the bottom.
-- Confirm no fields are hidden behind the sticky footer.
-- Save changes.
-- Change the selected month and confirm inherited/exact budget copy updates.
-- Confirm the selected-month status copy uses the exact, inherited, and empty-month phrasing above.
-- Confirm the selected-month save-impact copy matches whether the month is exact or inherited and whether a future version exists.
-- Confirm the Budget Timeline loads independently from the selected month resolution.
-- Confirm the Budget Timeline shows the correct apply range and resolved amounts.
-- Confirm the active timeline version gets an `Applied to [month]` badge.
-- Confirm a timeline failure still leaves the selected budget view usable.
-- Save an inherited month and confirm the CTA includes the selected month.
-- Cancel without saving.
-- Return to Settings with the back button.
+- **Income**: `IncomeBreakdownForm` (monthly or hourly main pay, optional extra income).
+- **Split**: `BudgetAllocationForm` (By Percentage or By Amount, with its own total line). Percent must add up to 100%; amounts must add up to income.
+- **Starts**: radio choices for the month shown and the month after it, never more than one month past the current month. Each says what happens to the plans around it, for example "Replaces your October plan from December. Your January 2027 change still happens.", "Replaces the change you scheduled for January. December 2026 keeps its current plan.", "Updates the plan that starts in October." or "Your first plan."
+- Footer: Cancel and **Save · starts [month]**. When Save is disabled, a line above it says why: "Enter your income to save", "The split must add up to 100% to save", "The split must add up to your income to save" or "No changes to save". Saving the same plan is allowed when it starts a new plan (a month that inherits one, or the next month).
+
+Saving sends `effective_month` = the chosen start month; a plan that already starts that month is updated, otherwise a new one is created. The page then reloads the month and the Changes list and says "Budget saved" (or "Budget saved · starts January 2027").
+
+## Helpers and tests
+
+- `lib/domain/financial/budget-plan.ts`: Changes rows, date ranges, the next-change line, Starts choices and their sentences, the Save label, the income-sources and recurring lines. Calculation rules stay in `lib/income-breakdown.ts` (a month is 52 ÷ 12 weeks) and `lib/budget-allocation.ts`.
+- `npm run test:budget-plan` checks those helpers.
+- `tests/e2e/budget.spec.ts` (in `test:e2e:ui`): first plan from the empty state, scheduling next month and opening it, a dollar split that doesn't add up, and the recurring line.

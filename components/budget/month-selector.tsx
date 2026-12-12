@@ -14,12 +14,14 @@ interface MonthSelectorProps {
   currentMonth: string // Format: "2024-03"
   onChange: (month: string) => void
   allowFuture?: boolean
+  /** The latest month the forward arrow reaches; defaults to this month unless `allowFuture`. */
+  maxMonth?: string
 }
 
-export function MonthSelector({ currentMonth, onChange, allowFuture = false }: MonthSelectorProps) {
-  const currentMonthKey = getCurrentMonthKey()
+export function MonthSelector({ currentMonth, onChange, allowFuture = false, maxMonth }: MonthSelectorProps) {
+  const lastMonth = maxMonth ?? getCurrentMonthKey()
   const nextMonth = getNextMonthKey(currentMonth)
-  const canGoForward = allowFuture || compareMonthKeys(nextMonth, currentMonthKey) <= 0
+  const canGoForward = (allowFuture && !maxMonth) || compareMonthKeys(nextMonth, lastMonth) <= 0
   const monthLabel = formatMonthLabel(currentMonth) ?? currentMonth
 
   return (

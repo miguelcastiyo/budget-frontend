@@ -2,33 +2,24 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Pencil } from "lucide-react"
+import { ChevronLeft } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { BottomNav } from "@/components/layout/bottom-nav"
-import { BudgetAllocationForm } from "@/components/budget/budget-allocation-form"
-import { IncomeBreakdownForm } from "@/components/budget/income-breakdown-form"
 import { MonthSelector } from "@/components/budget/month-selector"
-import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
-import { ApiError } from "@/lib/api/client"
-import type { BudgetSettings, BudgetSettingsResolvedResponse, BudgetSettingsVersionItem } from "@/lib/domain/financial/app-types"
-import { formatMonthLabel, getCurrentMonthKey, isFutureMonth, parseMonthKey } from "@/lib/date-filters"
-import { formatCurrency } from "@/lib/formatters"
-import { cn } from "@/lib/utils"
-import { FinancialDomainError } from "@/lib/domain/financial/errors"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
-import { totalAmount, totalPercent, budgetSettingsPayload, defaultBudgetAllocationFormState, isBudgetAllocationValid, type BudgetAllocationFormState } from "@/lib/budget-allocation"
+import { ApiError } from "@/lib/api/client"
+import type { BudgetSettings, BudgetSettingsResolvedResponse, BudgetSettingsVersionItem, RecurringExpensesResponse } from "@/lib/domain/financial/app-types"
+import { FinancialDomainError } from "@/lib/domain/financial/errors"
+import { changeRows, longMonth, nextChangeLine, startOptions as buildStartOptions } from "@/lib/domain/financial/budget-plan"
+import { compareMonthKeys, getCurrentMonthKey, getNextMonthKey, parseMonthKey } from "@/lib/date-filters"
+import { budgetSettingsPayload, defaultBudgetAllocationFormState, isBudgetAllocationValid, type BudgetAllocationFormState } from "@/lib/budget-allocation"
 import { calculateMonthlyIncome, defaultIncomeFormState, isIncomeFormValid, type IncomeFormState } from "@/lib/income-breakdown"
-import {
-  createBudgetFormState,
-  getAllocationPercent,
-  getAllocationTarget,
-  getPercentAllocationSummary,
-  getPrimaryIncomeAmount,
-  serializeBudgetFormState,
-} from "@/lib/budget-form"
+import { createBudgetFormState, serializeBudgetFormState, type AllocationKey } from "@/lib/budget-form"
+import { recurringMonthView } from "@/app/recurring/_lib/recurring-view"
+import { PlanCard } from "./_components/plan-card"
+import { ChangesList, EmptyPlan, RolloverCard } from "./_components/budget-cards"
+import { BudgetEditSheet } from "./_components/edit-sheet"
 
 export default function BudgetSettingsPage() {
   const financialAuthority = useFinancialAuthority()
@@ -36,24 +27,25 @@ export default function BudgetSettingsPage() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const requestedMonth = searchParams.get("month")
-  const currentMonthKey = getCurrentMonthKey()
-  const initialMonth = useMemo(
+  const currentMonth = getCurrentMonthKey()
+  // The page reaches one month ahead, so a change scheduled for next month can be opened.
+  const lastMonth = getNextMonthKey(currentMonth)
+  const selectedMonth = useMemo(
     () => (
-      requestedMonth && parseMonthKey(requestedMonth) && !isFutureMonth(requestedMonth)
+      requestedMonth && parseMonthKey(requestedMonth) && compareMonthKeys(requestedMonth, lastMonth) <= 0
         ? requestedMonth
-        : currentMonthKey
+        : currentMonth
     ),
-    [currentMonthKey, requestedMonth]
+    [currentMonth, lastMonth, requestedMonth]
   )
-  const selectedMonth = initialMonth
   const shouldAutoOpenEditor = searchParams.get("edit") === "1"
   const [incomeForm, setIncomeForm] = useState<IncomeFormState>(defaultIncomeFormState)
   const [allocationForm, setAllocationForm] = useState<BudgetAllocationFormState>(defaultBudgetAllocationFormState)
   const [missingBudget, setMissingBudget] = useState(false)
   const [budgetResolution, setBudgetResolution] = useState<BudgetSettingsResolvedResponse | null>(null)
   const [budgetVersions, setBudgetVersions] = useState<BudgetSettingsVersionItem[]>([])
+  const [recurringCents, setRecurringCents] = useState<Record<AllocationKey, number> | null>(null)
   const [isBudgetLoading, setIsBudgetLoading] = useState(true)
-  const [isVersionsLoading, setIsVersionsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [budgetError, setBudgetError] = useState<string | null>(null)
   const [versionsError, setVersionsError] = useState<string | null>(null)
@@ -61,111 +53,27 @@ export default function BudgetSettingsPage() {
   const [success, setSuccess] = useState<string | null>(null)
   const [loadedPayloadKey, setLoadedPayloadKey] = useState<string | null>(null)
   const [showBudgetEditor, setShowBudgetEditor] = useState(false)
+  const [startMonth, setStartMonth] = useState(selectedMonth)
+  const [reloadKey, setReloadKey] = useState(0)
   const autoOpenedEditRef = useRef(false)
 
   useEffect(() => {
-    if (requestedMonth === initialMonth) {
-      return
-    }
-
+    if (requestedMonth === selectedMonth) return
     const nextSearchParams = new URLSearchParams(searchParams.toString())
-    nextSearchParams.set("month", initialMonth)
+    nextSearchParams.set("month", selectedMonth)
     const nextQuery = nextSearchParams.toString()
-    const currentQuery = searchParams.toString()
-
-    if (nextQuery !== currentQuery) {
+    if (nextQuery !== searchParams.toString()) {
       router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname)
     }
-  }, [initialMonth, pathname, requestedMonth, router, searchParams])
+  }, [selectedMonth, pathname, requestedMonth, router, searchParams])
 
   const handleSelectedMonthChange = (month: string) => {
     if (month === selectedMonth) return
     setIsBudgetLoading(true)
     const nextSearchParams = new URLSearchParams(searchParams.toString())
     nextSearchParams.set("month", month)
-    const nextQuery = nextSearchParams.toString()
-    router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname)
+    router.replace(`${pathname}?${nextSearchParams.toString()}`)
   }
-
-  useEffect(() => {
-    let cancelled = false
-
-    const loadBudgetSettings = async () => {
-      setIsBudgetLoading(true)
-      setIsVersionsLoading(true)
-      setBudgetError(null)
-      setVersionsError(null)
-      setSaveError(null)
-      setSuccess(null)
-      setBudgetResolution(null)
-      setMissingBudget(false)
-      setBudgetVersions([])
-      setIncomeForm(defaultIncomeFormState)
-      setAllocationForm(defaultBudgetAllocationFormState)
-      setLoadedPayloadKey(null)
-      const [budgetResult, versionsResult] = await Promise.allSettled([financialAuthority.getBudgetResolution(selectedMonth), financialAuthority.getBudgetVersions()])
-
-      if (cancelled) {
-        return
-      }
-
-      if (budgetResult.status === "fulfilled") {
-        setBudgetResolution(budgetResult.value)
-        hydrateForm(budgetResult.value.settings)
-      } else if (budgetResult.reason instanceof FinancialDomainError && budgetResult.reason.code === "REFERENCE_NOT_FOUND") {
-        setMissingBudget(true)
-        setLoadedPayloadKey(serializeBudgetFormState(defaultIncomeFormState, defaultBudgetAllocationFormState))
-      } else {
-        setBudgetError(
-          budgetResult.reason instanceof ApiError
-            ? budgetResult.reason.error.message
-            : "Unable to load budget settings"
-        )
-      }
-
-      if (versionsResult.status === "fulfilled") {
-        setBudgetVersions(versionsResult.value.items)
-      } else {
-        setVersionsError(
-          versionsResult.reason instanceof ApiError
-            ? versionsResult.reason.error.message
-            : "Unable to load budget versions"
-        )
-      }
-
-
-      if (cancelled) {
-        return
-      }
-
-      setIsBudgetLoading(false)
-      setIsVersionsLoading(false)
-    }
-
-    void loadBudgetSettings()
-
-    return () => {
-      cancelled = true
-    }
-  }, [financialAuthority, initialMonth])
-
-  useEffect(() => {
-    if (!shouldAutoOpenEditor) {
-      autoOpenedEditRef.current = false
-      return
-    }
-    if (autoOpenedEditRef.current || isBudgetLoading || (budgetResolution === null && !missingBudget) || budgetError !== null) {
-      return
-    }
-
-    autoOpenedEditRef.current = true
-    setShowBudgetEditor(true)
-
-    const nextSearchParams = new URLSearchParams(searchParams.toString())
-    nextSearchParams.delete("edit")
-    const nextQuery = nextSearchParams.toString()
-    router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname)
-  }, [budgetError, budgetResolution, missingBudget, isBudgetLoading, pathname, router, searchParams, shouldAutoOpenEditor])
 
   const hydrateForm = (settings: BudgetSettings) => {
     const nextState = createBudgetFormState(settings)
@@ -174,80 +82,115 @@ export default function BudgetSettingsPage() {
     setLoadedPayloadKey(serializeBudgetFormState(nextState.incomeForm, nextState.allocationForm))
   }
 
+  const resetToStart = () => {
+    setIncomeForm(defaultIncomeFormState)
+    setAllocationForm(defaultBudgetAllocationFormState)
+    setLoadedPayloadKey(serializeBudgetFormState(defaultIncomeFormState, defaultBudgetAllocationFormState))
+  }
+
+  useEffect(() => {
+    let cancelled = false
+
+    const load = async () => {
+      setIsBudgetLoading(true)
+      setBudgetError(null)
+      setVersionsError(null)
+      setBudgetResolution(null)
+      setMissingBudget(false)
+      setRecurringCents(null)
+      const [budgetResult, versionsResult, recurringResult] = await Promise.allSettled([
+        Promise.resolve().then(() => financialAuthority.getBudgetResolution(selectedMonth) as Promise<BudgetSettingsResolvedResponse>),
+        Promise.resolve().then(() => financialAuthority.getBudgetVersions()),
+        Promise.resolve().then(() => financialAuthority.getRecurringExpenses(selectedMonth) as Promise<RecurringExpensesResponse>),
+      ])
+      if (cancelled) return
+
+      if (budgetResult.status === "fulfilled") {
+        setBudgetResolution(budgetResult.value)
+        hydrateForm(budgetResult.value.settings)
+      } else if (budgetResult.reason instanceof FinancialDomainError && budgetResult.reason.code === "REFERENCE_NOT_FOUND") {
+        setMissingBudget(true)
+        resetToStart()
+      } else {
+        setBudgetError(budgetResult.reason instanceof ApiError ? budgetResult.reason.error.message : "Unable to load budget settings")
+      }
+
+      if (versionsResult.status === "fulfilled") {
+        setBudgetVersions(versionsResult.value.items)
+      } else {
+        setBudgetVersions([])
+        setVersionsError(versionsResult.reason instanceof ApiError ? versionsResult.reason.error.message : "Unable to load earlier changes")
+      }
+
+      setRecurringCents(recurringResult.status === "fulfilled"
+        ? recurringMonthView(recurringResult.value.items, selectedMonth).byCategory
+        : null)
+      setIsBudgetLoading(false)
+    }
+
+    void load()
+    return () => { cancelled = true }
+  }, [financialAuthority, selectedMonth, reloadKey])
+
+  const openEditor = () => {
+    if (budgetResolution) hydrateForm(budgetResolution.settings)
+    else resetToStart()
+    setStartMonth(selectedMonth)
+    setSaveError(null)
+    setShowBudgetEditor(true)
+  }
+
+  useEffect(() => {
+    if (!shouldAutoOpenEditor) {
+      autoOpenedEditRef.current = false
+      return
+    }
+    if (autoOpenedEditRef.current || isBudgetLoading || (budgetResolution === null && !missingBudget) || budgetError !== null) return
+    autoOpenedEditRef.current = true
+    setStartMonth(selectedMonth)
+    setShowBudgetEditor(true)
+    const nextSearchParams = new URLSearchParams(searchParams.toString())
+    nextSearchParams.delete("edit")
+    const nextQuery = nextSearchParams.toString()
+    router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname)
+  }, [budgetError, budgetResolution, missingBudget, isBudgetLoading, pathname, router, searchParams, selectedMonth, shouldAutoOpenEditor])
+
   const income = calculateMonthlyIncome(incomeForm)
   const hasValidIncome = isIncomeFormValid(incomeForm)
   const hasValidAllocation = isBudgetAllocationValid(allocationForm, income)
-  const currentPayloadKey = useMemo(
-    () => serializeBudgetFormState(incomeForm, allocationForm),
-    [incomeForm, allocationForm]
-  )
+  const currentPayloadKey = useMemo(() => serializeBudgetFormState(incomeForm, allocationForm), [incomeForm, allocationForm])
   const hasBudgetChanges = loadedPayloadKey !== null && currentPayloadKey !== loadedPayloadKey
-  const canCreateInheritedVersion = missingBudget || (budgetResolution !== null && !budgetResolution.is_exact_match)
-  const selectedMonthLabel = formatMonthLabel(selectedMonth) ?? selectedMonth
-  const resolvedMonthLabel = budgetResolution?.resolved_effective_month
-    ? formatMonthLabel(budgetResolution.resolved_effective_month) ?? budgetResolution.resolved_effective_month
-    : null
-  const isLoading = isBudgetLoading
-  const canSaveBudget =
-    !isBudgetLoading &&
-    !isSaving &&
-    (budgetResolution !== null || missingBudget) &&
-    hasValidIncome &&
-    hasValidAllocation &&
-    (hasBudgetChanges || canCreateInheritedVersion)
-  const saveLabel = isSaving
-    ? "Saving..."
-    : budgetResolution === null && !missingBudget
-      ? "Loading budget"
-      : !hasValidIncome || !hasValidAllocation
-      ? "Fix issues before saving"
-      : canCreateInheritedVersion
-        ? `Save Budget Starting ${selectedMonthLabel}`
-        : hasBudgetChanges
-          ? `Update ${selectedMonthLabel} Budget`
-        : "Saved"
-  const budgetStatusCopy = getBudgetStatusCopy(
-    selectedMonthLabel,
-    resolvedMonthLabel,
-    budgetResolution,
-    isBudgetLoading,
-    budgetError
+  const startChoices = useMemo(
+    () => buildStartOptions(budgetVersions, selectedMonth, currentMonth),
+    [budgetVersions, selectedMonth, currentMonth]
   )
+  const chosenStart = startChoices.find((option) => option.month === startMonth) ?? startChoices[0]
+  // Saving the same plan over a plan that already starts in that month changes nothing.
+  const startsNewPlan = chosenStart
+    ? !chosenStart.replacesExact && !(chosenStart.month === selectedMonth && budgetResolution?.is_exact_match)
+    : false
+  const isReady = !isBudgetLoading && (budgetResolution !== null || missingBudget)
+  const canSaveBudget = isReady && !isSaving && hasValidIncome && hasValidAllocation && (hasBudgetChanges || startsNewPlan)
+  const disabledReason = !isReady
+    ? null
+    : !hasValidIncome
+      ? "Enter your income to save"
+      : !hasValidAllocation
+        ? (allocationForm.allocationMode === "percent" ? "The split must add up to 100% to save" : "The split must add up to your income to save")
+        : !hasBudgetChanges && !startsNewPlan
+          ? "No changes to save"
+          : null
 
   const handleSave = async () => {
+    const start = chosenStart?.month ?? selectedMonth
     setIsSaving(true)
     setSaveError(null)
     setSuccess(null)
-
     try {
-      const payload = {
-        effective_month: selectedMonth,
-        ...budgetSettingsPayload(incomeForm, allocationForm),
-      }
-      await financialAuthority.saveBudget(selectedMonth, payload)
-      const response = payload as BudgetSettings
-
-      hydrateForm(response)
-      setMissingBudget(false)
-      setBudgetResolution({
-        requested_month: selectedMonth,
-        resolved_effective_month: selectedMonth,
-        is_exact_match: true,
-        settings: response,
-      })
-      try {
-        const versions = await financialAuthority.getBudgetVersions()
-        setBudgetVersions(versions.items)
-        setVersionsError(null)
-      } catch (versionsErr) {
-        setVersionsError(
-          versionsErr instanceof ApiError
-            ? versionsErr.error.message
-            : "Unable to refresh budget versions"
-        )
-      }
-      setSuccess("Budget saved")
+      await financialAuthority.saveBudget(start, { effective_month: start, ...budgetSettingsPayload(incomeForm, allocationForm) })
+      setSuccess(start === selectedMonth ? "Budget saved" : `Budget saved · starts ${longMonth(start)}`)
       setShowBudgetEditor(false)
+      setReloadKey((key) => key + 1)
     } catch (err) {
       setSaveError(err instanceof ApiError ? err.error.message : "Unable to save budget")
     } finally {
@@ -255,499 +198,71 @@ export default function BudgetSettingsPage() {
     }
   }
 
-  const saveBudgetButton = (
-    <Button
-      className={cn(
-        "h-12 w-full rounded-xl disabled:opacity-100",
-        canSaveBudget
-          ? "shadow-sm"
-          : "bg-muted text-muted-foreground hover:bg-muted"
-      )}
-      onClick={() => void handleSave()}
-      disabled={!canSaveBudget}
-    >
-      {saveLabel}
-    </Button>
-  )
-
-  const budgetEditor = (idPrefix: string, showInlineSave = true) => (
-    <div className="space-y-4 sm:space-y-5">
-      <section className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
-        <div className="mb-4 sm:mb-5">
-          <h2 className="font-semibold">Budget for {selectedMonthLabel}</h2>
-          <BudgetStatusCopy copy={budgetStatusCopy} className="mt-1" />
-        </div>
-        <IncomeBreakdownForm
-          value={incomeForm}
-          onChange={setIncomeForm}
-          disabled={isLoading || isSaving}
-          idPrefix={`${idPrefix}-income`}
-        />
-      </section>
-
-      <section className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
-        <div className="mb-4 sm:mb-5">
-          <h2 className="font-semibold">Allocation</h2>
-        </div>
-        <BudgetAllocationForm
-          value={allocationForm}
-          income={income}
-          onChange={setAllocationForm}
-          disabled={isLoading || isSaving}
-        />
-
-        {showInlineSave && <div className="mt-4">{saveBudgetButton}</div>}
-      </section>
-
-      <section className="rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
-        <div className="mb-4">
-          <h2 className="font-semibold">Preview</h2>
-        </div>
-        <BudgetAllocationSummary allocationForm={allocationForm} income={income} />
-      </section>
-
-      <p className="px-4 text-center text-sm text-muted-foreground">
-        The 50/30/20 rule suggests allocating 50% to needs, 30% to wants, and 20% to savings and debt repayment.
-      </p>
-    </div>
-  )
+  const monthLabel = longMonth(selectedMonth)
+  const rows = changeRows(budgetVersions, selectedMonth, currentMonth)
 
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
-      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl pt-safe-header">
-        <div className="mx-auto flex max-w-lg items-center gap-3 px-4 py-3 sm:gap-4 sm:px-5 sm:py-4 lg:max-w-6xl lg:px-8">
-          <Link href="/settings">
-            <Button variant="ghost" size="icon" className="rounded-full" aria-label="Back to settings">
-              <ArrowLeft className="h-5 w-5" />
+      <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8">
+        <div className="space-y-1">
+          <Link href="/settings" className="-ml-2 inline-flex" tabIndex={-1}>
+            <Button variant="ghost" aria-label="Back to settings" className="h-11 gap-0.5 rounded-full px-2 pr-3 text-[15px] font-normal text-muted-foreground hover:text-foreground">
+              <ChevronLeft className="size-5" aria-hidden="true" />Settings
             </Button>
           </Link>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-bold">Budget</h1>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">Budget</h1>
+            <MonthSelector currentMonth={selectedMonth} onChange={handleSelectedMonthChange} maxMonth={lastMonth} />
           </div>
         </div>
-      </header>
 
-      <main className="mx-auto max-w-lg space-y-3 px-4 pt-3 sm:space-y-4 sm:px-5 sm:pt-5 lg:max-w-6xl lg:px-8 lg:pb-0 lg:pt-8">
-        {budgetError && <p className="text-sm text-destructive">{budgetError}</p>}
-        {versionsError && <p className="text-sm text-muted-foreground">{versionsError}</p>}
-        {saveError && <p className="text-sm text-destructive">{saveError}</p>}
-        {success && <p className="text-sm text-success">{success}</p>}
+        {success && <p role="status" className="px-1 text-sm text-success">{success}</p>}
+        {budgetError && <p role="alert" className="px-1 text-sm text-destructive">{budgetError}</p>}
 
-        <section className="rounded-2xl border border-border/60 bg-card px-3 py-3 shadow-sm sm:p-5">
-          <MonthSelector currentMonth={initialMonth} onChange={handleSelectedMonthChange} />
-          <BudgetStatusCopy copy={budgetStatusCopy} className="mx-auto mt-2 max-w-sm text-center sm:mt-3" />
-        </section>
-
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
-          <div className="space-y-3 sm:space-y-4">
-            <BudgetSummaryCard
-              income={income}
-              isLoading={isBudgetLoading}
-              error={budgetError}
-              onEdit={() => setShowBudgetEditor(true)}
+        {isBudgetLoading ? (
+          <div aria-busy="true" aria-label="Loading budget" className="h-[420px] animate-pulse rounded-2xl border border-border/70 bg-card" />
+        ) : budgetResolution ? (
+          <>
+            <PlanCard
+              settings={budgetResolution.settings}
+              sinceMonth={budgetResolution.resolved_effective_month?.slice(0, 7) ?? null}
+              nextChange={nextChangeLine(budgetVersions, selectedMonth)}
+              recurringCents={recurringCents}
+              onEdit={openEditor}
             />
-            {!isBudgetLoading && !budgetError && budgetResolution?.rollover_in ? (
-              <RolloverInCard rolloverIn={budgetResolution.rollover_in} />
-            ) : null}
-            <BudgetAllocationCard
-              allocationForm={allocationForm}
-              income={income}
-              isLoading={isBudgetLoading}
-              error={budgetError}
-            />
-          </div>
+            {budgetResolution.rollover_in ? <RolloverCard rolloverIn={budgetResolution.rollover_in} /> : null}
+          </>
+        ) : missingBudget ? (
+          <EmptyPlan monthLabel={monthLabel} onSetUp={openEditor} />
+        ) : null}
 
-          <aside className="space-y-4">
-            <BudgetUsageCard />
-            <BudgetDetailsCard
-              incomeForm={incomeForm}
-              allocationForm={allocationForm}
-              income={income}
-              isLoading={isBudgetLoading}
-              error={budgetError}
-            />
-          </aside>
-        </div>
+        {!isBudgetLoading && <ChangesList rows={rows} />}
+        {versionsError && <p className="px-1 text-sm text-muted-foreground">{versionsError}</p>}
 
-        <BudgetTimelineCard
-          items={budgetVersions}
-          isLoading={isVersionsLoading}
-          error={versionsError}
-        />
+        {budgetResolution && (
+          <p className="px-1 text-center text-xs text-muted-foreground">Overview and Insights measure your spending against these amounts.</p>
+        )}
       </main>
 
-      <ResponsiveDialog
+      <BudgetEditSheet
         open={showBudgetEditor}
-        onOpenChange={(open) => { if (!isSaving) setShowBudgetEditor(open) }}
-        closeDisabled={isSaving}
-        title="Edit Budget"
-        description="Update your monthly budget basis and category targets."
-        desktopClassName="sm:w-[min(calc(100dvw-2rem),42rem)] sm:max-w-[42rem]"
-        contentClassName="sm:max-h-[min(90dvh,44rem)]"
-        bodyClassName="px-4 pb-28 pt-4 sm:px-6 sm:pb-24 sm:pt-5"
-        footer={
-          <div className="flex gap-2">
-            <Button
-              variant="ghost"
-              className="h-12 flex-1 rounded-xl"
-              onClick={() => setShowBudgetEditor(false)}
-              disabled={isSaving}
-            >
-              Cancel
-            </Button>
-            <div className="flex-1">{saveBudgetButton}</div>
-          </div>
-        }
-      >
-        {budgetEditor("settings-edit", false)}
-      </ResponsiveDialog>
+        onOpenChange={setShowBudgetEditor}
+        isSaving={isSaving}
+        incomeForm={incomeForm}
+        onIncomeChange={setIncomeForm}
+        allocationForm={allocationForm}
+        onAllocationChange={setAllocationForm}
+        income={income}
+        startOptions={startChoices}
+        startMonth={chosenStart?.month ?? selectedMonth}
+        onStartMonthChange={setStartMonth}
+        canSave={canSaveBudget}
+        disabledReason={disabledReason}
+        error={saveError}
+        onSave={() => void handleSave()}
+      />
 
       <BottomNav />
-    </div>
-  )
-}
-
-function BudgetStatusCopy({
-  copy,
-  className,
-}: {
-  copy: { current: string; consequence: string }
-  className?: string
-}) {
-  return (
-    <div className={cn("space-y-0.5 text-sm leading-5 text-muted-foreground", className)}>
-      <p className="font-medium text-foreground/85">{copy.current}</p>
-      <p>{copy.consequence}</p>
-    </div>
-  )
-}
-
-function getBudgetStatusCopy(
-  selectedMonthLabel: string,
-  resolvedMonthLabel: string | null,
-  budgetResolution: BudgetSettingsResolvedResponse | null,
-  isBudgetLoading: boolean,
-  budgetError: string | null
-) {
-  if (budgetError) {
-    return {
-      current: "Unable to load the selected month.",
-      consequence: "Choose another month or try again after the request succeeds.",
-    }
-  }
-
-  if (isBudgetLoading && budgetResolution === null) {
-    return {
-      current: `Loading budget for ${selectedMonthLabel}.`,
-      consequence: "Targets will update after this month loads.",
-    }
-  }
-
-  if (budgetResolution?.resolved_effective_month) {
-    if (budgetResolution.is_exact_match) {
-      return {
-        current: `This is an exact budget for ${selectedMonthLabel}.`,
-        consequence: `Editing this month will keep its budget in place unless you change the month.`,
-      }
-    }
-
-    return {
-      current: `This month is using the budget from ${resolvedMonthLabel ?? selectedMonthLabel}.`,
-      consequence: `Editing this month will create a new budget starting ${selectedMonthLabel}.`,
-    }
-  }
-
-  return {
-    current: "No budget has been created for this month yet.",
-    consequence: `Editing this month will create a new budget starting ${selectedMonthLabel}.`,
-  }
-}
-
-function BudgetSummaryCard({
-  income,
-  isLoading,
-  error,
-  onEdit,
-}: {
-  income: number
-  isLoading: boolean
-  error: string | null
-  onEdit: () => void
-}) {
-  return (
-    <Card className="border-0 p-4 shadow-sm sm:p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-muted-foreground">Monthly budget basis</p>
-          <p className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            {isLoading || error ? "--" : formatCurrency(income)}
-            {!isLoading && error === null && <span className="text-base font-medium text-muted-foreground"> / month</span>}
-          </p>
-          {error && <p className="mt-1 text-sm text-muted-foreground">This month could not be loaded.</p>}
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="-mr-2 -mt-2 rounded-full text-muted-foreground hover:text-foreground"
-          onClick={onEdit}
-          disabled={isLoading || error !== null}
-          aria-label="Edit budget"
-        >
-          <Pencil className="h-4 w-4" />
-        </Button>
-      </div>
-    </Card>
-  )
-}
-
-/** Money a closeout rolled into this month: added on top of the budget above, not part of it. */
-function RolloverInCard({ rolloverIn }: { rolloverIn: NonNullable<BudgetSettingsResolvedResponse["rollover_in"]> }) {
-  const parts = (["needs", "wants", "savings"] as const)
-    .filter((category) => Number(rolloverIn[category]) > 0)
-    .map((category) => `${formatCurrency(Number(rolloverIn[category]))} to ${category[0].toUpperCase()}${category.slice(1)}`)
-  return (
-    <Card className="border-0 p-4 shadow-sm sm:p-5" role="note" aria-label="Rolled over">
-      <p className="text-sm font-medium text-muted-foreground">Rolled over from {formatMonthLabel(rolloverIn.from_month) ?? rolloverIn.from_month}</p>
-      <p className="mt-1 text-lg font-semibold">+{formatCurrency(Number(rolloverIn.total))}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{parts.join(", ")}. Added on top of this month&apos;s budget; reopening that month takes it back out.</p>
-    </Card>
-  )
-}
-
-function BudgetAllocationCard({
-  allocationForm,
-  income,
-  isLoading,
-  error,
-}: {
-  allocationForm: BudgetAllocationFormState
-  income: number
-  isLoading: boolean
-  error: string | null
-}) {
-  return (
-    <Card className="border-0 p-4 shadow-sm sm:p-5">
-      <div className="mb-3 sm:mb-4">
-        <h2 className="font-semibold">Budget allocation</h2>
-      </div>
-      {error ? (
-        <p className="text-sm text-muted-foreground">Budget details are unavailable until the selected month loads.</p>
-      ) : isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading allocation targets.</p>
-      ) : (
-        <BudgetAllocationSummary allocationForm={allocationForm} income={income} />
-      )}
-    </Card>
-  )
-}
-
-function BudgetUsageCard() {
-  return (
-    <Card className="border-0 p-5 shadow-sm">
-      <h2 className="text-sm font-semibold">How this budget is used</h2>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        Your monthly budget powers dashboard targets, spending progress, and insights. Changes apply from the selected month forward until another budget starts.
-      </p>
-    </Card>
-  )
-}
-
-function BudgetDetailsCard({
-  incomeForm,
-  allocationForm,
-  income,
-  isLoading,
-  error,
-}: {
-  incomeForm: IncomeFormState
-  allocationForm: BudgetAllocationFormState
-  income: number
-  isLoading: boolean
-  error: string | null
-}) {
-  const primaryIncome = getPrimaryIncomeAmount(incomeForm)
-  const extraIncome = income - primaryIncome
-  const allocationDetail = allocationForm.allocationMode === "percent"
-    ? getPercentAllocationSummary(allocationForm)
-    : "By amount"
-
-  return (
-    <Card className="border-0 p-5 shadow-sm">
-      <h2 className="text-sm font-semibold">Budget details</h2>
-      {error ? (
-        <p className="mt-4 text-sm text-muted-foreground">Load the selected month to view budget details.</p>
-      ) : isLoading ? (
-        <p className="mt-4 text-sm text-muted-foreground">Loading budget details.</p>
-      ) : (
-        <div className="mt-4 space-y-3 text-sm">
-          <DetailRow label="Budget basis" value={incomeForm.incomeSourceType === "monthly" ? "Monthly" : "Hourly"} />
-          <DetailRow label="Main income" value={formatCurrency(primaryIncome)} />
-          <DetailRow label="Extra income" value={incomeForm.sideIncomeType === "none" ? "None" : formatCurrency(extraIncome)} />
-          <DetailRow label="Allocation" value={allocationDetail} />
-        </div>
-      )}
-    </Card>
-  )
-}
-
-function BudgetTimelineCard({
-  items,
-  isLoading,
-  error,
-}: {
-  items: BudgetSettingsVersionItem[]
-  isLoading: boolean
-  error: string | null
-}) {
-  return (
-    <Card className="border-0 p-4 shadow-sm sm:p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="font-semibold">Budget timeline</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Read-only history of budget versions and the months they cover.
-          </p>
-        </div>
-        <Badge variant="outline" className="rounded-full px-3 py-1 text-[11px] uppercase tracking-wide">
-          {isLoading ? "Loading" : `${items.length} versions`}
-        </Badge>
-      </div>
-
-      {error ? (
-        <p className="mt-4 text-sm text-muted-foreground">The timeline could not be loaded.</p>
-      ) : isLoading ? (
-        <p className="mt-4 text-sm text-muted-foreground">Loading budget versions.</p>
-      ) : items.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">No budget versions have been created yet.</p>
-      ) : (
-        <div className="mt-4 space-y-3">
-          {items.map((item) => (
-            <BudgetTimelineItem key={`${item.effective_month}-${item.created_at}`} item={item} />
-          ))}
-        </div>
-      )}
-    </Card>
-  )
-}
-
-function BudgetTimelineItem({ item }: { item: BudgetSettingsVersionItem }) {
-  const effectiveMonthLabel = formatMonthLabel(item.effective_month) ?? item.effective_month
-  const rangeLabel = formatBudgetVersionRange(item.applies_from_month, item.applies_until_month)
-  const allocationLabel = item.allocation_mode === "percent" ? "Percent" : "Amount"
-  const percentSplit =
-    item.allocation_mode === "percent" && item.needs_percent && item.wants_percent && item.savings_percent
-      ? `${Number(item.needs_percent).toFixed(0)} / ${Number(item.wants_percent).toFixed(0)} / ${Number(item.savings_percent).toFixed(0)}`
-      : null
-
-  return (
-    <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">{effectiveMonthLabel}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{rangeLabel}</p>
-        </div>
-        <Badge variant="outline" className="rounded-full px-3 py-1 text-[11px] uppercase tracking-wide">
-          {allocationLabel}
-        </Badge>
-      </div>
-
-      <div className="mt-3 space-y-2 text-sm">
-        <p className="text-muted-foreground">Income: {formatCurrency(item.monthly_income)}</p>
-        <p className="font-medium">
-          Needs {formatCurrency(item.resolved_amounts.needs)} · Wants {formatCurrency(item.resolved_amounts.wants)} · Savings{" "}
-          {formatCurrency(item.resolved_amounts.savings)}
-        </p>
-        {percentSplit && <p className="text-muted-foreground">Percent split: {percentSplit}</p>}
-      </div>
-    </div>
-  )
-}
-
-function formatBudgetVersionRange(appliesFromMonth: string, appliesUntilMonth: string | null) {
-  const fromLabel = formatMonthLabel(appliesFromMonth) ?? appliesFromMonth
-  if (appliesUntilMonth === null) {
-    return `${fromLabel} - Present`
-  }
-
-  const untilLabel = formatMonthLabel(appliesUntilMonth) ?? appliesUntilMonth
-  if (appliesFromMonth === appliesUntilMonth) {
-    return `Applies ${fromLabel} only`
-  }
-
-  return `${fromLabel} - ${untilLabel}`
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium">{value}</span>
-    </div>
-  )
-}
-
-function BudgetAllocationSummary({
-  allocationForm,
-  income,
-}: {
-  allocationForm: BudgetAllocationFormState
-  income: number
-}) {
-  const isPercentMode = allocationForm.allocationMode === "percent"
-  const needsPercent = getAllocationPercent(income, allocationForm, "needs")
-  const wantsPercent = getAllocationPercent(income, allocationForm, "wants")
-  const savingsPercent = getAllocationPercent(income, allocationForm, "savings")
-  const total = isPercentMode ? totalPercent(allocationForm) : totalAmount(allocationForm)
-  const segments = [
-    {
-      label: "Needs",
-      value: needsPercent,
-      target: formatCurrency(getAllocationTarget(income, allocationForm, "needs")),
-      className: "bg-needs",
-    },
-    {
-      label: "Wants",
-      value: wantsPercent,
-      target: formatCurrency(getAllocationTarget(income, allocationForm, "wants")),
-      className: "bg-wants",
-    },
-    {
-      label: "Savings",
-      value: savingsPercent,
-      target: formatCurrency(getAllocationTarget(income, allocationForm, "savings")),
-      className: "bg-savings",
-    },
-  ]
-  const barTotal = segments.reduce((sum, segment) => sum + segment.value, 0)
-
-  return (
-    <div className="mt-3 rounded-2xl border border-border/70 bg-muted/30 p-3 sm:mt-4">
-      <div className="flex h-3 overflow-hidden rounded-full bg-muted">
-        {segments.map((segment) => (
-          <div
-            key={segment.label}
-            className={cn(segment.className, "transition-all")}
-            style={{ width: `${barTotal > 0 ? (segment.value / barTotal) * 100 : 0}%` }}
-          />
-        ))}
-      </div>
-      <div className="mt-3 space-y-1.5 sm:grid sm:grid-cols-3 sm:gap-2 sm:space-y-0 sm:text-center">
-        {segments.map((segment) => (
-          <div key={segment.label} className="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-background/60 px-3 py-2 sm:block sm:p-2">
-            <div className="min-w-0">
-              <p className="truncate text-xs text-muted-foreground sm:text-[11px]">{segment.label}</p>
-              <p className="text-[11px] text-muted-foreground sm:hidden">target</p>
-            </div>
-            <div className="shrink-0 text-right sm:text-center">
-              <p className="text-sm font-semibold">{segment.target}</p>
-              <p className="hidden text-[11px] text-muted-foreground sm:block">target</p>
-            </div>
-          </div>
-        ))}
-      </div>
-      <p className="mt-2 text-center text-xs text-muted-foreground">
-        {isPercentMode ? `Total: ${total.toFixed(0)}%` : `Total: ${formatCurrency(total)}`}
-      </p>
     </div>
   )
 }

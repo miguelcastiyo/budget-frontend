@@ -15,6 +15,7 @@ const checks = [
   ["Recurring", "test:recurring"],
   ["Recurring commands", "test:recurring-commands"],
   ["Settings summary", "test:settings-summary"],
+  ["Budget plan", "test:budget-plan"],
   ["Pending rollout", "test:pending-rollout"],
   ["Review swipe", "test:review-swipe"],
   ["Review flow", "test:review-flow"],

@@ -10,8 +10,16 @@ function percentLabel(value: string | null | undefined): string | null {
   return String(Math.round(num * 100) / 100)
 }
 
+export interface BudgetSplitLike {
+  monthly_income: string
+  allocation_mode: BudgetSettings["allocation_mode"]
+  needs_percent?: string | null
+  wants_percent?: string | null
+  savings_percent?: string | null
+}
+
 /** "$9,100 · 50/30/20" in percent mode, "$9,100" in amount mode. */
-export function budgetSummary(settings: Pick<BudgetSettings, "monthly_income" | "allocation_mode" | "needs_percent" | "wants_percent" | "savings_percent">): string {
+export function budgetSummary(settings: BudgetSplitLike): string {
   const income = formatSavingsCurrency(settings.monthly_income)
   if (settings.allocation_mode !== "percent") return income
   const parts = [settings.needs_percent, settings.wants_percent, settings.savings_percent].map(percentLabel)
