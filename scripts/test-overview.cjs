@@ -96,6 +96,10 @@ assert.deepEqual(ended[1].headline, { amountCents: 20000, label: "short" })
 assert.equal(ended[1].isOver, false, "savings is never shown as over budget")
 assert.equal(view.budgetRows(overview(future), fmt)[0].note, null, "a future month has no notes")
 assert.deepEqual(view.budgetRows(overview(current, { categories: [category("wants", "0.00", "0.00")] }), fmt)[0].headline, { text: "No budget" })
+assert.equal(wants.rollover, null, "a row without a rollover has none")
+const rolledIn = view.budgetRows(overview(current, { categories: [{ ...category("wants", "1800.00", "100.00"), rollover_amount: "300.00", rollover_from_month: "2026-11" }] }), fmt)[0]
+assert.deepEqual(rolledIn.rollover, { amountCents: 30000, fromMonth: "2026-11" }, "a row carries the amount rolled in and where it came from")
+assert.equal(rolledIn.budgetCents, 180000, "the rollover is part of the row's budget")
 
 // To do: most urgent first, at most four, empty when there is nothing to do.
 const setupStatus = { budget_profile_complete: true, onboarding_dismissed: false, setup_tasks: [

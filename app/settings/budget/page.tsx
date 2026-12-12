@@ -346,6 +346,9 @@ export default function BudgetSettingsPage() {
               error={budgetError}
               onEdit={() => setShowBudgetEditor(true)}
             />
+            {!isBudgetLoading && !budgetError && budgetResolution?.rollover_in ? (
+              <RolloverInCard rolloverIn={budgetResolution.rollover_in} />
+            ) : null}
             <BudgetAllocationCard
               allocationForm={allocationForm}
               income={income}
@@ -493,6 +496,20 @@ function BudgetSummaryCard({
           <Pencil className="h-4 w-4" />
         </Button>
       </div>
+    </Card>
+  )
+}
+
+/** Money a closeout rolled into this month: added on top of the budget above, not part of it. */
+function RolloverInCard({ rolloverIn }: { rolloverIn: NonNullable<BudgetSettingsResolvedResponse["rollover_in"]> }) {
+  const parts = (["needs", "wants", "savings"] as const)
+    .filter((category) => Number(rolloverIn[category]) > 0)
+    .map((category) => `${formatCurrency(Number(rolloverIn[category]))} to ${category[0].toUpperCase()}${category.slice(1)}`)
+  return (
+    <Card className="border-0 p-4 shadow-sm sm:p-5" role="note" aria-label="Rolled over">
+      <p className="text-sm font-medium text-muted-foreground">Rolled over from {formatMonthLabel(rolloverIn.from_month) ?? rolloverIn.from_month}</p>
+      <p className="mt-1 text-lg font-semibold">+{formatCurrency(Number(rolloverIn.total))}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{parts.join(", ")}. Added on top of this month&apos;s budget; reopening that month takes it back out.</p>
     </Card>
   )
 }

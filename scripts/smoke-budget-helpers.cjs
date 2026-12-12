@@ -392,6 +392,8 @@ assertEqual(
 )
 assertEqual(monthCloseout.getAllocationTypeEffect("fund"), "Adds this to the fund's balance.", "fund allocations say they move money")
 assertEqual(monthCloseout.getAllocationTypeEffect("debt"), "Recorded on the closeout only. No money moves between funds.", "label allocations say they don't move money")
+assertEqual(monthCloseout.getAllocationTypeEffect("rollover", { targetMonthLabel: "January", category: "wants" }), "Adds this to January's Wants budget.", "rollover allocations say which budget they add to")
+assertEqual(monthCloseout.getAllocationTypeEffect("rollover"), "Adds this to next month's budget.", "rollover allocations without a budget yet still say what they do")
 assertEqual(monthCloseout.defaultCloseoutFundId(["fund_a", "fund_b"], "fund_b"), "fund_b", "closeout fund starts on the last fund used")
 assertEqual(monthCloseout.defaultCloseoutFundId(["fund_a", "fund_b"], "fund_gone"), "fund_a", "closeout fund falls back to the first active fund")
 assertEqual(monthCloseout.defaultCloseoutFundId([], "fund_b"), "", "closeout fund is empty without active funds")
@@ -465,6 +467,22 @@ assertDeepEqual(
     detailLine: "You finished the month under plan.",
   },
   "closed summary names the fund the surplus moved to"
+)
+assertDeepEqual(
+  monthCloseout.buildClosedSummary({
+    monthLabel: "June",
+    outcome: "under",
+    varianceCents: 31560,
+    allocatedCents: 31560,
+    unallocatedCents: 0,
+    allocations: [{ allocation_type: "rollover", target_month: "2026-07", category: "wants" }],
+  }),
+  {
+    title: "June is closed",
+    amountLine: "$315.60 rolled into July's Wants",
+    detailLine: "You finished the month under plan.",
+  },
+  "closed summary says which budget a rollover went to"
 )
 assertDeepEqual(
   monthCloseout.buildClosedSummary({

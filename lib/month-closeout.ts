@@ -1,4 +1,5 @@
 import { formatCurrencyCents } from "@/lib/formatters"
+import { formatMonthValue } from "@/lib/date-filters"
 import { parseDisplayMoneyCents } from "@/lib/domain/financial/money"
 import type { MonthCloseoutAllocation, MonthCloseoutAllocationType, MonthCloseoutComputed, MonthCloseoutResultType } from "@/lib/domain/financial/app-types"
 
@@ -298,7 +299,7 @@ export function buildClosedSummary({
   varianceCents: number
   allocatedCents: number
   unallocatedCents: number
-  allocations: (Pick<MonthCloseoutAllocation, "allocation_type"> & { fund_name?: string | null })[]
+  allocations: (Pick<MonthCloseoutAllocation, "allocation_type"> & { fund_name?: string | null; target_month?: string | null; category?: string | null })[]
 }): {
   title: string
   amountLine: string
@@ -308,6 +309,16 @@ export function buildClosedSummary({
 
   if (outcome === "under") {
     if (allocatedCents > 0) {
+      if (allocations.length === 1 && allocations[0].allocation_type === "rollover" && allocations[0].category && allocations[0].target_month) {
+        const target = formatMonthValue(allocations[0].target_month, { month: "long" }) ?? allocations[0].target_month
+        const category = allocations[0].category
+        return {
+          title,
+          amountLine: `${formatCurrencyCents(allocatedCents)} rolled into ${target}'s ${category[0].toUpperCase()}${category.slice(1)}`,
+          detailLine: "You finished the month under plan.",
+        }
+      }
+
       if (allocations.length === 1) {
         return {
           title,
@@ -355,14 +366,16 @@ export function closeoutConflictMessage(monthLabel: string): string {
 }
 
 /** Under each allocation in the closeout tray: what that choice does with the money, plainly. */
-export function getAllocationTypeEffect(type: MonthCloseoutAllocationType): string {
+export function getAllocationTypeEffect(type: MonthCloseoutAllocationType, rollover?: { targetMonthLabel: string; category: string }): string {
   switch (type) {
     case "fund":
       return "Adds this to the fund's balance."
     case "buffer":
       return "Stays unassigned in your accounts."
     case "rollover":
-      return "Recorded on the closeout. Next month's budget doesn't change yet."
+      return rollover?.category
+        ? `Adds this to ${rollover.targetMonthLabel}'s ${rollover.category[0].toUpperCase()}${rollover.category.slice(1)} budget.`
+        : "Adds this to next month's budget."
     default:
       return "Recorded on the closeout only. No money moves between funds."
   }

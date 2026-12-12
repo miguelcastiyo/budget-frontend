@@ -38,7 +38,7 @@ import {
 } from "@/lib/month-closeout"
 import { cn } from "@/lib/utils"
 import { readLastFund, rememberLastFund } from "@/components/budget/transaction-fund-field"
-import type { FundListItem, MonthCloseoutAllocation, MonthCloseoutAllocationInput, MonthCloseoutAllocationType, MonthCloseoutComputed, MonthCloseoutResponse, MonthCloseoutResultType, MonthCloseoutSaved } from "@/lib/domain/financial/app-types"
+import type { Category, FundListItem, MonthCloseoutAllocation, MonthCloseoutAllocationInput, MonthCloseoutAllocationType, MonthCloseoutComputed, MonthCloseoutResponse, MonthCloseoutResultType, MonthCloseoutSaved } from "@/lib/domain/financial/app-types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 
 export type MonthCloseoutTrayMode = "close" | "view" | "edit" | "review"
@@ -60,6 +60,8 @@ interface EditableAllocationRow {
   label: string
   amount: string
   target_month: string
+  /** Rollovers: the next month's budget the amount is added to. */
+  category: Category | ""
   notes: string
 }
 
@@ -108,6 +110,8 @@ function allocationToRow(allocation: MonthCloseoutAllocation): EditableAllocatio
     label: allocation.label ?? "",
     amount: allocation.amount,
     target_month: allocation.target_month ?? "",
+    // Rollovers saved before they named a budget start on Wants when edited.
+    category: allocation.category ?? (allocation.allocation_type === "rollover" ? "wants" : ""),
     notes: allocation.notes ?? "",
   }
 }
@@ -120,11 +124,12 @@ function createAllocationRow(month: string, type: MonthCloseoutAllocationType, a
     label: "",
     amount,
     target_month: type === "rollover" ? getNextMonthKey(month) : "",
+    category: type === "rollover" ? "wants" : "",
     notes: "",
   }
 }
 
-function buildPayloadAllocations(rows: EditableAllocationRow[]): MonthCloseoutAllocationInput[] {
+function buildPayloadAllocations(rows: EditableAllocationRow[], month: string): MonthCloseoutAllocationInput[] {
   return rows
     .filter((row) => parseAmount(row.amount) > 0)
     .map((row) => ({
@@ -132,7 +137,9 @@ function buildPayloadAllocations(rows: EditableAllocationRow[]): MonthCloseoutAl
       fund_id: row.allocation_type === "fund" ? row.fund_id || null : null,
       amount: row.amount,
       label: row.label.trim() || getDefaultAllocationLabel(row.allocation_type),
-      target_month: row.allocation_type === "rollover" ? row.target_month || null : null,
+      // A rollover always goes to the month after the one being closed.
+      target_month: row.allocation_type === "rollover" ? getNextMonthKey(month) : null,
+      category: row.allocation_type === "rollover" ? row.category || null : null,
       notes: row.notes.trim() || null,
     }))
 }
@@ -197,6 +204,7 @@ export function MonthCloseoutTray({
   const activeSource = mode === "close" ? computed : saved
   const resultAmount = getResultAmount(activeResultType, activeSource)
   const monthLabel = formatMonthLabel(month) ?? month
+  const nextMonthLabel = formatMonthValue(getNextMonthKey(month), { month: "long" }) ?? getNextMonthKey(month)
   const presentation = getTrayPresentation(mode, monthLabel)
   const outcome = getCloseoutOutcome(activeResultType)
   const receiptSource = computed
@@ -333,8 +341,8 @@ export function MonthCloseoutTray({
         return false
       }
 
-      if (row.allocation_type === "rollover" && !row.target_month.trim()) {
-        setError("Rollover allocations need a target month.")
+      if (row.allocation_type === "rollover" && !row.category) {
+        setError("Choose which budget the rollover adds to.")
         return false
       }
 
@@ -358,7 +366,7 @@ export function MonthCloseoutTray({
     try {
       const payload = {
         notes: notes.trim() || null,
-        allocations: buildPayloadAllocations(allocations),
+        allocations: buildPayloadAllocations(allocations, month),
       }
 
       const response = mode === "edit"
@@ -488,6 +496,12 @@ export function MonthCloseoutTray({
         if (patch.allocation_type === "rollover" && !next.target_month) {
           next.target_month = getNextMonthKey(month)
         }
+        if (patch.allocation_type === "rollover" && !next.category) {
+          next.category = "wants"
+        }
+        if (patch.allocation_type && patch.allocation_type !== "rollover") {
+          next.category = ""
+        }
         if (patch.allocation_type && !next.label.trim()) {
           next.label = ""
         }
@@ -536,6 +550,7 @@ export function MonthCloseoutTray({
         ) : (
           <EditorContent
             monthLabel={monthLabel}
+            nextMonthLabel={nextMonthLabel}
             mode={mode}
             outcome={outcome}
             saved={saved}
@@ -710,6 +725,7 @@ function ReviewContent({
 
 function EditorContent({
   monthLabel,
+  nextMonthLabel,
   mode,
   outcome,
   saved,
@@ -737,6 +753,7 @@ function EditorContent({
   onToggleBreakdown,
 }: {
   monthLabel: string
+  nextMonthLabel: string
   mode: MonthCloseoutTrayMode
   outcome: CloseoutOutcome
   saved: MonthCloseoutSaved | null
@@ -797,6 +814,7 @@ function EditorContent({
         {showAllocationEditor ? (
           <AllocationEditor
             monthLabel={monthLabel}
+            nextMonthLabel={nextMonthLabel}
             maxAllocationAmountCents={availableAllocationCents}
             remainingAllocationCents={remainingAllocationCents}
             allocationTypeOptions={allocationTypeOptions}
@@ -1048,6 +1066,7 @@ function ExtraMoneyDecision({
 
 function AllocationEditor({
   monthLabel,
+  nextMonthLabel,
   maxAllocationAmountCents,
   remainingAllocationCents,
   allocationTypeOptions,
@@ -1059,6 +1078,7 @@ function AllocationEditor({
   onRemoveAllocation,
 }: {
   monthLabel: string
+  nextMonthLabel: string
   maxAllocationAmountCents: number
   remainingAllocationCents: number
   allocationTypeOptions: MonthCloseoutAllocationType[]
@@ -1084,6 +1104,7 @@ function AllocationEditor({
           <AllocationEditorRow
             key={allocation.id}
             monthLabel={monthLabel}
+            nextMonthLabel={nextMonthLabel}
             allocation={allocation}
             allocationTypeOptions={allocationTypeOptions}
             funds={funds}
@@ -1104,6 +1125,7 @@ function AllocationEditor({
 
 function AllocationEditorRow({
   monthLabel,
+  nextMonthLabel,
   allocation,
   allocationTypeOptions,
   funds,
@@ -1112,6 +1134,7 @@ function AllocationEditorRow({
   onRemove,
 }: {
   monthLabel: string
+  nextMonthLabel: string
   allocation: EditableAllocationRow
   allocationTypeOptions: MonthCloseoutAllocationType[]
   funds: FundListItem[]
@@ -1154,7 +1177,7 @@ function AllocationEditorRow({
               </option>
             ))}
           </select>
-          <p className="text-xs text-muted-foreground">{getAllocationTypeEffect(allocation.allocation_type)}</p>
+          <p className="text-xs text-muted-foreground">{getAllocationTypeEffect(allocation.allocation_type, { targetMonthLabel: nextMonthLabel, category: allocation.category })}</p>
         </div>
 
         <CompactCurrencyInput
@@ -1166,13 +1189,17 @@ function AllocationEditorRow({
 
         {allocation.allocation_type === "rollover" ? (
           <div className="grid gap-2">
-            <Label htmlFor={`allocation-target-month-${allocation.id}`}>Target month</Label>
-            <Input
-              id={`allocation-target-month-${allocation.id}`}
-              value={allocation.target_month}
-              onChange={(event) => onUpdate(allocation.id, { target_month: event.target.value })}
-              placeholder="YYYY-MM"
-            />
+            <Label htmlFor={`allocation-category-${allocation.id}`}>Add to {nextMonthLabel}&apos;s budget</Label>
+            <select
+              id={`allocation-category-${allocation.id}`}
+              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-11 rounded-xl border bg-transparent px-3 text-sm outline-none focus-visible:ring-[3px]"
+              value={allocation.category}
+              onChange={(event) => onUpdate(allocation.id, { category: event.target.value as Category })}
+            >
+              <option value="needs">Needs</option>
+              <option value="wants">Wants</option>
+              <option value="savings">Savings</option>
+            </select>
           </div>
         ) : null}
 

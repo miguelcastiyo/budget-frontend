@@ -10,6 +10,7 @@ The Settings -> Budget page manages the monthly budget basis and category alloca
 - The page is summary-first by default on mobile and desktop.
 - The page defaults to the current month and includes compact month navigation for choosing which budget to view or edit.
 - The page loads the selected month resolution and the read-only budget version timeline independently, so a timeline failure does not block the main budget view.
+- When the previous month's closeout rolled money into this month, a "Rolled over from [month]" card sits under the budget basis: the total, the split by category, and that it comes on top of the budget (reopening that month takes it out). The resolution's `rollover_in` carries it; the budget itself is unchanged, and editing the budget doesn't touch it.
 - Mobile uses a single-column flow: header, monthly budget basis, budget allocation, then supporting usage/details cards.
 - Desktop uses a two-column layout: the main column shows budget basis and allocation; the secondary column explains how the budget is used and shows compact details.
 - Editing happens through the pencil action on the Monthly budget basis card instead of showing the raw income/configuration form by default.

@@ -190,5 +190,9 @@ function allocationHeading(result: MonthResult): string {
 }
 
 function allocationName(allocation: MonthCloseoutAllocation): string {
+  if (allocation.allocation_type === "rollover" && allocation.category && allocation.target_month) {
+    const category = `${allocation.category[0].toUpperCase()}${allocation.category.slice(1)}`
+    return `${formatMonthValue(allocation.target_month, { month: "long" }) ?? allocation.target_month} ${category}`
+  }
   return allocation.fund_name?.trim() || allocation.label?.trim() || getAllocationTypeLabel(allocation.allocation_type)
 }

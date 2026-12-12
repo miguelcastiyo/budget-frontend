@@ -173,6 +173,64 @@ const monthCloseouts = (backend, authority) => backend.active().filter((envelope
     assert.deepEqual(closeoutStaleReasons({}, live), [], "a closeout with no saved result can't be compared")
   }
 
+  // A rollover adds to the next month's budget for as long as the month it came from stays closed.
+  {
+    const { deviceA } = await setup()
+    const { encryptedMonthOverview, encryptedCloseout, encryptedSavingsPlan, closeoutTotalsCents } = require("../lib/privacy/encrypted-authority/derived.ts")
+    const { getEncryptedBudgetResolution } = require("../lib/privacy/encrypted-authority/budget-operations.ts")
+    const FEB = "2025-02"
+    const febCategory = (category) => encryptedMonthOverview(deviceA.getState(), FEB, "2025-02-10").categories.find((item) => item.category === category)
+
+    await assert.rejects(() => closeEncryptedMonth(deps(deviceA), MONTH, { allocations: [{ allocation_type: "rollover", amount: "300.00", target_month: "2025-03", category: "wants" }] }), /next month/, "a rollover goes to the next month")
+    await assert.rejects(() => closeEncryptedMonth(deps(deviceA), MONTH, { allocations: [{ allocation_type: "rollover", amount: "300.00", target_month: FEB }] }), /Choose the budget/, "a rollover names a budget")
+
+    const closed = await closeEncryptedMonth(deps(deviceA), MONTH, { allocations: [
+      { allocation_type: "rollover", amount: "300.00", target_month: FEB, category: "wants" },
+      { allocation_type: "rollover", amount: "200.00", target_month: FEB, category: "savings" },
+    ] })
+    assert.deepEqual(closed.closeout.allocations.map((item) => [item.category, item.target_month, item.amount]).sort(), [["savings", FEB, "200.00"], ["wants", FEB, "300.00"]])
+    assert.equal(closeoutEntries(deviceA).length, 0, "a rollover moves no fund money")
+
+    const wants = febCategory("wants")
+    assert.equal(wants.budget_amount, "1800.00", "February's Wants is its $1,500 plus $300 rolled in")
+    assert.equal(wants.rollover_amount, "300.00")
+    assert.equal(wants.rollover_from_month, MONTH)
+    assert.equal(febCategory("needs").rollover_amount, "0.00")
+    assert.equal(febCategory("needs").rollover_from_month, null)
+    const febOverview = encryptedMonthOverview(deviceA.getState(), FEB, "2025-02-10")
+    assert.equal(febOverview.summary.total_budget, "5500.00", "the month's total includes the rollover")
+    assert.equal(febOverview.summary.left_this_month, "5500.00")
+    assert.equal(encryptedSavingsPlan(deviceA.getState(), FEB).budget.savings_budget, "1200.00", "the savings plan sees the rolled-in savings")
+    assert.deepEqual(closeoutTotalsCents(deviceA.getState(), FEB).planned, { needs: 250000, wants: 180000, savings: 120000 }, "February's closeout uses the same budget")
+    assert.deepEqual(getEncryptedBudgetResolution(deviceA, FEB).rollover_in, { from_month: MONTH, needs: "0.00", wants: "300.00", savings: "200.00", total: "500.00" })
+    assert.equal(getEncryptedBudgetResolution(deviceA, MONTH).rollover_in, null)
+    assert.equal(febCategory("wants").budget_amount, "1800.00")
+    assert.equal(encryptedMonthOverview(deviceA.getState(), MONTH, "2025-02-10").categories.find((item) => item.category === "wants").budget_amount, "1500.00", "the source month's own budget is unchanged")
+
+    // Close February, then change January's rollover: February is now "Changed since closing".
+    await closeEncryptedMonth(deps(deviceA), FEB, { allocations: [] })
+    await updateEncryptedMonthCloseout(deps(deviceA), MONTH, { allocations: [{ allocation_type: "rollover", amount: "100.00", target_month: FEB, category: "wants" }] })
+    assert.equal(febCategory("wants").budget_amount, "1600.00", "editing the rollover changes February")
+    assert.equal(febCategory("savings").rollover_amount, "0.00")
+    assert.deepEqual(encryptedCloseout(deviceA.getState(), FEB).closeout.stale_reasons, ["Wants budget: was $1,800.00, now $1,600.00", "Savings budget: was $1,200.00, now $1,000.00"])
+
+    // Reopening January takes the rollover back out.
+    await reopenEncryptedMonth(deps(deviceA), MONTH)
+    assert.equal(febCategory("wants").budget_amount, "1500.00")
+    assert.equal(febCategory("wants").rollover_amount, "0.00")
+  }
+
+  // A rollover saved before rollovers named a budget was a note, and still changes nothing.
+  {
+    const { rolloverInCents } = require("../lib/privacy/encrypted-authority/derived.ts")
+    const state = { closeouts: [{ id: "c1", month: MONTH, status: "closed" }, { id: "c2", month: "2024-12", status: "reopened" }], closeoutAllocations: [
+      { id: "a1", closeout_id: "c1", allocation_type: "rollover", target_month: "2025-02", amount_cents: 5000 },
+      { id: "a2", closeout_id: "c2", allocation_type: "rollover", target_month: "2025-02", category: "needs", amount_cents: 7000 },
+      { id: "a3", closeout_id: "c1", allocation_type: "rollover", target_month: "2025-02", category: "needs", amount_cents: 2500 },
+    ] }
+    assert.deepEqual(rolloverInCents(state, "2025-02"), { cents: { needs: 2500, wants: 0, savings: 0 }, totalCents: 2500, fromMonth: MONTH }, "only categorised rollovers of closed months count")
+  }
+
   // Two devices closing the same month at once: the second write conflicts instead of creating a
   // second closeout with a second set of fund contributions.
   {

@@ -3,6 +3,7 @@ import type { BudgetSettings, BudgetSettingsResolvedResponse, BudgetSettingsVers
 import { formatMoneyCents } from "@/lib/domain/financial/money"
 import { resolvedAmounts, resolvedBudget } from "@/lib/domain/financial/budgets"
 import type { EncryptedFinancialAuthority } from "./authority"
+import { rolloverInCents } from "./derived"
 
 function budgetSettingsFromState(item: ReturnType<EncryptedFinancialAuthority["getState"]>["budgets"][number]): BudgetSettings {
   return {
@@ -13,7 +14,9 @@ function budgetSettingsFromState(item: ReturnType<EncryptedFinancialAuthority["g
 
 export function getEncryptedBudgetResolution(authority: EncryptedFinancialAuthority, month: string): BudgetSettingsResolvedResponse {
   const resolved = resolvedBudget(authority.getState().budgets, month)
-  return { requested_month: month, resolved_effective_month: resolved.resolvedEffectiveMonth, is_exact_match: resolved.isExactMatch, settings: budgetSettingsFromState(resolved.settings) }
+  const rollover = rolloverInCents(authority.getState(), month)
+  const rolloverIn = rollover.fromMonth == null || rollover.totalCents === 0 ? null : { from_month: rollover.fromMonth, needs: formatMoneyCents(rollover.cents.needs), wants: formatMoneyCents(rollover.cents.wants), savings: formatMoneyCents(rollover.cents.savings), total: formatMoneyCents(rollover.totalCents) }
+  return { requested_month: month, resolved_effective_month: resolved.resolvedEffectiveMonth, is_exact_match: resolved.isExactMatch, settings: budgetSettingsFromState(resolved.settings), rollover_in: rolloverIn }
 }
 
 export function getEncryptedBudgetVersions(authority: EncryptedFinancialAuthority): BudgetSettingsVersionsResponse {

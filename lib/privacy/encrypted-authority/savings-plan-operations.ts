@@ -1,8 +1,8 @@
 import type { ReplaceSavingsPlanRequest } from "@/lib/domain/financial/app-types"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
-import { resolvedAmounts, resolvedBudget } from "@/lib/domain/financial/budgets"
-import { encryptedSavingsPlan } from "./derived"
+import { FinancialDomainError } from "@/lib/domain/financial/errors"
+import { encryptedSavingsPlan, monthBudgetCents } from "./derived"
 import { requireEncryptedAuthority, type EncryptedOperationDependencies } from "./authority-adapters"
 
 export function getEncryptedSavingsPlan(deps: EncryptedOperationDependencies, month: string) {
@@ -12,7 +12,9 @@ export function getEncryptedSavingsPlan(deps: EncryptedOperationDependencies, mo
 
 export async function replaceEncryptedSavingsPlan(deps: EncryptedOperationDependencies, month: string, request: ReplaceSavingsPlanRequest) {
   const authority = requireEncryptedAuthority(deps)
-  const savingsBudgetCents = parseMoneyCents(String(resolvedAmounts(resolvedBudget(authority.getState().budgets, month).settings).savings))
+  const monthBudget = monthBudgetCents(authority.getState(), month)
+  if (!monthBudget) throw new FinancialDomainError("REFERENCE_NOT_FOUND")
+  const savingsBudgetCents = monthBudget.planned.savings
   const prior = authority.store.values().filter((record) => (record.family === "savings_plan" || record.family === "savings_plan_allocation") && String(record.data.month ?? "").slice(0, 7) === month)
   const planId = createEncryptedRecordId()
   const creates = [

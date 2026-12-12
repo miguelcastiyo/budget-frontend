@@ -102,6 +102,8 @@ export interface BudgetSettingsResolvedResponse {
   resolved_effective_month: string | null
   is_exact_match: boolean
   settings: BudgetSettings
+  /** Rolled into this month from the previous month's closeout, on top of the settings. */
+  rollover_in?: { from_month: string; needs: string; wants: string; savings: string; total: string } | null
 }
 
 export interface BudgetSettingsVersionsResponse {
@@ -302,7 +304,11 @@ export interface MonthOverviewMonthProgress {
 
 export interface MonthOverviewCategoryItem {
   category: Category
+  /** Includes rollover_amount. */
   budget_amount: string
+  /** Rolled in from an earlier month's closeout; "0.00" when none. */
+  rollover_amount: string
+  rollover_from_month: string | null
   actual_spend: string
   remaining_amount: string
   percent_used: string
@@ -637,6 +643,7 @@ export interface MonthCloseoutAllocation {
   label: string | null
   amount: string
   target_month: string | null
+  category: Category | null
   notes: string | null
 }
 
@@ -671,6 +678,8 @@ export interface MonthCloseoutAllocationInput {
   label?: string | null
   amount: string
   target_month?: string | null
+  /** Rollovers only: the next month's budget the amount is added to. */
+  category?: Category | null
   notes?: string | null
 }
 

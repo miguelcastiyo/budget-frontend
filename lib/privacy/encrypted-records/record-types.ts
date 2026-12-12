@@ -31,7 +31,7 @@ export type FundLedgerRecordData = CommonRecordData & { fund_id?: string; entry_
 export type SavingsPlanRecordData = CommonRecordData & { month?: string; status?: string; savings_budget_cents?: number }
 export type SavingsAllocationRecordData = CommonRecordData & { plan_id?: string; month?: string; fund_id?: string; planned_amount_cents?: number }
 export type CloseoutRecordData = CommonRecordData & { month?: string; status?: string }
-export type CloseoutAllocationRecordData = CommonRecordData & { closeout_id?: string; fund_id?: string; amount_cents?: number }
+export type CloseoutAllocationRecordData = CommonRecordData & { closeout_id?: string; fund_id?: string; amount_cents?: number; allocation_type?: string; target_month?: string | null; category?: string | null }
 export type ImportRunRecordData = CommonRecordData & { status?: string; source_filename?: string; total_rows?: number }
 
 export interface RecordDataByFamily {

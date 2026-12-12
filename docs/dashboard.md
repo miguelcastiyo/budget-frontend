@@ -85,6 +85,7 @@ Every closeout action opens the existing `MonthCloseoutTray` in mode `close`, `v
 - the figure on the right: "$X left", "$X over" in red, "$X to go" or "$X short" for Savings, "Saved", or "No budget"
 - a bar in the category color, red when over, with the Today marker on the current month
 - "$spent of $budget" and the pace or result note
+- "Includes $X from <Month>" when an earlier closeout rolled money into the category (the budget figures already include it; see Rollover in `docs/funds.md`)
 
 Savings is never shown as over budget. Each row is a link to Activity filtered by category and month. Edit opens Settings → Budget for the month.
 
@@ -121,6 +122,7 @@ The first load shows `OverviewSkeleton`. That is the summary and budget layout w
   - the Review item in To do
   - category drill-down
   - closing a finished month from the To do card with Add to savings into a fund, and the closed state with View closeout
+  - rolling $300 of December into January's Wants: January's row and Settings → Budget show it, and reopening December takes it back out
   - a December charge logged after closing: "Changed since closing", Review closeout listing the change, and Keep current closeout clearing it
 
 ## QA Checklist

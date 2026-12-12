@@ -97,6 +97,8 @@ export interface BudgetRowView {
   /** Right-hand figure, e.g. "left", "over", "to go". */
   headline: { amountCents: number; label: "left" | "over" | "to go" | "short" | "extra" } | { text: "Saved" | "No budget" }
   note: { text: string; tone: BudgetRowTone } | null
+  /** Money in budgetCents that a closeout rolled in, and the month it came from (YYYY-MM). */
+  rollover: { amountCents: number; fromMonth: string } | null
 }
 
 /**
@@ -132,7 +134,9 @@ export function budgetRows(overview: MonthOverviewResponse, formatAmount: (cents
       else note = isOver ? { text: "Over budget", tone: "danger" } : { text: "Under budget", tone: "good" }
     }
 
-    return { category: item.category, spentCents, budgetCents, fillPercent, isOver, headline, note }
+    const rolloverCents = toCents(item.rollover_amount)
+    const rollover = rolloverCents > 0 && item.rollover_from_month ? { amountCents: rolloverCents, fromMonth: item.rollover_from_month } : null
+    return { category: item.category, spentCents, budgetCents, fillPercent, isOver, headline, note, rollover }
   })
 }
 

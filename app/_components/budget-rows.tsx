@@ -4,6 +4,7 @@ import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { formatCategory, formatSavingsCurrency, getCategoryColorClass } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
+import { formatMonthValue } from "@/lib/date-filters"
 import type { BudgetRowView } from "../_lib/overview-view"
 import { ProgressBar } from "./progress-bar"
 
@@ -24,6 +25,10 @@ interface BudgetRowsProps {
   editHref: string
 }
 
+function rolloverText(rollover: { amountCents: number; fromMonth: string }) {
+  return `Includes ${money(rollover.amountCents)} from ${formatMonthValue(rollover.fromMonth, { month: "long" }) ?? rollover.fromMonth}`
+}
+
 /** Needs, Wants and Savings as bars, one row each. A row opens Activity filtered to that category. */
 export function BudgetRows({ rows, marker, categoryHref, editHref }: BudgetRowsProps) {
   return (
@@ -39,7 +44,7 @@ export function BudgetRows({ rows, marker, categoryHref, editHref }: BudgetRowsP
           <Link
             key={row.category}
             href={categoryHref(row.category)}
-            aria-label={`${name}: ${headline}, ${money(row.spentCents)} of ${money(row.budgetCents)}${row.note ? `, ${row.note.text}` : ""}. View ${name} transactions`}
+            aria-label={`${name}: ${headline}, ${money(row.spentCents)} of ${money(row.budgetCents)}${row.rollover ? `, ${rolloverText(row.rollover)}` : ""}${row.note ? `, ${row.note.text}` : ""}. View ${name} transactions`}
             className="block border-t border-border/60 px-5 py-3.5 transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           >
             <div className="flex items-center gap-2.5">
@@ -59,6 +64,7 @@ export function BudgetRows({ rows, marker, categoryHref, editHref }: BudgetRowsP
                 </span>
               )}
             </div>
+            {row.rollover && <p className="mt-1 text-xs text-muted-foreground">{rolloverText(row.rollover)}</p>}
           </Link>
         )
       })}

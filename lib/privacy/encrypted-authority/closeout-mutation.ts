@@ -4,6 +4,7 @@ import type { EncryptedFinancialAuthority } from "./authority"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { resolvedBudget } from "@/lib/domain/financial/budgets"
+import { getNextMonthKey } from "@/lib/date-filters"
 import { closeoutTotalsCents, encryptedCloseout } from "./derived"
 
 export type CloseoutPayload = {
@@ -14,6 +15,8 @@ export type CloseoutPayload = {
     amount: string
     label?: string | null
     target_month?: string | null
+    /** Rollovers only: the target month's budget category the amount is added to. */
+    category?: string | null
     notes?: string | null
   }>
 }
@@ -41,6 +44,12 @@ export async function commitEncryptedCloseout(
   await authority.bootstrap()
   const state = authority.getState()
   if (pendingMonthSummary(state.pendingTransactions, month).count > 0) throw new FinancialDomainError("MONTH_HAS_PENDING_TRANSACTIONS", "Resolve pending transactions before closing this month")
+  // A rollover adds to the next month's budget, so it has to name that month and a category.
+  for (const allocation of payload.allocations ?? []) {
+    if (allocation.allocation_type !== "rollover") continue
+    if (allocation.target_month !== getNextMonthKey(month)) throw new FinancialDomainError("VALIDATION_FAILED", "A rollover goes to the next month", [{ field: "target_month", message: "A rollover goes to the next month" }])
+    if (!["needs", "wants", "savings"].includes(String(allocation.category ?? ""))) throw new FinancialDomainError("VALIDATION_FAILED", "Choose the budget the rollover adds to", [{ field: "category", message: "Choose the budget the rollover adds to" }])
+  }
   const priorCloseouts = authority.store.values().filter((record) =>
     record.family === "month_closeout" && String(record.data.month ?? "") === month,
   )
@@ -103,6 +112,7 @@ export async function commitEncryptedCloseout(
         amount_cents: amountCents,
         label: allocation.label ?? null,
         target_month: allocation.target_month ?? null,
+        category: allocation.allocation_type === "rollover" ? allocation.category ?? null : null,
         notes: allocation.notes ?? null,
         is_deleted: false,
       },
