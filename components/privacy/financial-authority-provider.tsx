@@ -6,7 +6,7 @@ import { ApiError, apiClient } from "@/lib/api/client"
 import { EncryptedFinancialAuthority } from "@/lib/privacy/encrypted-authority"
 import { VaultManager } from "@/lib/privacy/vault-manager"
 import { createPassphraseWrapper, createRecoveryWrapper, generateRecoverySecret, type VaultInitializationPayload } from "@/lib/privacy/vault-crypto"
-import type { TransactionFilters, Card, Context, CreateTransactionRequest, CreateFundEntryRequest, CreateFundRequest, DataRunItem, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Tag, Transaction, TransactionSuggestionsResponse, UpdateFundEntryRequest, UpdateFundRequest, UpdateTransactionRequest, MonthCloseoutResponse, CloseMonthRequest, UpdateMonthCloseoutRequest, ReplaceSavingsPlanRequest, InsightsMetricsResponse, InsightsTagDetailResponse, CommitmentsResponse } from "@/lib/domain/financial/app-types"
+import type { TransactionFilters, TransactionMark, Card, Context, CreateTransactionRequest, CreateFundEntryRequest, CreateFundRequest, DataRunItem, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Tag, Transaction, TransactionSuggestionsResponse, UpdateFundEntryRequest, UpdateFundRequest, UpdateTransactionRequest, MonthCloseoutResponse, CloseMonthRequest, UpdateMonthCloseoutRequest, ReplaceSavingsPlanRequest, InsightsMetricsResponse, InsightsTagDetailResponse, CommitmentsResponse } from "@/lib/domain/financial/app-types"
 import { encryptedCommitments, encryptedFundCloseoutSummary, encryptedInsights, encryptedInsightsTag, encryptedMonthOverview, encryptedRecurring } from "@/lib/privacy/encrypted-authority/derived"
 import { requireEncryptedAuthority, type EncryptedOperationDependencies } from "@/lib/privacy/encrypted-authority/authority-adapters"
 import { pendingDevelopmentEnabled } from "@/lib/privacy/encrypted-authority/pending-development"
@@ -364,10 +364,11 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
       contextIds: filters.context_ids?.split(","),
       cardIds: filters.card_ids?.split(","),
       isSplit: filters.is_split === "split" ? true : filters.is_split === "not_split" ? false : undefined,
+      marks: filters.marks?.split(",") as TransactionMark[] | undefined,
       page,
       pageSize: filters.page_size ?? 50,
       sort: filters.sort === "date_asc" ? "date_asc" : "date_desc",
-    }, getLocalDateKey(), true)),
+    }, getLocalDateKey(), filters.projected === "only" ? "only" : filters.projected !== "exclude")),
     createTag: (input: { name: string; icon_key?: string | null }) => runEncrypted((deps) => createEncryptedTag(deps, input)),
     createCard: (input: { name: string }) => runEncrypted((deps) => createEncryptedCard(deps, input)),
     createContext: (input: { name: string; icon_key?: string | null }) => runEncrypted((deps) => createEncryptedContext(deps, input)),

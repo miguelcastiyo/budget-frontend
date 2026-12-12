@@ -74,7 +74,7 @@ test("tapping the handle dismisses the context picker and the filters tray", asy
   await page.getByRole("button", { name: /^Filters/ }).filter({ visible: true }).first().click()
   const filters = page.getByRole("dialog", { name: "Filters" })
   await expect(filters).toBeVisible()
-  await expect(filters.getByRole("button", { name: "Done" })).toBeVisible()
+  await expect(filters.getByTestId("activity-filters-apply")).toBeVisible()
   await handleOf(filters).click()
   await expect(filters).toHaveCount(0)
 })

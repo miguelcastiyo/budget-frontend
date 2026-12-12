@@ -236,12 +236,26 @@ export interface TransactionsPage {
   summary: TransactionSummary
 }
 
+export interface TransactionGroupTotal {
+  /** A date (YYYY-MM-DD), a month (YYYY-MM) or a category. */
+  key: string
+  count: number
+  total: string
+}
+
 export interface TransactionSummary {
   total_spent: string
   count: number
   avg_transaction: string
   split_count: number
+  /** The oldest matching date, or null with no matches. */
+  first_date?: string | null
+  by_day?: TransactionGroupTotal[]
+  by_month?: TransactionGroupTotal[]
+  by_category?: TransactionGroupTotal[]
 }
+
+export type TransactionMark = "split" | "note" | "recurring" | "imported"
 
 export interface TransactionFilters {
   date_from?: string
@@ -253,6 +267,10 @@ export interface TransactionFilters {
   context_ids?: string
   card_ids?: string
   is_split?: Exclude<SplitFilter, "all">
+  /** Comma-separated TransactionMark values; a transaction with any of them matches. */
+  marks?: string
+  /** Recurring bills not logged yet, in a one-month range: listed with the rest by default, left out, or alone. */
+  projected?: "exclude" | "only"
   page?: number
   page_size?: number
   sort?: SortOrder

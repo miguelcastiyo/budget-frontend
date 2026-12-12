@@ -1,29 +1,17 @@
-import type { DateRangeFilter } from "@/lib/date-filters"
-import type { Category, Preset, SortOrder, SplitFilter } from "@/lib/domain/financial/app-types"
+import { CATEGORIES, MARKS, type ActivityFilters, type ActivityWhen, type SearchScope } from "@/lib/domain/financial/activity"
+import type { Category, TransactionMark } from "@/lib/domain/financial/app-types"
 
-const storageKeyPrefix = "budget:transactions:view:v1:"
-const presets: Array<Preset | "all"> = [
-  "all",
-  "last_7_days",
-  "last_30_days",
-  "month_to_date",
-  "last_month",
-  "quarter_to_date",
-]
-const categories: Category[] = ["needs", "wants", "savings"]
-const sortOrders: SortOrder[] = ["date_desc", "date_asc"]
-const splitFilters: SplitFilter[] = ["all", "split", "not_split"]
+// Activity's last view in this tab, brought back only when the nav links with ?resume=1.
+const storageKeyPrefix = "budget:transactions:view:v2:"
+const whens: ActivityWhen[] = ["month", "last_30_days", "this_year", "all", "custom"]
+const MONTH = /^\d{4}-\d{2}$/
+const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export interface TransactionViewState {
-  preset: Preset | "all"
-  customDateRange: DateRangeFilter | null
-  selectedCategories: Category[]
-  selectedTags: string[]
-  selectedCards: string[]
-  selectedContexts: string[]
+  month: string
+  filters: ActivityFilters
   searchQuery: string
-  sortOrder: SortOrder
-  splitFilter: SplitFilter
+  searchScope: SearchScope
 }
 
 function getStorageKey(userId: string): string {
@@ -50,25 +38,28 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string")
 }
 
-function isDateRange(value: unknown): value is DateRangeFilter {
-  return isRecord(value) && typeof value.date_from === "string" && typeof value.date_to === "string"
+function isFilters(value: unknown): value is ActivityFilters {
+  if (!isRecord(value)) return false
+  const custom = value.custom
+  return (
+    typeof value.when === "string" && whens.includes(value.when as ActivityWhen) &&
+    (custom === null || (isRecord(custom) && typeof custom.from === "string" && DATE.test(custom.from) && typeof custom.to === "string" && DATE.test(custom.to))) &&
+    (value.sort === "date_desc" || value.sort === "date_asc") &&
+    isStringArray(value.categories) && value.categories.every((item) => CATEGORIES.includes(item as Category)) &&
+    isStringArray(value.tagIds) &&
+    isStringArray(value.cardIds) &&
+    isStringArray(value.contextIds) &&
+    isStringArray(value.marks) && value.marks.every((item) => MARKS.includes(item as TransactionMark))
+  )
 }
 
 function isTransactionViewState(value: unknown): value is TransactionViewState {
-  if (!isRecord(value)) {
-    return false
-  }
-
   return (
-    typeof value.preset === "string" && presets.includes(value.preset as Preset | "all") &&
-    (value.customDateRange === null || isDateRange(value.customDateRange)) &&
-    isStringArray(value.selectedCategories) && value.selectedCategories.every((item) => categories.includes(item as Category)) &&
-    isStringArray(value.selectedTags) &&
-    isStringArray(value.selectedCards) &&
-    isStringArray(value.selectedContexts) &&
+    isRecord(value) &&
+    typeof value.month === "string" && MONTH.test(value.month) &&
+    isFilters(value.filters) &&
     typeof value.searchQuery === "string" &&
-    typeof value.sortOrder === "string" && sortOrders.includes(value.sortOrder as SortOrder) &&
-    typeof value.splitFilter === "string" && splitFilters.includes(value.splitFilter as SplitFilter)
+    (value.searchScope === "month" || value.searchScope === "all")
   )
 }
 

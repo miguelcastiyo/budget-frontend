@@ -1,6 +1,76 @@
-# Moved: Transactions
+# Activity (transactions)
 
-Status: Historical  
-Last reviewed: 2026-05-29
+Status: Current
+Last reviewed: 2026-12-12
 
-This content has moved to [../../docs/features/transactions.md](../../docs/features/transactions.md).
+`/transactions` (named **Activity** in the nav) lists what was spent, one month at a time, with search, one filter sheet and a detail sheet for each transaction. Adding and editing go through the shared transaction sheet (`useTransactionSheet`); Activity only lists, filters and deletes.
+
+## Words
+
+- **Month view**: the default. The viewed month, no filters, no search.
+- **Coming up**: recurring bills due in the viewed month that are not logged yet ("projected" items, `is_projected`).
+- **Marks**: split, has a note, recurring and imported. They show as small icons on a row and can be filtered on.
+
+## Opening the page
+
+- From the nav: the nav links to `/transactions?resume=1` when this tab has a saved view (`lib/transaction-view-state.ts`, `sessionStorage`, key `budget:transactions:view:v2:<user>`), so coming back brings back the month, filters and search. Otherwise it links to `?month=<current month>`.
+- Any other way in opens the **current month** with no filters. Links can name:
+  - `?month=YYYY-MM`: a month up to the current one;
+  - `?category=needs|wants|savings`: Overview's part rows;
+  - `?tag_id=…`: Recurring's tag link.
+
+  A link with a category or tag ignores the saved view.
+- The saved view is written on every change. It holds `month`, the filters, the search text and the search scope; a stored value of another shape is dropped.
+
+## The page
+
+One column on every screen size (`max-w-lg`, `lg:max-w-2xl`). From the top:
+
+1. **Title and month**: "Activity" and the month arrows ("Dec 2026"). Forward stops at the current month. With a When other than the month, the arrows give way to its label ("Last 30 days"). While searching, the title is "Search" and a **Done** button clears the search.
+2. **Search**: "Search all activity". It matches the description and the note.
+3. **Search in** (only while searching the month): the month or **All time**. All time is the default, so search is the one place that crosses months. Another When keeps its own range while searching.
+4. **Filter chips**: **Filters** (with how many are on, named "Filters, 2 on") opens the sheet; one chip for each filter that is on removes it ("Remove Dining out"); then quick Needs, Wants and Savings chips for the parts not picked.
+5. **Summary**, one of:
+   - Month view: "Spent in December", the count, the total, a bar split by part, and Needs, Wants and Savings with what was logged and "of $1,400" (the part's budget with any rollover, from `getMonthOverview`; left out without a plan). A part filters to itself ("Show Wants only").
+   - With a filter on: the narrowest filter and the range ("Dining out in December"), the total, "6 transactions · 39% of Wants this month" (the share shows for the month, when everything that matched is in one part), **Clear**, and "How this compares in Insights".
+   - While searching: "23 matches · $412.60" and, across months, "since March 2025 · about $20 a month".
+6. **Review** row (`_components/review-entry-row.tsx`), not while searching.
+7. **Coming up** (month view only): "Coming up this month", the first bills ("Electric, Car payment, Rent and 3 more") and their total. It opens into the bills; one opens the detail, which says it posts on its due date. For a past month it reads "Not logged in [month]".
+8. **List** (`_components/activity-list.tsx`): by day ("Today · Fri, Dec 11") with the day's total, or, searching all time, by month with "3 · $41.30". A row shows the tag colour and icon, the description, tag · card · context (with the date first in search), mark icons, and the amount **without a minus sign**: everything here is spending.
+9. **More**: "Earlier in December · 14 more" loads the next 50.
+
+Empty states: "No transactions yet" with Add Transaction when nothing has been logged at all; "No matches" with **Clear filters** (clears filters and search); "Nothing logged in [month] yet".
+
+## What is spent and what is coming up
+
+The list and its totals leave out bills not logged yet (`projected: "exclude"`), so "Spent in December" is what was logged. Overview counts those bills as committed, so its spent figure can be higher until they post. Coming up reads them alone (`projected: "only"`).
+
+Totals by day, month and part come from the page's summary over every match (`transactionSummary`: `by_day`, `by_month`, `by_category`, `first_date`), so a day cut by paging still shows its full total.
+
+## Filter sheet
+
+`_components/filter-sheet.tsx`, one sheet on every screen size (a bottom sheet on phones, a dialog on wider screens), titled "Filters":
+
+- **When**: This month (the viewed month), Last 30 days, This year, All time, **Pick dates…** (From and To, and the order: Newest first or Oldest first). Every other range lists newest first.
+- **Category**, **Tag** (most used first; six, then "All N"), **Card**, **Context**, **Marked** (Split, Has a note, Recurring, Imported).
+- Within a group a transaction matches any choice; groups narrow together.
+- Changes stay in the sheet until its button, which says what you'll get: "Show 6 · $265.30", or "No matches". **Clear all** resets the sheet.
+
+## Detail sheet
+
+`components/budget/transaction-detail-sheet.tsx`. Tapping a row opens it; editing is one step further.
+
+- The tag tile, the description (the dialog's name), the amount and the full date.
+- Category, Tag, Card, Context, Split. **Tag** and **Card** filter to themselves.
+- **Recurring**: "Logs on the 27th" (or "on the last day"), linking to Recurring. **Added: Imported** for an imported one.
+- The note, then **More like this**: "Dining out · 6 this month · $265.30", filtering to the tag for the month.
+- **Delete** (asks inside the sheet: "Delete this transaction?") and **Edit**. Projected bills have neither.
+
+## Code
+
+- `app/transactions/page.tsx`: state, loading, the saved view.
+- `lib/domain/financial/activity.ts`: ranges, the list's filters, chips, and every line above. Checked by `npm run test:activity`.
+- `lib/domain/financial/transactions.ts`: `filterTransactions` (with `marks`), `transactionSummary`.
+- `lib/domain/financial/view-models.ts`: `transactionsPageFromState`, with projected items included, left out or alone.
+- Each page entry runs `materializeRecurring` once per month before reading, so bills due by today are written; after an add it runs again.
+- Browser tests: `tests/e2e/activity.spec.ts`, `transactions.spec.ts`, `responsive-trays.spec.ts`.

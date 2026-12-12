@@ -53,7 +53,17 @@ export function visibleTransactions(records: TransactionRecord[]): TransactionRe
   return result
 }
 
-export interface TransactionFilter { from?: string; to?: string; search?: string; category?: FinancialCategory; categories?: FinancialCategory[]; tagId?: string; tagIds?: string[]; contextId?: string; contextIds?: string[]; cardId?: string; cardIds?: string[]; isSplit?: boolean; page?: number; pageSize?: number; sort?: "date_asc" | "date_desc" }
+/** Marks a transaction can carry. A filter on several marks keeps a transaction with any of them. */
+export type TransactionMark = "split" | "note" | "recurring" | "imported"
+
+export function hasMark(record: TransactionRecord, mark: TransactionMark): boolean {
+  if (mark === "split") return record.isSplit
+  if (mark === "note") return Boolean(record.notes?.trim())
+  if (mark === "recurring") return record.source === "recurring" || Boolean(record.recurringExpenseId)
+  return record.source === "import"
+}
+
+export interface TransactionFilter { from?: string; to?: string; search?: string; category?: FinancialCategory; categories?: FinancialCategory[]; tagId?: string; tagIds?: string[]; contextId?: string; contextIds?: string[]; cardId?: string; cardIds?: string[]; isSplit?: boolean; marks?: TransactionMark[]; page?: number; pageSize?: number; sort?: "date_asc" | "date_desc" }
 
 function sameReference(left: string | null, right: string): boolean {
   if (left == null) return false
@@ -65,7 +75,7 @@ export function filterTransactions(records: TransactionRecord[], filter: Transac
   const search = filter.search?.trim().toLowerCase()
   const direction = filter.sort === "date_asc" ? 1 : -1
   const categories = filter.categories ?? (filter.category ? [filter.category] : undefined)
-  return visibleTransactions(records).filter((record) => (!filter.from || record.date >= filter.from) && (!filter.to || record.date <= filter.to) && (!search || record.expense.toLowerCase().includes(search) || record.notes?.toLowerCase().includes(search)) && (!categories || categories.includes(record.category)) && (!filter.tagId || sameReference(record.tagId, filter.tagId)) && (!filter.tagIds || filter.tagIds.length === 0 || filter.tagIds.some((id) => sameReference(record.tagId, id))) && (!filter.contextId || sameReference(record.contextId, filter.contextId)) && (!filter.contextIds || filter.contextIds.length === 0 || filter.contextIds.some((id) => sameReference(record.contextId, id))) && (!filter.cardId || sameReference(record.cardId, filter.cardId)) && (!filter.cardIds || filter.cardIds.length === 0 || filter.cardIds.some((id) => sameReference(record.cardId, id))) && (filter.isSplit === undefined || record.isSplit === filter.isSplit)).sort((a, b) => direction * a.date.localeCompare(b.date) || direction * (a.createdSequence - b.createdSequence) || a.id.localeCompare(b.id))
+  return visibleTransactions(records).filter((record) => (!filter.from || record.date >= filter.from) && (!filter.to || record.date <= filter.to) && (!search || record.expense.toLowerCase().includes(search) || record.notes?.toLowerCase().includes(search)) && (!categories || categories.includes(record.category)) && (!filter.tagId || sameReference(record.tagId, filter.tagId)) && (!filter.tagIds || filter.tagIds.length === 0 || filter.tagIds.some((id) => sameReference(record.tagId, id))) && (!filter.contextId || sameReference(record.contextId, filter.contextId)) && (!filter.contextIds || filter.contextIds.length === 0 || filter.contextIds.some((id) => sameReference(record.contextId, id))) && (!filter.cardId || sameReference(record.cardId, filter.cardId)) && (!filter.cardIds || filter.cardIds.length === 0 || filter.cardIds.some((id) => sameReference(record.cardId, id))) && (filter.isSplit === undefined || record.isSplit === filter.isSplit) && (!filter.marks || filter.marks.length === 0 || filter.marks.some((mark) => hasMark(record, mark)))).sort((a, b) => direction * a.date.localeCompare(b.date) || direction * (a.createdSequence - b.createdSequence) || a.id.localeCompare(b.id))
 }
 
 export function paginateTransactions(records: TransactionRecord[], filter: TransactionFilter): { items: TransactionRecord[]; page: number; pageSize: number; totalItems: number } {
@@ -73,9 +83,27 @@ export function paginateTransactions(records: TransactionRecord[], filter: Trans
   return { items: filtered.slice((page - 1) * pageSize, page * pageSize), page, pageSize, totalItems: filtered.length }
 }
 
+export interface TransactionGroupTotal { key: string; count: number; total: string }
+
+function groupTotals(records: TransactionRecord[], keyOf: (record: TransactionRecord) => string): TransactionGroupTotal[] {
+  const groups = new Map<string, { count: number; cents: number }>()
+  for (const record of records) {
+    const key = keyOf(record)
+    const group = groups.get(key) ?? { count: 0, cents: 0 }
+    group.count += 1; group.cents += record.amountCents
+    groups.set(key, group)
+  }
+  return [...groups.entries()].map(([key, group]) => ({ key, count: group.count, total: formatMoneyCents(group.cents) }))
+}
+
+/** Totals over every match, not only one page: overall, and by day, by month and by category. */
 export function transactionSummary(records: TransactionRecord[], filter: TransactionFilter) {
   const filtered = filterTransactions(records, filter); const total = filtered.reduce((sum, record) => sum + record.amountCents, 0)
-  return { totalSpent: formatMoneyCents(total), count: filtered.length, avgTransaction: formatMoneyCents(filtered.length ? Math.round(total / filtered.length) : 0), splitCount: filtered.filter((record) => record.isSplit).length }
+  const firstDate = filtered.reduce<string | null>((oldest, record) => oldest === null || record.date < oldest ? record.date : oldest, null)
+  return {
+    totalSpent: formatMoneyCents(total), count: filtered.length, avgTransaction: formatMoneyCents(filtered.length ? Math.round(total / filtered.length) : 0), splitCount: filtered.filter((record) => record.isSplit).length,
+    firstDate, byDay: groupTotals(filtered, (record) => record.date), byMonth: groupTotals(filtered, (record) => record.date.slice(0, 7)), byCategory: groupTotals(filtered, (record) => record.category),
+  }
 }
 
 export function rankExpenseSuggestions(records: TransactionRecord[], query: string): string[] {

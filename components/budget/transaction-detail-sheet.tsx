@@ -1,14 +1,16 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, type ReactNode } from "react"
+import Link from "next/link"
 import { DialogClose, DialogTitle } from "@/components/ui/dialog"
 import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { formatCurrency, formatCategory, getCategoryColorClass } from "@/lib/formatters"
-import { getContextIcon, getTagIcon } from "@/lib/tag-icons"
-import type { Transaction } from "@/lib/domain/financial/app-types"
-import { CalendarDays, Tag as TagGlyph, CreditCard, Folder, Users, Pencil, Trash2, FileText, X } from "lucide-react"
+import { getTagIcon } from "@/lib/tag-icons"
+import type { Card, Tag, Transaction } from "@/lib/domain/financial/app-types"
+import { ChevronRight, Pencil, Trash2, X } from "lucide-react"
 import { formatDateValue } from "@/lib/date-filters"
+import { cn } from "@/lib/utils"
 
 interface TransactionDetailSheetProps {
   transaction: Transaction | null
@@ -17,6 +19,13 @@ interface TransactionDetailSheetProps {
   onEdit?: (transaction: Transaction) => void
   onDelete: (transactionId: string) => void
   isDeleting?: boolean
+  /** Tag and Card link to those filters when these are given. */
+  onFilterTag?: (tag: Tag) => void
+  onFilterCard?: (card: Card) => void
+  /** "Dining out · 6 this month · $265.30": filters to the tag for the month. */
+  moreLikeThis?: { line: string; onSelect: () => void } | null
+  /** "Logs on the 27th", for a recurring one; links to Recurring. */
+  recurringLine?: string | null
 }
 
 function formatDate(dateStr: string): string {
@@ -28,6 +37,22 @@ function formatDate(dateStr: string): string {
   })
 }
 
+function Field({ label, children, onClick, href }: { label: string; children: ReactNode; onClick?: () => void; href?: string }) {
+  const className = "flex min-h-12 w-full items-center justify-between gap-3 py-1.5 text-left"
+  const value = (
+    <>
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="flex min-w-0 items-center gap-1 text-[15px] font-medium">
+        <span className="truncate text-right">{children}</span>
+        {(onClick || href) && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+      </span>
+    </>
+  )
+  if (href) return <Link href={href} className={className} aria-label={`${label}: ${String(children)}`}>{value}</Link>
+  if (onClick) return <button type="button" onClick={onClick} className={cn(className, "cursor-pointer")} aria-label={`Show ${String(children)} transactions`}>{value}</button>
+  return <div className={className}>{value}</div>
+}
+
 export function TransactionDetailSheet({
   transaction,
   open,
@@ -35,6 +60,10 @@ export function TransactionDetailSheet({
   onEdit,
   onDelete,
   isDeleting = false,
+  onFilterTag,
+  onFilterCard,
+  moreLikeThis,
+  recurringLine,
 }: TransactionDetailSheetProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   // The id of the transaction whose delete is being confirmed, so the confirm step never carries over to another one.
@@ -48,7 +77,7 @@ export function TransactionDetailSheet({
   if (!transaction) return null
   const confirmingDelete = open && confirmingDeleteId === transaction.id
   const TagIcon = getTagIcon(transaction.tag.name, transaction.tag.icon_key)
-  const ContextIcon = transaction.context ? getContextIcon(transaction.context.name, transaction.context.icon_key) : null
+  const isRecurring = Boolean(transaction.recurring_expense_id) || transaction.source === "recurring"
 
   const handleDelete = () => {
     onDelete(transaction.id)
@@ -65,117 +94,59 @@ export function TransactionDetailSheet({
     >
       <div
         ref={scrollContainerRef}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:px-6 sm:pt-6"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:px-6 sm:pt-4"
       >
-        <ResponsiveDialogHandle className="mt-1 mb-2" />
-        <div className="relative pb-6">
+        <ResponsiveDialogHandle className="mt-1 mb-1" />
+        <div className="relative pt-1 pb-4 text-center">
           <DialogClose
             disabled={isDeleting}
-            className="absolute -right-2 -top-1 inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+            className="absolute -left-2 -top-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
             <span className="sr-only">Close</span>
           </DialogClose>
-          <div className="flex items-center gap-4 pr-10">
-            <div className={`w-14 h-14 rounded-2xl ${getCategoryColorClass(transaction.category)} flex items-center justify-center`}>
-              <TagIcon className="w-6 h-6 text-white" />
-            </div>
-            <div className="flex-1">
-              <DialogTitle className="text-xl text-left">{transaction.expense}</DialogTitle>
-              <p className="text-3xl font-bold mt-1">
-                -{formatCurrency(transaction.amount)}
-              </p>
-            </div>
+          <div aria-hidden="true" className={cn("mx-auto mt-2 flex size-12 items-center justify-center rounded-[14px]", getCategoryColorClass(transaction.category))}>
+            <TagIcon className="size-6 text-white" />
           </div>
+          <DialogTitle className="mt-3 text-[17px] font-semibold">{transaction.expense}</DialogTitle>
+          <p className="mt-0.5 text-[36px] font-bold leading-10 tracking-tight tabular-nums">{formatCurrency(transaction.amount)}</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">{formatDate(transaction.date)}</p>
         </div>
-        
-        <div className="space-y-4 pb-6">
-          {/* Details Grid */}
-          <div className="bg-secondary/50 rounded-2xl p-4 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center">
-                <CalendarDays className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Date</p>
-                <p className="font-medium">{formatDate(transaction.date)}</p>
-              </div>
-            </div>
 
-            {transaction.context && ContextIcon && (
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center">
-                  <ContextIcon className="w-5 h-5 text-muted-foreground" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Context</p>
-                  <p className="font-medium">{transaction.context.name}</p>
-                </div>
-              </div>
-            )}
-            
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center">
-                <Folder className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Category</p>
-                <p className="font-medium">{formatCategory(transaction.category)}</p>
-              </div>
-            </div>
-            
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center">
-                <TagGlyph className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Tag</p>
-                <p className="font-medium">{transaction.tag.name}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center">
-                <Users className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Split</p>
-                <p className="font-medium">{transaction.is_split ? "Yes" : "No"}</p>
-              </div>
-            </div>
-            
-            {transaction.card && (
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center">
-                  <CreditCard className="w-5 h-5 text-muted-foreground" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Card</p>
-                  <p className="font-medium">{transaction.card.name}</p>
-                </div>
-              </div>
-            )}
+        <div className="space-y-3 pb-4">
+          <div className="divide-y divide-border/70 rounded-2xl border border-border/70 bg-card px-4 py-0.5">
+            <Field label="Category">{formatCategory(transaction.category)}</Field>
+            <Field label="Tag" onClick={onFilterTag ? () => onFilterTag(transaction.tag) : undefined}>{transaction.tag.name}</Field>
+            <Field label="Card" onClick={transaction.card && onFilterCard ? () => onFilterCard(transaction.card!) : undefined}>{transaction.card?.name ?? "None"}</Field>
+            <Field label="Context">{transaction.context?.name ?? "None"}</Field>
+            <Field label="Split">{transaction.is_split ? "Yes" : "No"}</Field>
+            {isRecurring && <Field label="Recurring" href="/recurring">{recurringLine ?? "Recurring bill"}</Field>}
+            {transaction.source === "import" && <Field label="Added">Imported</Field>}
           </div>
 
           {transaction.notes && (
-            <div className="bg-secondary/50 rounded-2xl p-4">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-background flex items-center justify-center">
-                  <FileText className="w-5 h-5 text-muted-foreground" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm text-muted-foreground">Note</p>
-                  <p className="mt-1 whitespace-pre-wrap font-medium leading-6 text-foreground">{transaction.notes}</p>
-                </div>
-              </div>
+            <div className="rounded-2xl border border-border/70 bg-card px-4 py-3">
+              <p className="text-[13px] font-semibold text-muted-foreground">Note</p>
+              <p className="mt-1 whitespace-pre-wrap text-[15px] leading-[21px]">{transaction.notes}</p>
             </div>
           )}
+
+          {moreLikeThis && !transaction.is_projected && (
+            <button type="button" onClick={moreLikeThis.onSelect} className="flex min-h-[52px] w-full cursor-pointer items-center justify-between rounded-2xl border border-border/70 bg-card px-4 py-2 text-left">
+              <span className="min-w-0">
+                <span className="block text-[15px] font-medium">More like this</span>
+                <span className="block truncate text-xs text-muted-foreground">{moreLikeThis.line}</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+          )}
+
           {transaction.is_projected && (
             <p className="rounded-xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
               Projected recurring commitment. It will become a posted transaction on its due date.
             </p>
           )}
-          
+
           {/* Actions */}
           {!transaction.is_projected && (confirmingDelete ? (
             <div role="group" aria-label="Confirm delete" className="space-y-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
@@ -193,22 +164,21 @@ export function TransactionDetailSheet({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div className="flex gap-2.5 pt-1">
               <Button
                 variant="outline"
-                className="h-12 rounded-xl w-full"
-                onClick={() => onEdit?.(transaction)}
-              >
-                <Pencil className="w-4 h-4 mr-2" />
-                Edit
-              </Button>
-              <Button
-                variant="outline"
-                className="h-12 rounded-xl w-full text-destructive hover:text-destructive"
+                className="h-12 flex-1 rounded-full bg-card text-base font-semibold text-destructive hover:text-destructive"
                 onClick={() => setConfirmingDeleteId(transaction.id)}
               >
-                <Trash2 className="w-4 h-4 mr-2" />
+                <Trash2 className="mr-1 size-[18px]" />
                 Delete
+              </Button>
+              <Button
+                className="h-12 flex-[2] rounded-full text-base font-semibold"
+                onClick={() => onEdit?.(transaction)}
+              >
+                <Pencil className="mr-1 size-[18px]" />
+                Edit
               </Button>
             </div>
           ))}
