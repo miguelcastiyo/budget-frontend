@@ -1,5 +1,5 @@
 // Activity page: the Marked filters, totals by day, month and part, Coming up kept out of the list,
-// the words on the page (summary, filtered title, search line, chips) and the saved view.
+// the words on the page (summary, filtered title, search line, chips), the saved view, and Select several.
 const fs = require("node:fs")
 const Module = require("node:module")
 const path = require("node:path")
@@ -163,4 +163,46 @@ const references = { tags: [{ id: "dining", name: "Dining out" }, { id: "food", 
   delete global.window
 }
 
-console.log("Activity checks passed")
+// --- Select several ----------------------------------------------------------------------
+const bulk = require("../lib/domain/financial/bulk-edit.ts")
+const ui = (id, amount, extra = {}) => ({ id, date: "2026-12-10", expense: id, amount, category: "needs", is_split: false, notes: null, source: "manual", recurring_expense_id: null, tag: { id: "uncat", name: "Uncategorized" }, context: null, card: { id: "amex", name: "Amex Gold" }, created_at: "", updated_at: "", ...extra })
+;(async () => {
+  const rides = [ui("r1", "18.40"), ui("r2", "22.60"), ui("r3", "19.10", { tag: { id: "car", name: "Car" } }), ui("r4", "26.10")]
+  assert.equal(bulk.selectionLine(rides), "4 transactions · $86.20")
+  assert.equal(bulk.selectionLine([rides[0]]), "1 transaction · $18.40")
+
+  assert.deepEqual(bulk.bulkUpdateInput({ kind: "tag", tagId: "car" }), { tag_id: "car" })
+  assert.deepEqual(bulk.bulkUpdateInput({ kind: "category", category: "wants" }), { category: "wants" })
+  assert.deepEqual(bulk.bulkUpdateInput({ kind: "card", cardId: null }), { card_id: null }, "No card clears it")
+  assert.deepEqual(bulk.bulkUpdateInput({ kind: "context", contextId: "japan" }), { context_id: "japan" })
+  assert.equal(bulk.bulkUpdateInput({ kind: "delete" }), null)
+  assert.equal(bulk.changesTransaction(rides[2], { kind: "tag", tagId: "car" }), false, "already tagged Car")
+  assert.equal(bulk.changesTransaction(rides[0], { kind: "context", contextId: null }), false, "already has no context")
+  assert.equal(bulk.changesTransaction(rides[0], { kind: "card", cardId: null }), true)
+
+  // All succeed: one at a time, in order, skipping the one already as asked.
+  const applied = []; const progress = []
+  const ok = await bulk.runBulk(rides, { kind: "tag", tagId: "car" }, async (item) => { applied.push(item.id) }, (finished) => progress.push(finished))
+  assert.deepEqual(applied, ["r1", "r2", "r4"])
+  assert.deepEqual(progress, [1, 2, 3, 4])
+  assert.deepEqual(ok, { done: ["r1", "r2", "r3", "r4"], failed: null, notReached: [] })
+  assert.equal(bulk.bulkResultMessage("tag", ok, 4), "Changed the tag on 4 transactions.")
+
+  // A failure stops the run: earlier ones stay changed, later ones are not touched.
+  const tried = []
+  const stopped = await bulk.runBulk(rides, { kind: "delete" }, async (item) => { tried.push(item.id); if (item.id === "r3") throw new Error("The Vault is locked") })
+  assert.deepEqual(tried, ["r1", "r2", "r3"], "nothing after the failure is tried")
+  assert.deepEqual(stopped, { done: ["r1", "r2"], failed: { id: "r3", reason: "The Vault is locked" }, notReached: ["r4"] })
+  assert.equal(bulk.bulkResultMessage("delete", stopped, 4), "Deleted 2 of 4, then stopped: The Vault is locked. The other 2 are still selected and were not deleted.")
+  const one = await bulk.runBulk(rides.slice(0, 2), { kind: "category", category: "wants" }, async (item) => { if (item.id === "r2") throw new Error("") }, undefined, () => "It could not be saved.")
+  assert.equal(bulk.bulkResultMessage("category", one, 2), "Changed 1 of 2, then stopped: It could not be saved. The other 1 is still selected and was not changed.")
+
+  assert.equal(bulk.bulkTitle("card", 4), "Change card")
+  assert.equal(bulk.bulkTitle("delete", 1), "Delete 1 transaction?")
+  assert.equal(bulk.bulkButtonLabel("tag", 4), "Apply to 4")
+  assert.equal(bulk.bulkButtonLabel("delete", 4), "Delete 4")
+  assert.equal(bulk.bulkProgressLabel("tag", 1, 4), "Changing 2 of 4…")
+  assert.equal(bulk.bulkProgressLabel("delete", 4, 4), "Deleting 4 of 4…")
+
+  console.log("Activity checks passed")
+})().catch((error) => { console.error(error); process.exit(1) })

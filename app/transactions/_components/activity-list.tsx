@@ -1,6 +1,6 @@
 "use client"
 
-import { FileDown, FileText, Repeat, Split } from "lucide-react"
+import { Check, FileDown, FileText, Repeat, Split } from "lucide-react"
 import { formatCurrency, getCategoryColorClass } from "@/lib/formatters"
 import { getTagIcon } from "@/lib/tag-icons"
 import { dayLabel, groupTotal, monthName, shortDate } from "@/lib/domain/financial/activity"
@@ -44,15 +44,29 @@ export function rowMeta(transaction: Transaction, withDate = false): string {
   return [withDate ? shortDate(transaction.date) : null, transaction.tag.name, transaction.card?.name, transaction.context?.name].filter(Boolean).join(" · ")
 }
 
-export function ActivityRow({ transaction, withDate = false, onSelect, className }: { transaction: Transaction; withDate?: boolean; onSelect: (transaction: Transaction) => void; className?: string }) {
+/** Rows become checkboxes while selecting several. */
+export interface ListSelection {
+  ids: ReadonlySet<string>
+  onToggle: (transaction: Transaction) => void
+}
+
+export function ActivityRow({ transaction, withDate = false, onSelect, selection, className }: { transaction: Transaction; withDate?: boolean; onSelect: (transaction: Transaction) => void; selection?: ListSelection; className?: string }) {
   const TagIcon = getTagIcon(transaction.tag.name, transaction.tag.icon_key)
+  const checked = selection ? selection.ids.has(transaction.id) : false
   return (
     <button
       type="button"
       data-transaction-row="true"
-      onClick={() => onSelect(transaction)}
-      className={cn("flex min-h-[60px] w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none", className)}
+      role={selection ? "checkbox" : undefined}
+      aria-checked={selection ? checked : undefined}
+      onClick={() => (selection ? selection.onToggle(transaction) : onSelect(transaction))}
+      className={cn("flex min-h-[60px] w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none", checked && "bg-secondary/70", className)}
     >
+      {selection && (
+        <span aria-hidden="true" className={cn("flex size-[22px] shrink-0 items-center justify-center rounded-[7px]", checked ? "bg-primary text-primary-foreground" : "border-2 border-muted-foreground/40")}>
+          {checked && <Check className="size-3.5" strokeWidth={3} />}
+        </span>
+      )}
       <span aria-hidden="true" className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", getCategoryColorClass(transaction.category))}>
         <TagIcon className="size-4 text-white" />
       </span>
@@ -87,6 +101,7 @@ export function ActivityList({
   summary,
   today,
   onSelect,
+  selection,
   label = "Transactions",
 }: {
   transactions: Transaction[]
@@ -94,6 +109,7 @@ export function ActivityList({
   summary: TransactionSummary
   today: string
   onSelect: (transaction: Transaction) => void
+  selection?: ListSelection
   label?: string
 }) {
   if (groupByMonth) {
@@ -107,7 +123,7 @@ export function ActivityList({
                 <h3 className="text-[13px] font-semibold">{monthName(month)}</h3>
                 {total && <span className="text-xs tabular-nums text-muted-foreground">{total.count} · {formatCurrency(total.total)}</span>}
               </div>
-              {items.map((transaction) => <ActivityRow key={transaction.id} transaction={transaction} withDate onSelect={onSelect} className="min-h-14 py-2" />)}
+              {items.map((transaction) => <ActivityRow key={transaction.id} transaction={transaction} withDate onSelect={onSelect} selection={selection} className="min-h-14 py-2" />)}
             </div>
           )
         })}
@@ -126,7 +142,7 @@ export function ActivityList({
               {total && <span className="tabular-nums tracking-normal">{formatCurrency(total.total)}</span>}
             </div>
             <div className="divide-y divide-border/70">
-              {items.map((transaction) => <ActivityRow key={transaction.id} transaction={transaction} onSelect={onSelect} />)}
+              {items.map((transaction) => <ActivityRow key={transaction.id} transaction={transaction} onSelect={onSelect} selection={selection} />)}
             </div>
           </div>
         )

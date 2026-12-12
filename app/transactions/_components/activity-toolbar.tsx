@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, SquareCheck, X } from "lucide-react"
 import { CATEGORIES, CATEGORY_LABELS, type FilterChip } from "@/lib/domain/financial/activity"
 import type { Category } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
@@ -24,9 +24,23 @@ export function MonthPill({ label, onPrevious, onNext, canGoNext }: { label: str
   )
 }
 
-export function SearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+/** Search, and beside it the way into selecting several. */
+export function SearchField({ value, onChange, onSelectMany }: { value: string; onChange: (value: string) => void; onSelectMany?: () => void }) {
   return (
-    <label className="flex h-11 items-center gap-2 rounded-xl border border-border bg-card pl-3 pr-1.5 text-muted-foreground focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+    <div className="flex gap-2">
+      <SearchInput value={value} onChange={onChange} />
+      {onSelectMany && (
+        <button type="button" onClick={onSelectMany} aria-label="Select transactions" title="Select transactions" className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card transition-colors hover:bg-accent">
+          <SquareCheck className="size-[18px]" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+function SearchInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-card pl-3 pr-1.5 text-muted-foreground focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
       <Search className="size-[18px] shrink-0" aria-hidden="true" />
       <span className="sr-only">Search all activity</span>
       <input

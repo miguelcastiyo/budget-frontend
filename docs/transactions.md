@@ -66,10 +66,20 @@ Totals by day, month and part come from the page's summary over every match (`tr
 - The note, then **More like this**: "Dining out · 6 this month · $265.30", filtering to the tag for the month.
 - **Delete** (asks inside the sheet: "Delete this transaction?") and **Edit**. Projected bills have neither.
 
+## Select several
+
+`_components/select-several.tsx`, with the rules in `lib/domain/financial/bulk-edit.ts`. For fixing imports and mistakes in one go.
+
+- **Select transactions** (the button beside search) starts it. The title row becomes **Cancel**, "4 selected" and **Select all**; the nav and the Add button give way to an action bar: "4 transactions · $86.20", then **Tag**, **Category**, **Card**, **Context** and **Delete**. Rows become checkboxes; the summary, chips, Review and Coming up are hidden.
+- Search and the filters still apply, and **Select all** takes every match, not only the loaded rows: "uber", Select all, Tag fixes every ride. With everything selected it reads **Select none**.
+- Each action opens a sheet: "Change tag" (or category, card, context) with one choice, then **Apply to 4**. Card and Context offer "No card" and "No context". Delete asks "Delete 4 transactions?" with **Delete 4**.
+- Changes are saved one transaction at a time, newest first, with "Changing 2 of 4…". A transaction that already has what was picked is not written again. The first failure stops the run: the ones before it stay changed and the rest are untouched. The message says so ("Changed 2 of 4, then stopped: …"), and the ones not changed stay selected so the change can be retried. When all succeed, select mode ends with "Changed the tag on 4 transactions." or "Deleted 4 transactions."
+- Each change is the same update the edit sheet makes for one field (`updateTransaction`, `deleteTransaction`), so a Savings transaction's fund link follows the same rules as a single edit.
+
 ## Code
 
 - `app/transactions/page.tsx`: state, loading, the saved view.
-- `lib/domain/financial/activity.ts`: ranges, the list's filters, chips, and every line above. Checked by `npm run test:activity`.
+- `lib/domain/financial/activity.ts`: ranges, the list's filters, chips, and every line above; `bulk-edit.ts`: Select several. Both checked by `npm run test:activity`.
 - `lib/domain/financial/transactions.ts`: `filterTransactions` (with `marks`), `transactionSummary`.
 - `lib/domain/financial/view-models.ts`: `transactionsPageFromState`, with projected items included, left out or alone.
 - Each page entry runs `materializeRecurring` once per month before reading, so bills due by today are written; after an add it runs again.

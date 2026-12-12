@@ -44,6 +44,8 @@ import { FilteredSummaryCard, MonthSummaryCard } from "./_components/activity-su
 import { ComingUpRow } from "./_components/coming-up-row"
 import { FilterChips, MonthPill, SearchField, SearchScopeToggle } from "./_components/activity-toolbar"
 import { FilterSheet } from "./_components/filter-sheet"
+import { BulkSheet, SelectActionBar, SelectHeader } from "./_components/select-several"
+import { bulkResultMessage, bulkUpdateInput, runBulk, selectionLine, type BulkAction, type BulkKind } from "@/lib/domain/financial/bulk-edit"
 
 const PAGE_SIZE = 50
 const MONTH_KEY = /^\d{4}-\d{2}$/
@@ -110,6 +112,14 @@ export default function TransactionsPage() {
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [error, setError] = useState<ErrorDialogState | null>(null)
   const [contextReload, setContextReload] = useState(0)
+
+  // Select several: the chosen transactions by id, the open picker, and progress while a change runs.
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Map<string, Transaction>>(new Map())
+  const [selectingAll, setSelectingAll] = useState(false)
+  const [bulkKind, setBulkKind] = useState<BulkKind | null>(null)
+  const [bulkProgress, setBulkProgress] = useState<number | null>(null)
+  const [bulkMessage, setBulkMessage] = useState<{ text: string; failed: boolean } | null>(null)
 
   // One materialization per month and session of the page; cleared after a change so the next load writes due bills.
   const materialized = useRef(new Map<string, Promise<void>>())
@@ -309,6 +319,70 @@ export default function TransactionsPage() {
     return () => { current = false }
   }, [financialAuthority, month, selectedTransaction])
 
+  const startSelecting = () => {
+    setSelecting(true)
+    setSelected(new Map())
+    setBulkMessage(null)
+  }
+  const stopSelecting = () => {
+    setSelecting(false)
+    setSelected(new Map())
+  }
+  const toggleSelected = (transaction: Transaction) => {
+    setSelected((current) => {
+      const next = new Map(current)
+      if (next.has(transaction.id)) next.delete(transaction.id)
+      else next.set(transaction.id, transaction)
+      return next
+    })
+  }
+  const allSelected = totalItems > 0 && selected.size >= totalItems
+  // Select all covers every match of the search and filters, not only the loaded rows.
+  const selectAll = async () => {
+    if (allSelected) { setSelected(new Map()); return }
+    setSelectingAll(true)
+    try {
+      const page = await financialAuthority.getTransactionsPage({ ...listFilters, page_size: Math.max(totalItems, 1) }, 1) as TransactionsPageResult
+      setSelected(new Map(page.items.map((item) => [item.id, item])))
+    } catch (err) {
+      setError(transactionError(err, "Unable to select transactions"))
+    } finally {
+      setSelectingAll(false)
+    }
+  }
+
+  const describeBulkError = (err: unknown) => {
+    if (err instanceof ApiError) return err.error.message
+    return err instanceof Error && err.message && !/^[A-Z_]+$/.test(err.message) ? err.message : "It could not be saved"
+  }
+
+  const runBulkAction = async (action: BulkAction) => {
+    const items = [...selected.values()].sort((a, b) => b.date.localeCompare(a.date))
+    const input = bulkUpdateInput(action)
+    setBulkProgress(0)
+    const result = await runBulk(
+      items,
+      action,
+      async (item) => {
+        if (input) await financialAuthority.updateTransaction(item, input)
+        else await financialAuthority.deleteTransaction(item)
+      },
+      setBulkProgress,
+      describeBulkError,
+    )
+    setBulkProgress(null)
+    setBulkKind(null)
+    setBulkMessage({ text: bulkResultMessage(action.kind, result, items.length), failed: result.failed !== null })
+    if (result.failed) {
+      // Keep the ones not changed selected, so the change can be retried.
+      const left = new Set([result.failed.id, ...result.notReached])
+      setSelected(new Map(items.filter((item) => left.has(item.id)).map((item) => [item.id, item])))
+    } else {
+      stopSelecting()
+    }
+    void revalidateLoaded(currentPage)
+  }
+
   const changeMonth = (next: string) => {
     if (compareMonthKeys(next, currentMonth) > 0) return
     setMonth(next)
@@ -374,6 +448,9 @@ export default function TransactionsPage() {
       <ErrorDialog error={error} onOpenChange={(open) => { if (!open) setError(null) }} onRetry={() => void refreshAll()} />
 
       <main className="mx-auto max-w-lg space-y-3 px-5 pt-standalone-safe-top lg:max-w-2xl lg:px-8">
+        {selecting ? (
+          <SelectHeader count={selected.size} allSelected={allSelected} selectingAll={selectingAll} onCancel={stopSelecting} onSelectAll={() => void selectAll()} />
+        ) : (
         <div className="flex min-h-11 items-center justify-between gap-3 pt-1">
           <h1 className="text-[28px] font-bold leading-[34px] tracking-tight">{isSearching ? "Search" : "Activity"}</h1>
           {isSearching ? (
@@ -389,9 +466,18 @@ export default function TransactionsPage() {
             <span className="text-sm font-semibold text-muted-foreground">{whenLabel(filters.when, month, filters.custom, today)}</span>
           )}
         </div>
+        )}
 
-        <SearchField value={searchQuery} onChange={setSearchQuery} />
+        <SearchField value={searchQuery} onChange={setSearchQuery} onSelectMany={selecting || transactions.length === 0 ? undefined : startSelecting} />
 
+        {bulkMessage && (
+          <div role={bulkMessage.failed ? "alert" : "status"} className={`flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm ${bulkMessage.failed ? "border-destructive/30 bg-destructive/5" : "border-border/70 bg-card"}`} data-testid="activity-bulk-message">
+            <p className="flex-1">{bulkMessage.text}</p>
+            <button type="button" onClick={() => setBulkMessage(null)} className="-my-1 cursor-pointer py-1 text-[13px] font-semibold">Dismiss</button>
+          </div>
+        )}
+
+        {!selecting && (<>
         {isSearching && filters.when === "month" && (
           <SearchScopeToggle monthLabel={monthWord} scope={searchScope} onChange={setSearchScope} />
         )}
@@ -433,6 +519,7 @@ export default function TransactionsPage() {
         {plainMonth && context && (
           <ComingUpRow items={context.comingUp} total={context.comingUpTotal} month={month} isCurrentMonth={isCurrentMonth} onSelect={setSelectedTransaction} />
         )}
+        </>)}
 
         {transactions.length > 0 ? (
           <ActivityList
@@ -441,6 +528,7 @@ export default function TransactionsPage() {
             summary={summary}
             today={today}
             onSelect={setSelectedTransaction}
+            selection={selecting ? { ids: new Set(selected.keys()), onToggle: toggleSelected } : undefined}
             label={isSearching ? "Results" : "Transactions"}
           />
         ) : !isLoading && (
@@ -462,10 +550,32 @@ export default function TransactionsPage() {
             {loadMoreLabel(remaining, filters.when === "month" && !allTime ? month : null, today)}
           </button>
         )}
+        {selecting && <div aria-hidden="true" className="h-32" />}
       </main>
 
-      <FloatingAddButton />
-      <BottomNav />
+      {selecting ? (
+        <SelectActionBar
+          line={selected.size ? selectionLine([...selected.values()]) : "Tap transactions to select them"}
+          disabled={selected.size === 0}
+          onAction={setBulkKind}
+        />
+      ) : (
+        <>
+          <FloatingAddButton />
+          <BottomNav />
+        </>
+      )}
+
+      <BulkSheet
+        kind={bulkKind}
+        count={selected.size}
+        tags={sheetTags}
+        cards={cards}
+        contexts={contexts}
+        progress={bulkProgress}
+        onOpenChange={(open) => { if (!open) setBulkKind(null) }}
+        onRun={(action) => void runBulkAction(action)}
+      />
 
       <FilterSheet
         open={filtersOpen}
