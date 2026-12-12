@@ -1,6 +1,6 @@
 "use client"
 
-import type { RecurringExpense } from "@/lib/api/types"
+import type { RecurringExpense } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { getCommitmentDisplayStatus, type CommitmentDisplayStatus } from "./recurring-status"
 

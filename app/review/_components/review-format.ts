@@ -1,5 +1,5 @@
 import { format } from "date-fns"
-import type { Category } from "@/lib/api/types"
+import type { Category } from "@/lib/domain/financial/app-types"
 import { parseDateValue } from "@/lib/date-filters"
 import { formatMoneyCents, tryParseMoneyCents } from "@/lib/domain/financial/money"
 

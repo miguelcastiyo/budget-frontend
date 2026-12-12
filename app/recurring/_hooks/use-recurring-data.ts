@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { ApiError } from "@/lib/api/client"
-import type { Card, RecurringExpensesResponse, Tag } from "@/lib/api/types"
+import type { Card, RecurringExpensesResponse, Tag } from "@/lib/domain/financial/app-types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 
 function materializationErrorMessage(code: string): string {

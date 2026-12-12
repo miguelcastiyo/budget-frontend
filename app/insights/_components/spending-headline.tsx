@@ -1,6 +1,6 @@
 import { PiggyBank } from "lucide-react"
 import { Card } from "@/components/ui/card"
-import type { InsightsMetricsResponse } from "@/lib/api/types"
+import type { InsightsMetricsResponse } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { compareWithUsual, headlineLabel, usualExplanation } from "../_lib/insights-copy"
 import { amountOf, money } from "./insights-section"

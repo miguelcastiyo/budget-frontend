@@ -10,7 +10,7 @@ import { formatRelativeDateValue } from "@/lib/date-filters"
 import { getContextIcon, getTagIcon } from "@/lib/tag-icons"
 import { TransactionPresenceIndicators } from "@/components/budget/transaction-presence-indicators"
 import { cn } from "@/lib/utils"
-import type { Transaction } from "@/lib/api/types"
+import type { Transaction } from "@/lib/domain/financial/app-types"
 import { ChevronRight, ChevronsDown } from "lucide-react"
 
 interface TransactionListProps {

@@ -25,6 +25,11 @@ export function parseDisplayMoney(value: string | number | null | undefined): nu
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+/** Permissive display parser in cents: `parseDisplayMoney` rounded to the nearest cent. */
+export function parseDisplayMoneyCents(value: string | number | null | undefined): MoneyCents {
+  return Math.round(parseDisplayMoney(value) * 100)
+}
+
 export function formatMoneyCents(cents: MoneyCents): string {
   if (!Number.isSafeInteger(cents)) throw new Error("VALIDATION_FAILED")
   const negative = cents < 0

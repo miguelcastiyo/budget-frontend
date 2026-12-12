@@ -1,4 +1,4 @@
-import type { Card } from "@/lib/api/types"
+import type { Card } from "@/lib/domain/financial/app-types"
 
 export function sortCards(cards: Card[]): Card[] {
   return [...cards].sort((a, b) => {

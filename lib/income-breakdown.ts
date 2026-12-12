@@ -1,4 +1,4 @@
-import type { BudgetSettings, IncomeSourceType, SideIncomeType } from "@/lib/api/types"
+import type { BudgetSettings, IncomeSourceType, SideIncomeType } from "@/lib/domain/financial/app-types"
 
 export const WEEKS_PER_MONTH = 52 / 12
 

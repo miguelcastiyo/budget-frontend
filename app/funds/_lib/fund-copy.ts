@@ -1,6 +1,6 @@
 // What the Funds screens say about a fund: pace status, the one-line summary,
 // and how each activity entry reads. Pure, so the fast check can cover it.
-import type { FundEntry, FundListItem } from "@/lib/api/types"
+import type { FundEntry, FundListItem } from "@/lib/domain/financial/app-types"
 import { fundPace, type FundPace } from "@/lib/domain/financial/funds"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 

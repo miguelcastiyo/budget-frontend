@@ -1,4 +1,4 @@
-import type { Category, RecurringBillingType, Transaction } from "@/lib/api/types"
+import type { Category, RecurringBillingType, Transaction } from "@/lib/domain/financial/app-types"
 
 export interface AddTransactionSheetProps {
   open: boolean

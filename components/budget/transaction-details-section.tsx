@@ -1,6 +1,6 @@
 import { Checkbox } from "@/components/ui/checkbox"
 import { TransactionNotesField } from "@/components/budget/transaction-notes-field"
-import type { RecurringBillingType } from "@/lib/api/types"
+import type { RecurringBillingType } from "@/lib/domain/financial/app-types"
 import type { RecurringEditScope } from "./transaction-editor-types"
 import { TransactionRecurringControls } from "./transaction-recurring-controls"
 

@@ -1,4 +1,4 @@
-import type { BudgetSettings } from "@/lib/api/types"
+import type { BudgetSettings } from "@/lib/domain/financial/app-types"
 import {
   budgetSettingsPayload,
   hydrateBudgetAllocationForm,

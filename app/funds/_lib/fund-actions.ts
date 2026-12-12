@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/api/client"
-import type { FundDetail, FundEntry, FundListItem } from "@/lib/api/types"
+import type { FundDetail, FundEntry, FundListItem } from "@/lib/domain/financial/app-types"
 import type { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 
 export async function handleArchiveRestore(

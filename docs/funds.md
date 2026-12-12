@@ -73,6 +73,8 @@ When the category is Savings and active funds exist, the Add and Edit transactio
 
 The month closeout tray can assign leftover money to an active fund (`allocation_type: "fund"` with `fund_id`) and links "Create new fund" to `/funds?create=1`. Those entries appear in Activity as "<Month> leftover".
 
+Reopening a month marks the closeout reopened and voids its fund entries, which stay in the history. Closing a month again replaces the earlier closeout: its record, allocations and linked fund entries are deleted in the same batch that writes the new ones (`commitEncryptedCloseout` in `lib/privacy/encrypted-authority/closeout-mutation.ts`), so only the latest closeout's entries remain.
+
 ## Code
 
 - Routes: `app/funds/page.tsx`, `app/funds/[fundId]/page.tsx`.

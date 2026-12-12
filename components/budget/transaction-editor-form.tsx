@@ -8,12 +8,7 @@ import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/r
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import type {
-  Card as CardType,
-  TransactionSuggestion,
-  CreateTransactionRequest,
-  UpdateTransactionRequest,
-} from "@/lib/api/types"
+import type { Card as CardType, TransactionSuggestion, CreateTransactionRequest, UpdateTransactionRequest } from "@/lib/domain/financial/app-types"
 import { Calendar } from "@/components/ui/calendar"
 import { AmountInput } from "@/components/budget/amount-input"
 import { FormChipRail, type FormChipRailItem } from "@/components/budget/form-chip-rail"

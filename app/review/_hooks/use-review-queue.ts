@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ApiError } from "@/lib/api/core"
-import type { Card, Context, FundListItem, Tag } from "@/lib/api/types"
+import type { Card, Context, FundListItem, Tag } from "@/lib/domain/financial/app-types"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { clearRememberedReview, getRememberedReview, rememberReview } from "@/components/review/review-recovery"

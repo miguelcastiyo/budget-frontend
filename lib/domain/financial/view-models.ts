@@ -1,4 +1,4 @@
-import type { Card, Context, Tag, Transaction, TransactionsPage, TransactionSuggestion, TransactionSuggestionsResponse } from "../../api/types"
+import type { Card, Context, Tag, Transaction, TransactionsPage, TransactionSuggestion, TransactionSuggestionsResponse } from "./app-types"
 import { formatMoneyCents } from "./money"
 import { paginateTransactions, transactionSummary, type TransactionFilter } from "./transactions"
 import { ledgerBalance, type Fund, type FundLedgerEntry } from "./funds"

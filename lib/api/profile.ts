@@ -1,20 +1,5 @@
 import type { ApiClientCore } from "./core"
-import type {
-  AuthMethodsResponse,
-  EmailChangeRequestedResponse,
-  EmailChangeVerifiedResponse,
-  Profile,
-  GoogleAuthMethodRequest,
-  PasswordAuthMethodRequest,
-  RequestEmailChangeRequest,
-  SetupStatus,
-  UpdateOnboardingStateRequest,
-  UpdateOnboardingStateResponse,
-  UpdateProfileRequest,
-  UpdateUserPreferencesRequest,
-  UserPreferences,
-  VerifyEmailChangeRequest,
-} from "./types"
+import type { AuthMethodsResponse, EmailChangeRequestedResponse, EmailChangeVerifiedResponse, Profile, GoogleAuthMethodRequest, PasswordAuthMethodRequest, RequestEmailChangeRequest, SetupStatus, UpdateOnboardingStateRequest, UpdateOnboardingStateResponse, UpdateProfileRequest, UpdateUserPreferencesRequest, UserPreferences, VerifyEmailChangeRequest } from "./types"
 
 export function createProfileApi(core: ApiClientCore) {
   return {

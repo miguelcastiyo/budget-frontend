@@ -13,7 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { TagIconPicker } from "@/components/settings/tag-icon-picker"
 import { ApiError } from "@/lib/api/client"
 import { CONTEXT_ICON_OPTIONS, getContextIcon, getContextIconByKey } from "@/lib/tag-icons"
-import type { Context } from "@/lib/api/types"
+import type { Context } from "@/lib/domain/financial/app-types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 
 

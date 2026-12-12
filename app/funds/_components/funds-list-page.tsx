@@ -7,7 +7,7 @@ import { Archive, ChevronLeft, ChevronRight, PiggyBank, Plus } from "lucide-reac
 import { Button } from "@/components/ui/button"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { ApiError } from "@/lib/api/client"
-import type { FundListItem, SavingsPlanResponse } from "@/lib/api/types"
+import type { FundListItem, SavingsPlanResponse } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { useSavingsPlan } from "@/lib/savings-plan"
 import { cn } from "@/lib/utils"

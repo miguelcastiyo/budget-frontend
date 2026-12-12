@@ -1,14 +1,5 @@
-import type {
-  Category,
-  FundListItem,
-  MonthCloseoutAllocation,
-  MonthCloseoutResponse,
-  MonthCloseoutResultType,
-  MonthOverviewCategoryItem,
-  MonthOverviewResponse,
-  SetupStatus,
-  SetupTask,
-} from "@/lib/api/types"
+import type { SetupStatus, SetupTask } from "@/lib/api/types"
+import type { Category, FundListItem, MonthCloseoutAllocation, MonthCloseoutResponse, MonthCloseoutResultType, MonthOverviewCategoryItem, MonthOverviewResponse } from "@/lib/domain/financial/app-types"
 import { monthPace, type PaceResult } from "@/lib/domain/financial/pace"
 import { parseDisplayMoney } from "@/lib/domain/financial/money"
 

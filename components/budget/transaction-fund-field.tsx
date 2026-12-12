@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { FormChipRail } from "@/components/budget/form-chip-rail"
 import { Label } from "@/components/ui/label"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
-import type { FundListItem } from "@/lib/api/types"
+import type { FundListItem } from "@/lib/domain/financial/app-types"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { formatSavingsCurrency } from "@/lib/formatters"
 

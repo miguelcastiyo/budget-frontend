@@ -1,4 +1,4 @@
-import type { MonthCloseoutResponse } from "@/lib/api/types"
+import type { MonthCloseoutResponse } from "@/lib/domain/financial/app-types"
 import { FinancialDomainError } from "@/lib/domain/financial/errors"
 import { pendingMonthSummary } from "./pending-summary"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"

@@ -8,16 +8,7 @@ import { Calendar } from "@/components/ui/calendar"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type {
-  Category,
-  CsvImportAmountStrategy,
-  CsvImportMapping,
-  CsvImportPreviewResponse,
-  CsvImportResponse,
-  CsvImportTagStrategyEntry,
-  DataRunItem,
-  Tag,
-} from "@/lib/api/types"
+import type { Category, CsvImportAmountStrategy, CsvImportMapping, CsvImportPreviewResponse, CsvImportResponse, CsvImportTagStrategyEntry, DataRunItem, Tag } from "@/lib/domain/financial/app-types"
 import { formatDateTimeValue, formatDateValue, parseIsoDate, toIsoDate } from "@/lib/date-filters"
 import { getTagIcon } from "@/lib/tag-icons"
 import { cn } from "@/lib/utils"

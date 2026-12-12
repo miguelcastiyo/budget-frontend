@@ -1,5 +1,5 @@
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
-import type { BudgetSettings, BudgetSettingsResolvedResponse, BudgetSettingsVersionsResponse } from "@/lib/api/types"
+import type { BudgetSettings, BudgetSettingsResolvedResponse, BudgetSettingsVersionsResponse } from "@/lib/domain/financial/app-types"
 import { formatMoneyCents } from "@/lib/domain/financial/money"
 import { resolvedAmounts, resolvedBudget } from "@/lib/domain/financial/budgets"
 import type { EncryptedFinancialAuthority } from "./authority"

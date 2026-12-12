@@ -1,4 +1,4 @@
-import type { RecurringBillingType } from "@/lib/api/types"
+import type { RecurringBillingType } from "./app-types"
 
 export interface RecurringScheduleState {
   billingType: RecurringBillingType

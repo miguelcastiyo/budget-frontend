@@ -1,4 +1,4 @@
-import type { ReplaceSavingsPlanRequest } from "@/lib/api/types"
+import type { ReplaceSavingsPlanRequest } from "@/lib/domain/financial/app-types"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { resolvedAmounts, resolvedBudget } from "@/lib/domain/financial/budgets"

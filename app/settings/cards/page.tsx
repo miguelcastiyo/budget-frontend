@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ResponsiveConfirmDialog } from "@/components/ui/responsive-confirm-dialog"
-import type { Card as CardType } from "@/lib/api/types"
+import type { Card as CardType } from "@/lib/domain/financial/app-types"
 import { ArrowLeft, Check, CreditCard, MoreHorizontal, Pencil, Plus, Star, Trash2, X } from "lucide-react"
 import Link from "next/link"
 import {

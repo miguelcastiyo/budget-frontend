@@ -5,7 +5,7 @@ import { ChevronDown, CreditCard, Plus, Star } from "lucide-react"
 import { FormChipRail, type FormChipRailItem } from "@/components/budget/form-chip-rail"
 import { InlineCreateCardControl, InlineCreateTagControl } from "@/components/budget/inline-create-controls"
 import { ApiError } from "@/lib/api/client"
-import type { Card as CardType, Category, RecurringBillingType, Tag } from "@/lib/api/types"
+import type { Card as CardType, Category, RecurringBillingType, Tag } from "@/lib/domain/financial/app-types"
 import { getTagIcon } from "@/lib/tag-icons"
 import { cn } from "@/lib/utils"
 

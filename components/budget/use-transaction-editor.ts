@@ -1,13 +1,5 @@
 import { useRef, useState } from "react"
-import type {
-  Category,
-  Card as CardType,
-  Context,
-  RecurringBillingType,
-  Tag,
-  Transaction,
-  TransactionSuggestion,
-} from "@/lib/api/types"
+import type { Category, Card as CardType, Context, RecurringBillingType, Tag, Transaction, TransactionSuggestion } from "@/lib/domain/financial/app-types"
 import type { RecurringEditScope } from "./transaction-editor-types"
 
 export function useTransactionEditor({

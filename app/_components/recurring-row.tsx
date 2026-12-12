@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { ChevronRight, Repeat } from "lucide-react"
-import type { RecurringExpense } from "@/lib/api/types"
+import type { RecurringExpense } from "@/lib/domain/financial/app-types"
 import { overviewLine, recurringMonthView } from "@/app/recurring/_lib/recurring-view"
 
 /** One row into Recurring: "$3,096 a month · 2 coming up this week". Without data it is a plain link. */

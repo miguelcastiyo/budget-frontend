@@ -1,4 +1,4 @@
-import type { DataRunItem, Tag } from "@/lib/api/types"
+import type { DataRunItem, Tag } from "@/lib/domain/financial/app-types"
 import { exportTransactions, planCsvImport, type CsvImportPlan, type CsvRow } from "@/lib/domain/financial/csv"
 import { analyzeImportLineage, applyImportLineageRepair } from "@/lib/domain/financial/import-lineage-repair"
 import type { SourceMutationDiff } from "@/lib/domain/financial/transaction-fund-diff"

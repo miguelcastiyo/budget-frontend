@@ -1,4 +1,4 @@
-import type { Category, DetectedSubscriptionItem, RecurringBillingType, RecurringCharge, RecurringExpense } from "@/lib/api/types"
+import type { Category, DetectedSubscriptionItem, RecurringBillingType, RecurringCharge, RecurringExpense } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { getRecurringOccurrenceStatus, getVersionForMonth, groupRecurringRulesBySeries } from "./recurring-series"

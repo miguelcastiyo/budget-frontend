@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { ApiError } from "@/lib/api/client"
-import type { ReplaceSavingsPlanRequest, SavingsPlanResponse } from "@/lib/api/types"
+import type { ReplaceSavingsPlanRequest, SavingsPlanResponse } from "@/lib/domain/financial/app-types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 
 export function useSavingsPlan(month: string) {

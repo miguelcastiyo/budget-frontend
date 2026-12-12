@@ -1,7 +1,7 @@
 "use client"
 
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
-import type { RecurringExpense } from "@/lib/api/types"
+import type { RecurringExpense } from "@/lib/domain/financial/app-types"
 
 export type CommitmentDisplayStatus = "upcoming" | "logged" | "due"
 

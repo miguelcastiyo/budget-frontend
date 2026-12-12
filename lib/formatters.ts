@@ -8,6 +8,10 @@ export function formatCurrency(amount: string | number): string {
   }).format(num)
 }
 
+export function formatCurrencyCents(cents: number): string {
+  return formatCurrency(cents / 100)
+}
+
 /** Compact money for glanceable planning copy; preserves cents when they matter. */
 export function formatSavingsCurrency(amount: string | number): string {
   const num = parseDisplayMoney(amount)

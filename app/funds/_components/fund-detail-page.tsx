@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ResponsiveConfirmDialog } from "@/components/ui/responsive-confirm-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { ApiError } from "@/lib/api/client"
-import type { FundDetail, FundEntry } from "@/lib/api/types"
+import type { FundDetail, FundEntry } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { useSavingsPlan } from "@/lib/savings-plan"
 import { cn } from "@/lib/utils"

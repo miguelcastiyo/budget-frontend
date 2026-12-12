@@ -6,7 +6,7 @@ import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/r
 import { Button } from "@/components/ui/button"
 import { formatCurrency, formatCategory, getCategoryColorClass } from "@/lib/formatters"
 import { getContextIcon, getTagIcon } from "@/lib/tag-icons"
-import type { Transaction } from "@/lib/api/types"
+import type { Transaction } from "@/lib/domain/financial/app-types"
 import { CalendarDays, Tag as TagGlyph, CreditCard, Folder, Users, Pencil, Trash2, FileText, X } from "lucide-react"
 import { formatDateValue } from "@/lib/date-filters"
 

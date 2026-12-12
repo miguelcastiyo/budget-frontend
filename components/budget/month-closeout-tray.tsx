@@ -17,34 +17,23 @@ import {
   formatMonthValue,
   getNextMonthKey,
 } from "@/lib/date-filters"
-import { formatCurrency } from "@/lib/formatters"
-import { parseDisplayMoney } from "@/lib/domain/financial/money"
+import { formatCurrency, formatCurrencyCents } from "@/lib/formatters"
+import { parseDisplayMoney, parseDisplayMoneyCents } from "@/lib/domain/financial/money"
 import {
   buildClosedSummary,
   buildFooterState,
   buildFooterStatus,
-  formatCents,
   getAllocationCardTitle,
   getAllocationTypeLabel,
   getCloseoutOutcome,
   getDefaultAllocationLabel,
   getReceiptRows,
   inferCloseoutDecision,
-  parseMoneyToCents,
   type CloseoutDecision,
   type CloseoutOutcome,
 } from "@/lib/month-closeout"
 import { cn } from "@/lib/utils"
-import type {
-  FundListItem,
-  MonthCloseoutAllocation,
-  MonthCloseoutAllocationInput,
-  MonthCloseoutAllocationType,
-  MonthCloseoutComputed,
-  MonthCloseoutResponse,
-  MonthCloseoutResultType,
-  MonthCloseoutSaved,
-} from "@/lib/api/types"
+import type { FundListItem, MonthCloseoutAllocation, MonthCloseoutAllocationInput, MonthCloseoutAllocationType, MonthCloseoutComputed, MonthCloseoutResponse, MonthCloseoutResultType, MonthCloseoutSaved } from "@/lib/domain/financial/app-types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 
 export type MonthCloseoutTrayMode = "close" | "view" | "edit" | "review"
@@ -206,14 +195,14 @@ export function MonthCloseoutTray({
   const presentation = getTrayPresentation(mode, monthLabel)
   const outcome = getCloseoutOutcome(activeResultType)
   const receiptSource = computed
-  const savedUnallocatedCents = parseMoneyToCents(saved?.unallocated_amount)
+  const savedUnallocatedCents = parseDisplayMoneyCents(saved?.unallocated_amount)
 
-  const plannedTotalCents = parseMoneyToCents(receiptSource?.planned.total)
-  const actualTotalCents = parseMoneyToCents(receiptSource?.actual.total)
-  const resultAmountCents = parseMoneyToCents(resultAmount)
+  const plannedTotalCents = parseDisplayMoneyCents(receiptSource?.planned.total)
+  const actualTotalCents = parseDisplayMoneyCents(receiptSource?.actual.total)
+  const resultAmountCents = parseDisplayMoneyCents(resultAmount)
   const availableAllocationCents = outcome === "under" ? resultAmountCents : 0
   const allocatedTotalCents = useMemo(
-    () => allocations.reduce((sum, allocation) => sum + parseMoneyToCents(allocation.amount), 0),
+    () => allocations.reduce((sum, allocation) => sum + parseDisplayMoneyCents(allocation.amount), 0),
     [allocations]
   )
   const remainingAllocationCents = Math.max(availableAllocationCents - allocatedTotalCents, 0)
@@ -788,7 +777,7 @@ function CloseoutHero({
   saved: MonthCloseoutSaved | null
   isClosed: boolean
 }) {
-  const allocatedCents = parseMoneyToCents(saved?.allocated_amount)
+  const allocatedCents = parseDisplayMoneyCents(saved?.allocated_amount)
 
   if (isClosed) {
     const closedSummary = buildClosedSummary({
@@ -796,7 +785,7 @@ function CloseoutHero({
       outcome,
       varianceCents: resultAmountCents,
       allocatedCents,
-      unallocatedCents: parseMoneyToCents(saved?.unallocated_amount),
+      unallocatedCents: parseDisplayMoneyCents(saved?.unallocated_amount),
       allocations: saved?.allocations ?? [],
     })
 
@@ -818,14 +807,14 @@ function CloseoutHero({
         : `${monthLabel} landed on plan`
   const amountLine =
     outcome === "under"
-      ? `You kept ${formatCents(resultAmountCents)}`
+      ? `You kept ${formatCurrencyCents(resultAmountCents)}`
       : outcome === "over"
-        ? `You were ${formatCents(resultAmountCents)} over`
-        : `You spent exactly ${formatCents(plannedTotalCents)}`
+        ? `You were ${formatCurrencyCents(resultAmountCents)} over`
+        : `You spent exactly ${formatCurrencyCents(plannedTotalCents)}`
   const detailLine =
     outcome === "on_plan"
       ? "You spent your monthly plan exactly."
-      : `You spent ${formatCents(actualTotalCents)} of your ${formatCents(plannedTotalCents)} plan.`
+      : `You spent ${formatCurrencyCents(actualTotalCents)} of your ${formatCurrencyCents(plannedTotalCents)} plan.`
 
   return (
     <div className="rounded-[2rem] border border-border/60 bg-[linear-gradient(180deg,rgba(250,248,242,0.95),rgba(255,255,255,0.95))] p-5 shadow-sm">
@@ -875,9 +864,9 @@ function CloseoutReceipt({
         {rows.map((row) => {
           const statusLabel =
             row.differenceCents > 0
-              ? `${formatCents(row.differenceCents)} left`
+              ? `${formatCurrencyCents(row.differenceCents)} left`
               : row.differenceCents < 0
-                ? `${formatCents(Math.abs(row.differenceCents))} over`
+                ? `${formatCurrencyCents(Math.abs(row.differenceCents))} over`
                 : "On plan"
 
           return (
@@ -886,7 +875,7 @@ function CloseoutReceipt({
                 <div>
                   <p className="font-medium text-foreground">{row.label}</p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {formatCents(row.actualCents)} of {formatCents(row.plannedCents)}
+                    {formatCurrencyCents(row.actualCents)} of {formatCurrencyCents(row.plannedCents)}
                   </p>
                 </div>
                 <Badge
@@ -928,7 +917,7 @@ function ExtraMoneyDecision({
     {
       value: "savings",
       title: "Add to savings",
-      helper: `Move the full ${formatCents(availableAllocationCents)} into savings.`,
+      helper: `Move the full ${formatCurrencyCents(availableAllocationCents)} into savings.`,
     },
     {
       value: "buffer",
@@ -945,7 +934,7 @@ function ExtraMoneyDecision({
   return (
     <div className="rounded-[2rem] border border-border/60 bg-card p-5">
       <p className="text-sm font-medium text-foreground">Where should the extra go?</p>
-      <p className="mt-1 text-sm text-muted-foreground">Choose how to handle the {formatCents(availableAllocationCents)} left from this month.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Choose how to handle the {formatCurrencyCents(availableAllocationCents)} left from this month.</p>
       <div className="mt-4 grid gap-3 lg:grid-cols-3" role="radiogroup" aria-label="Where should the extra go?">
         {options.map((option) => {
           const isSelected = decision === option.value
@@ -1016,9 +1005,9 @@ function AllocationEditor({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm font-medium text-foreground">Place the extra money</p>
-          <p className="mt-1 text-sm text-muted-foreground">Assign up to {formatCents(maxAllocationAmountCents)}. Anything left becomes buffer.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Assign up to {formatCurrencyCents(maxAllocationAmountCents)}. Anything left becomes buffer.</p>
         </div>
-        <Badge variant="outline">{formatCents(remainingAllocationCents)} left</Badge>
+        <Badge variant="outline">{formatCurrencyCents(remainingAllocationCents)} left</Badge>
       </div>
 
       <div className="space-y-4">
@@ -1202,7 +1191,7 @@ function ClosedMonthPanel({
             {outcome === "under"
               ? "No extra money was assigned for this month."
               : outcome === "over"
-                ? `${monthLabel} closed ${formatCents(resultAmountCents)} over plan.`
+                ? `${monthLabel} closed ${formatCurrencyCents(resultAmountCents)} over plan.`
                 : `${monthLabel} closed on plan.`}
           </p>
         </div>
@@ -1214,7 +1203,7 @@ function ClosedMonthPanel({
           <div className="mt-4 flex flex-wrap gap-2">
             <Badge variant="outline">{formatCurrency(saved.allocated_amount)} assigned</Badge>
             <Badge variant="outline">{formatCurrency(saved.unallocated_amount)} left unassigned</Badge>
-            {allocatedTotalCents > 0 ? <Badge variant="outline">{formatCents(allocatedTotalCents)} recorded</Badge> : null}
+            {allocatedTotalCents > 0 ? <Badge variant="outline">{formatCurrencyCents(allocatedTotalCents)} recorded</Badge> : null}
           </div>
         </div>
       ) : null}

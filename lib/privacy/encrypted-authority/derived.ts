@@ -1,6 +1,6 @@
 import { pendingMonthSummary, isClosedCloseout } from "./pending-summary"
 import { getAllocationTypeLabel } from "@/lib/month-closeout"
-import type { CommitmentsResponse, InsightsMetricsResponse, InsightsTagDetailResponse, MonthCloseoutAllocationType } from "@/lib/api/types"
+import type { CommitmentsResponse, InsightsMetricsResponse, InsightsTagDetailResponse, MonthCloseoutAllocationType } from "@/lib/domain/financial/app-types"
 import { monthOverview } from "@/lib/domain/financial/overview"
 import { resolvedAmounts, resolvedBudget } from "@/lib/domain/financial/budgets"
 import { addMonths, insightsReview, USUAL_MONTHS } from "@/lib/domain/financial/insights-review"

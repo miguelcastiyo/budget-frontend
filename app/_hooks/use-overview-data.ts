@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ApiError } from "@/lib/api/client"
-import type { FundListItem, MonthCloseoutResponse, MonthOverviewResponse, RecurringExpense, RecurringExpensesResponse, Transaction } from "@/lib/api/types"
+import type { FundListItem, MonthCloseoutResponse, MonthOverviewResponse, RecurringExpense, RecurringExpensesResponse, Transaction } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey, getPreviousMonthKey } from "@/lib/date-filters"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 

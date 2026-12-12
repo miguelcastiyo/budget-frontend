@@ -1,11 +1,6 @@
-import { formatCurrency } from "@/lib/formatters"
-import { parseDisplayMoney } from "@/lib/domain/financial/money"
-import type {
-  MonthCloseoutAllocation,
-  MonthCloseoutAllocationType,
-  MonthCloseoutComputed,
-  MonthCloseoutResultType,
-} from "@/lib/api/types"
+import { formatCurrencyCents } from "@/lib/formatters"
+import { parseDisplayMoneyCents } from "@/lib/domain/financial/money"
+import type { MonthCloseoutAllocation, MonthCloseoutAllocationType, MonthCloseoutComputed, MonthCloseoutResultType } from "@/lib/domain/financial/app-types"
 
 export type CloseoutOutcome = "under" | "over" | "on_plan"
 export type CloseoutDecision = "savings" | "buffer" | "split" | null
@@ -21,14 +16,6 @@ export interface CloseoutReceiptRow {
   plannedCents: number
   actualCents: number
   differenceCents: number
-}
-
-export function parseMoneyToCents(value: string | number | null | undefined): number {
-  return Math.round(parseDisplayMoney(value) * 100)
-}
-
-export function formatCents(cents: number): string {
-  return formatCurrency(cents / 100)
 }
 
 export function getCloseoutOutcome(resultType: MonthCloseoutResultType): CloseoutOutcome {
@@ -57,8 +44,8 @@ function createReceiptRow(
   actual: string
 ): CloseoutReceiptRow {
   const label = category.charAt(0).toUpperCase() + category.slice(1)
-  const plannedCents = parseMoneyToCents(planned)
-  const actualCents = parseMoneyToCents(actual)
+  const plannedCents = parseDisplayMoneyCents(planned)
+  const actualCents = parseDisplayMoneyCents(actual)
 
   return {
     category,
@@ -159,7 +146,7 @@ export function inferCloseoutDecision(
   }
 
   if (allocations.length === 1 && allocations[0].allocation_type === "savings") {
-    const amountCents = parseMoneyToCents(allocations[0].amount)
+    const amountCents = parseDisplayMoneyCents(allocations[0].amount)
     if (availableCents > 0 && amountCents === availableCents) {
       return "savings"
     }
@@ -183,13 +170,13 @@ export function buildFooterStatus({
 
   const remainingCents = Math.max(availableCents - allocatedCents, 0)
   if (allocatedCents <= 0) {
-    return `${formatCents(availableCents)} ready to place`
+    return `${formatCurrencyCents(availableCents)} ready to place`
   }
   if (remainingCents > 0) {
-    return `${formatCents(remainingCents)} left to place`
+    return `${formatCurrencyCents(remainingCents)} left to place`
   }
 
-  return `${formatCents(availableCents)} assigned`
+  return `${formatCurrencyCents(availableCents)} assigned`
 }
 
 export function buildFooterState({
@@ -235,7 +222,7 @@ export function buildFooterState({
 
   if (outcome === "over") {
     return {
-      helperText: `${formatCents(availableCents)} over plan`,
+      helperText: `${formatCurrencyCents(availableCents)} over plan`,
       buttonText: `Close ${monthLabel}`,
       disabled: false,
     }
@@ -244,7 +231,7 @@ export function buildFooterState({
   const remainingCents = Math.max(availableCents - allocatedCents, 0)
   if (allocatedCents > availableCents) {
     return {
-      helperText: `${formatCents(allocatedCents - availableCents)} over assigned`,
+      helperText: `${formatCurrencyCents(allocatedCents - availableCents)} over assigned`,
       buttonText: "Fix allocation",
       disabled: true,
     }
@@ -252,7 +239,7 @@ export function buildFooterState({
 
   if (decision === null) {
     return {
-      helperText: `Choose where the ${formatCents(availableCents)} should go`,
+      helperText: `Choose where the ${formatCurrencyCents(availableCents)} should go`,
       buttonText: "Choose an option",
       disabled: true,
     }
@@ -260,7 +247,7 @@ export function buildFooterState({
 
   if (decision === "buffer") {
     return {
-      helperText: `${formatCents(availableCents)} kept as buffer`,
+      helperText: `${formatCurrencyCents(availableCents)} kept as buffer`,
       buttonText: "Close with buffer",
       disabled: false,
     }
@@ -268,7 +255,7 @@ export function buildFooterState({
 
   if (decision === "savings") {
     return {
-      helperText: `${formatCents(availableCents)} assigned to savings`,
+      helperText: `${formatCurrencyCents(availableCents)} assigned to savings`,
       buttonText: `Close ${monthLabel}`,
       disabled: false,
     }
@@ -284,14 +271,14 @@ export function buildFooterState({
 
   if (remainingCents > 0) {
     return {
-      helperText: `${formatCents(allocatedCents)} assigned · ${formatCents(remainingCents)} buffer`,
+      helperText: `${formatCurrencyCents(allocatedCents)} assigned · ${formatCurrencyCents(remainingCents)} buffer`,
       buttonText: `Close ${monthLabel}`,
       disabled: false,
     }
   }
 
   return {
-    helperText: `${formatCents(availableCents)} assigned`,
+    helperText: `${formatCurrencyCents(availableCents)} assigned`,
     buttonText: `Close ${monthLabel}`,
     disabled: false,
   }
@@ -323,21 +310,21 @@ export function buildClosedSummary({
       if (allocations.length === 1) {
         return {
           title,
-          amountLine: `${formatCents(allocatedCents)} moved to ${getAllocationTypeLabel(allocations[0].allocation_type).toLowerCase()}`,
+          amountLine: `${formatCurrencyCents(allocatedCents)} moved to ${getAllocationTypeLabel(allocations[0].allocation_type).toLowerCase()}`,
           detailLine: "You finished the month under plan.",
         }
       }
 
       return {
         title,
-        amountLine: `${formatCents(allocatedCents)} assigned`,
+        amountLine: `${formatCurrencyCents(allocatedCents)} assigned`,
         detailLine: "You finished the month under plan.",
       }
     }
 
     return {
       title,
-      amountLine: unallocatedCents > 0 ? `${formatCents(unallocatedCents)} kept as buffer` : "No extra money was assigned",
+      amountLine: unallocatedCents > 0 ? `${formatCurrencyCents(unallocatedCents)} kept as buffer` : "No extra money was assigned",
       detailLine: "You finished the month under plan.",
     }
   }
@@ -345,7 +332,7 @@ export function buildClosedSummary({
   if (outcome === "over") {
     return {
       title,
-      amountLine: `${formatCents(varianceCents)} over plan recorded`,
+      amountLine: `${formatCurrencyCents(varianceCents)} over plan recorded`,
       detailLine: "This month finished over plan.",
     }
   }

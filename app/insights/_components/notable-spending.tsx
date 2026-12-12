@@ -7,7 +7,7 @@ import { TransactionPresenceIndicators } from "@/components/budget/transaction-p
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
-import type { Category, InsightsLargestTransactionItem } from "@/lib/api/types"
+import type { Category, InsightsLargestTransactionItem } from "@/lib/domain/financial/app-types"
 import { parseIsoDate } from "@/lib/date-filters"
 import { formatCurrency, getCategoryColorClass } from "@/lib/formatters"
 import { getTagIcon } from "@/lib/tag-icons"

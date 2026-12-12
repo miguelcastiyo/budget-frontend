@@ -1,9 +1,4 @@
-import type {
-  AllocationMode,
-  BudgetSettings,
-  BudgetSettingsAmountInput,
-  BudgetSettingsPercentInput,
-} from "@/lib/api/types"
+import type { AllocationMode, BudgetSettings, BudgetSettingsAmountInput, BudgetSettingsPercentInput } from "@/lib/domain/financial/app-types"
 import { asNumber, incomeBreakdownPayload, toDecimalString, type IncomeFormState } from "@/lib/income-breakdown"
 
 export interface BudgetAllocationFormState {

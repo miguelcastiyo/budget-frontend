@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { TagIconPicker } from "@/components/settings/tag-icon-picker"
 import { CONTEXT_ICON_OPTIONS, getContextIcon } from "@/lib/tag-icons"
-import type { Context } from "@/lib/api/types"
+import type { Context } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 
 interface ContextPickerSheetProps {

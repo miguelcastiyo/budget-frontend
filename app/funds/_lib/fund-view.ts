@@ -1,6 +1,6 @@
 // Pure helpers for the Funds dialogs: amount parsing, ordering goals by target month,
 // which entries can be edited, and the form state and payloads for the fund and entry dialogs.
-import type { CreateFundEntryRequest, FundDetail, FundEntry, FundEntryType, FundListItem } from "@/lib/api/types"
+import type { CreateFundEntryRequest, FundDetail, FundEntry, FundEntryType, FundListItem } from "@/lib/domain/financial/app-types"
 import { toIsoDate } from "@/lib/date-filters"
 
 export type FundActionMode = "create" | "edit"

@@ -1,4 +1,4 @@
-import type { FundEntry, Transaction } from "@/lib/api/types"
+import type { FundEntry, Transaction } from "@/lib/domain/financial/app-types"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import { EncryptedFinancialAuthority } from "./authority"
 import type { DecryptedFinancialRecord } from "./record-store"

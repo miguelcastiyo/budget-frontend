@@ -1,7 +1,7 @@
 // A new recurring bill, filled in from somewhere else (a subscription Insights
 // found), passed to /recurring?start=1 in the query string.
 
-import type { Category } from "@/lib/api/types"
+import type { Category } from "@/lib/domain/financial/app-types"
 
 export interface RecurringPrefill {
   expense: string

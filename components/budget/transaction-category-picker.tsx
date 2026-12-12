@@ -1,4 +1,4 @@
-import type { Category } from "@/lib/api/types"
+import type { Category } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { CATEGORY_CONFIG } from "./transaction-editor-types"
 

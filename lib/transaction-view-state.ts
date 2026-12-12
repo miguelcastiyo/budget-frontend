@@ -1,5 +1,5 @@
 import type { DateRangeFilter } from "@/lib/date-filters"
-import type { Category, Preset, SortOrder, SplitFilter } from "@/lib/api/types"
+import type { Category, Preset, SortOrder, SplitFilter } from "@/lib/domain/financial/app-types"
 
 const storageKeyPrefix = "budget:transactions:view:v1:"
 const presets: Array<Preset | "all"> = [

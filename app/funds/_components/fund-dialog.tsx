@@ -9,7 +9,7 @@ import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { ApiError } from "@/lib/api/client"
-import type { CreateFundRequest, FundDetail, FundListItem, UpdateFundRequest } from "@/lib/api/types"
+import type { CreateFundRequest, FundDetail, FundListItem, UpdateFundRequest } from "@/lib/domain/financial/app-types"
 import { getDefaultFundFormState, getFundFormState, parseAmount, type FundActionMode, type FundFormState } from "../_lib/fund-view"
 import { FundTargetMonthPicker } from "./fund-target-month-picker"
 

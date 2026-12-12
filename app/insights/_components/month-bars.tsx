@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react"
-import type { InsightsMonthBar } from "@/lib/api/types"
+import type { InsightsMonthBar } from "@/lib/domain/financial/app-types"
 import { formatShortCurrency } from "@/lib/insights"
 import { cn } from "@/lib/utils"
 import { monthShortLabel } from "../_lib/insights-copy"

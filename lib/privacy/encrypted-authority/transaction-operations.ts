@@ -1,4 +1,4 @@
-import type { CreateTransactionRequest, Transaction, TransactionSuggestionsResponse, UpdateTransactionRequest } from "@/lib/api/types"
+import type { CreateTransactionRequest, Transaction, TransactionSuggestionsResponse, UpdateTransactionRequest } from "@/lib/domain/financial/app-types"
 import { createTransaction, updateTransaction } from "@/lib/domain/financial/transactions"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { transactionFundDiff, transactionFundState, type SourceMutationDiff } from "@/lib/domain/financial/transaction-fund-diff"

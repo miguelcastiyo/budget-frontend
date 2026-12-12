@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { ApiError } from "@/lib/api/client"
-import type { DataRunItem } from "@/lib/api/types"
+import type { DataRunItem } from "@/lib/domain/financial/app-types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 
 export function useDataRuns(limit = 50) {

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { Check, ChevronRight, CreditCard, Plus, Sparkles } from "lucide-react"
-import type { Category, Tag } from "@/lib/api/types"
+import type { Category, Tag } from "@/lib/domain/financial/app-types"
 import type { PendingTransaction } from "@/lib/domain/financial/pending-transactions"
 import { FormChipRail } from "@/components/budget/form-chip-rail"
 import { InlineCreateTagControl } from "@/components/budget/inline-create-controls"

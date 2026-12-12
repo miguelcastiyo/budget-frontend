@@ -1,4 +1,4 @@
-import type { Category, TransactionSuggestion } from "@/lib/api/types"
+import type { Category, TransactionSuggestion } from "@/lib/domain/financial/app-types"
 import type { PendingTransaction, PendingTransactionInput } from "@/lib/domain/financial/pending-transactions"
 import { formatMoneyCents, tryParseMoneyCents } from "@/lib/domain/financial/money"
 

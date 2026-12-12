@@ -1,4 +1,4 @@
-import type { Card, Context, Tag } from "@/lib/api/types"
+import type { Card, Context, Tag } from "@/lib/domain/financial/app-types"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { requireEncryptedAuthority, type EncryptedOperationDependencies } from "./authority-adapters"
 import { resolveRecord } from "./authority-adapters"

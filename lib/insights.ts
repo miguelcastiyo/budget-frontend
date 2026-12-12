@@ -1,7 +1,4 @@
-import type {
-  Category,
-  InsightsDayOfWeekSpendItem,
-} from "@/lib/api/types"
+import type { Category, InsightsDayOfWeekSpendItem } from "@/lib/domain/financial/app-types"
 import { formatCurrency } from "@/lib/formatters"
 import { toIsoDate } from "@/lib/date-filters"
 

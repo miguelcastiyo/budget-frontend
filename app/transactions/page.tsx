@@ -29,18 +29,7 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import { ReviewEntryRow } from "./_components/review-entry-row"
 import { useAuth } from "@/components/auth/auth-provider"
 import { readTransactionViewState, writeTransactionViewState } from "@/lib/transaction-view-state"
-import type {
-  Card,
-  Category,
-  Context,
-  Preset,
-  SortOrder,
-  SplitFilter,
-  Tag,
-  Transaction,
-  TransactionFilters as ApiTransactionFilters,
-  TransactionSummary,
-} from "@/lib/api/types"
+import type { Card, Category, Context, Preset, SortOrder, SplitFilter, Tag, Transaction, TransactionFilters as ApiTransactionFilters, TransactionSummary } from "@/lib/domain/financial/app-types"
 
 const TRANSACTIONS_PAGE_SIZE = 50
 

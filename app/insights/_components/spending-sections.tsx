@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { ChevronRight } from "lucide-react"
-import type { InsightsChangeItem, InsightsFlexibleSpend, InsightsMetricsResponse, InsightsTagBreakdownItem } from "@/lib/api/types"
+import type { InsightsChangeItem, InsightsFlexibleSpend, InsightsMetricsResponse, InsightsTagBreakdownItem } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { changeDetail } from "../_lib/insights-copy"
 import { amountOf, InsightsSection, money } from "./insights-section"

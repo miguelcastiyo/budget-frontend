@@ -7,7 +7,7 @@ import { formatSavingsCurrency } from "@/lib/formatters"
 import { formatDateValue, formatMonthValue } from "@/lib/date-filters"
 import { getAllocationTypeLabel } from "@/lib/month-closeout"
 import { cn } from "@/lib/utils"
-import type { MonthCloseoutAllocation } from "@/lib/api/types"
+import type { MonthCloseoutAllocation } from "@/lib/domain/financial/app-types"
 import type { MonthResult, SummaryView } from "../_lib/overview-view"
 import { ProgressBar } from "./progress-bar"
 

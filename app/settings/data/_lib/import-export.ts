@@ -1,16 +1,6 @@
 "use client"
 
-import type {
-  Category,
-  CsvImportField,
-  CsvImportMapping,
-  CsvImportPreviewResponse,
-  CsvImportResponse,
-  CsvImportTagStrategyEntry,
-  DataRunItem,
-  DataRunStatus,
-  Tag,
-} from "@/lib/api/types"
+import type { Category, CsvImportField, CsvImportMapping, CsvImportPreviewResponse, CsvImportResponse, CsvImportTagStrategyEntry, DataRunItem, DataRunStatus, Tag } from "@/lib/domain/financial/app-types"
 
 export type ExportDateMode = "all" | "custom"
 export type ImportStep = "upload" | "map" | "dates" | "categories" | "tags" | "review" | "done"

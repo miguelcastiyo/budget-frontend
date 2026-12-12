@@ -1,4 +1,4 @@
-import type { CreateFundEntryRequest, CreateFundRequest, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Transaction, UpdateFundEntryRequest, UpdateFundRequest } from "@/lib/api/types"
+import type { CreateFundEntryRequest, CreateFundRequest, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Transaction, UpdateFundEntryRequest, UpdateFundRequest } from "@/lib/domain/financial/app-types"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { fundVMFromState, transactionsPageFromState } from "@/lib/domain/financial/view-models"

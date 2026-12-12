@@ -1,6 +1,6 @@
 // Words for Insights. Amounts are in dollars as the API gives them.
 
-import type { InsightsTagReason } from "@/lib/api/types"
+import type { InsightsTagReason } from "@/lib/domain/financial/app-types"
 import { formatSavingsCurrency } from "@/lib/formatters"
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { ChevronRight, CreditCard, Repeat } from "lucide-react"
-import type { InsightsCardItem, InsightsContextItem, InsightsKeptMonth } from "@/lib/api/types"
+import type { InsightsCardItem, InsightsContextItem, InsightsKeptMonth } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { monthLongLabel, tripDatesLabel } from "../_lib/insights-copy"
 import { amountOf, InsightsSection, money } from "./insights-section"

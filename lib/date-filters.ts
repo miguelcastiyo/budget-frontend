@@ -1,4 +1,4 @@
-import type { Preset } from "@/lib/api/types"
+import type { Preset } from "@/lib/domain/financial/app-types"
 
 export interface DateRangeFilter {
   date_from: string

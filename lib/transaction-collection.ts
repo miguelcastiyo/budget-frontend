@@ -1,4 +1,4 @@
-import type { Transaction } from "@/lib/api/types"
+import type { Transaction } from "@/lib/domain/financial/app-types"
 
 export function replaceTransaction(transactions: Transaction[], updated: Transaction): Transaction[] {
   return transactions.map((transaction) => transaction.id === updated.id ? updated : transaction)

@@ -69,6 +69,12 @@ runtime state. The server does not calculate or search the financial meaning
 of encrypted records. While the Vault is locked, encrypted financial UI is
 blocked rather than falling back to legacy routes.
 
+The shapes these reads return and the commands accept (transactions, funds,
+budgets, closeouts, insights, CSV import and so on) are typed in
+`lib/domain/financial/app-types.ts`. They exist only in the browser.
+`lib/api/types.ts` holds only what crosses the wire unencrypted: auth,
+profile, preferences, setup status, Vault metadata, invites and errors.
+
 ## Encrypted sync
 
 On bootstrap, the authority requests `/me/encrypted-records/sync` in cursor

@@ -24,6 +24,7 @@ const dateFilters = require("../lib/date-filters.ts")
 const formatters = require("../lib/formatters.ts")
 const insights = require("../lib/insights.ts")
 const monthCloseout = require("../lib/month-closeout.ts")
+const money = require("../lib/domain/financial/money.ts")
 const transactionCollection = require("../lib/transaction-collection.ts")
 const recurringStatus = require("../app/recurring/_lib/recurring-status.ts")
 const recurringSeries = require("../app/recurring/_lib/recurring-series.ts")
@@ -341,7 +342,12 @@ assertEqual(insights.tagColor(0), "var(--color-chart-1)", "tag color uses theme 
 assertEqual(insights.tagColor(20), "color-mix(in srgb, var(--color-chart-1) 58%, var(--color-foreground))", "tag color generates deterministic overflow colors")
 assertEqual(insights.dayLabel("Monday"), "MON", "day label abbreviates day names")
 
-assertEqual(monthCloseout.parseMoneyToCents("12.34"), 1234, "closeout money parser converts to cents")
+assertEqual(money.parseDisplayMoneyCents("12.34"), 1234, "display money parser converts to cents")
+assertEqual(money.parseDisplayMoneyCents("$1,234.5"), 123450, "display money parser accepts symbols, commas and one decimal")
+assertEqual(money.parseDisplayMoneyCents(null), 0, "display money parser treats missing values as zero")
+assertEqual(money.parseDisplayMoneyCents("10.004"), 1000, "display money parser rounds to the nearest cent")
+assertEqual(formatters.formatCurrencyCents(123450), "$1,234.50", "currency formatter shows cents as dollars")
+assertEqual(formatters.formatCurrencyCents(-500), "-$5.00", "currency formatter keeps the sign")
 assertEqual(monthCloseout.getCloseoutOutcome("surplus"), "under", "closeout outcome maps surplus to under-plan language")
 assertEqual(
   monthCloseout.buildFooterStatus({
