@@ -18,6 +18,11 @@ import { Spinner } from "@/components/ui/spinner"
 import { ApiError, apiClient } from "@/lib/api/client"
 import type { InvitePreviewResponse } from "@/lib/api/types"
 
+// Google's button is an iframe with a light page inside. Under the dark theme the page has
+// color-scheme: dark, and a color-scheme mismatch makes the browser paint an opaque white
+// backdrop behind the iframe. Keeping the wrapper light keeps the iframe transparent.
+const GOOGLE_BUTTON_CONTAINER_CLASS = "flex w-full justify-center [color-scheme:light]"
+
 type InviteErrorState = "invalid" | "expired" | "accepted" | "mismatched-google" | "generic" | null
 
 function AuthScreenShell({
@@ -333,7 +338,7 @@ function SignInPageContent() {
             size="large"
             width={googleButtonWidth}
             containerProps={{
-              className: "flex w-full justify-center",
+              className: GOOGLE_BUTTON_CONTAINER_CLASS,
             }}
           />
         </div>
@@ -570,7 +575,7 @@ function SignInPageContent() {
               size="large"
               width={googleButtonWidth}
               containerProps={{
-                className: "flex w-full justify-center",
+                className: GOOGLE_BUTTON_CONTAINER_CLASS,
               }}
             />
           </div>

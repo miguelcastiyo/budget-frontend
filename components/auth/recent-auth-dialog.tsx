@@ -136,6 +136,10 @@ export function RecentAuthDialog({
                 shape="pill"
                 size="large"
                 width="100%"
+                containerProps={{
+                  // Keeps Google's iframe transparent under the dark theme (see app/sign-in/page.tsx).
+                  className: "[color-scheme:light]",
+                }}
               />
             </div>
             <p className="text-center text-xs text-muted-foreground">Use the same Google account as this Budget account.</p>
