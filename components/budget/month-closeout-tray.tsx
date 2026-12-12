@@ -29,6 +29,8 @@ import {
   getDefaultAllocationLabel,
   getReceiptRows,
   inferCloseoutDecision,
+  isCloseoutConflict,
+  closeoutConflictMessage,
   type CloseoutDecision,
   type CloseoutOutcome,
 } from "@/lib/month-closeout"
@@ -223,7 +225,6 @@ export function MonthCloseoutTray({
     }
 
     const nextRows = saved?.allocations?.map(allocationToRow) ?? []
-    setError(null)
     setNotes(saved?.notes ?? "")
     setAllocations(nextRows)
     setDecision(
@@ -235,6 +236,11 @@ export function MonthCloseoutTray({
       setIsBreakdownExpanded(window.matchMedia("(min-width: 900px)").matches)
     }
   }, [open, saved, canManageSurplusAllocations, availableAllocationCents, savedUnallocatedCents])
+
+  // Cleared on open only: a conflict refreshes `saved` while the tray stays open with its message.
+  useEffect(() => {
+    if (open) setError(null)
+  }, [open])
 
   useEffect(() => {
     if (!open || !showDecisionSection) {
@@ -350,7 +356,9 @@ export function MonthCloseoutTray({
       onSaved(response)
       onOpenChange(false)
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (isCloseoutConflict(err)) {
+        await showLatestAfterConflict()
+      } else if (err instanceof ApiError) {
         setError(err.error.message)
       } else {
         setError("Unable to save month closeout")
@@ -358,6 +366,20 @@ export function MonthCloseoutTray({
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  /** Syncs, hands the month's current closeout to the page and keeps the tray open with an explanation. */
+  const showLatestAfterConflict = async () => {
+    try {
+      await authority.syncFinancialState()
+      const latest = await authority.getMonthCloseout(month)
+      onSaved(latest)
+      // Closed elsewhere in the meantime: show that closeout rather than offering to close over it.
+      if (mode === "close" && latest.status === "closed") onModeChange("view")
+    } catch {
+      // The message below still applies; the next save syncs before writing.
+    }
+    setError(closeoutConflictMessage(formatMonthValue(month, { month: "long" }) ?? month))
   }
 
   const handleReopen = async () => {
@@ -374,7 +396,10 @@ export function MonthCloseoutTray({
       setShowReopenConfirm(false)
       onOpenChange(false)
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (isCloseoutConflict(err)) {
+        setShowReopenConfirm(false)
+        await showLatestAfterConflict()
+      } else if (err instanceof ApiError) {
         setError(err.error.message)
       } else {
         setError("Unable to reopen month")

@@ -42,6 +42,7 @@
     "test:pending-financial": "node scripts/test-pending-financial.cjs",
     "test:pending-lifecycle": "node scripts/test-pending-lifecycle.cjs",
     "test:authority-operations": "node scripts/test-authority-operations.cjs",
+    "test:closeouts": "node scripts/test-closeouts.cjs",
     "test:quick-unlock-recent-auth": "node scripts/test-quick-unlock-recent-auth.cjs",
     "test:unlock-grace": "node scripts/test-unlock-grace.cjs",
     "test:backend-proxy": "node scripts/test-backend-proxy.cjs",

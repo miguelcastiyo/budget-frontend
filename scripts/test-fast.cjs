@@ -21,6 +21,7 @@ const checks = [
   ["Pending financial integration", "test:pending-financial"],
   ["Pending lifecycle", "test:pending-lifecycle"],
   ["Authority operations", "test:authority-operations"],
+  ["Closeouts", "test:closeouts"],
   ["Quick Unlock recent auth", "test:quick-unlock-recent-auth"],
   ["Unlock grace", "test:unlock-grace"],
   ["Backend proxy", "test:backend-proxy"],

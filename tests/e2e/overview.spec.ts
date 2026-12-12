@@ -119,3 +119,25 @@ test("a finished month is closed from Overview and then shows how it closed", as
   await expect(page.getByRole("heading", { name: "January 2027" })).toBeVisible()
   await expect(page.getByRole("region", { name: "To do" })).toHaveCount(0)
 })
+
+test("on a phone, a long transaction description does not widen the page", async ({ page }) => {
+  test.setTimeout(120000)
+  await page.setViewportSize({ width: 402, height: 874 })
+  await page.clock.setFixedTime(DEC_11)
+  await setupEncryptedFixture(page, true)
+  await openSettings(page)
+  await openOverview(page)
+  await setBudget(page, "1000")
+  // Recent truncates this; it must not stretch the single mobile column (and every card in it).
+  await addNeedsTransaction(page, "Costco wholesale membership renewal and household restock", "100.00")
+  await openOverview(page)
+  await expect(page.getByRole("main").getByText(/Costco wholesale/).first()).toBeVisible()
+
+  const layout = await page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+    return { viewport: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, summary: box('[aria-label="Month summary"]') }
+  })
+  expect(layout.scrollWidth).toBe(layout.viewport)
+  expect(Math.round(layout.summary.left)).toBe(16)
+  expect(Math.round(layout.viewport - layout.summary.right)).toBe(16)
+})

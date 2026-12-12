@@ -114,6 +114,7 @@ The first load shows `OverviewSkeleton`. That is the summary and budget layout w
 ## Tests
 
 - `npm run test:overview`: pace, daily amount, and every view model state.
+- `npm run test:closeouts`: closeout writes, edits and conflicts (see `docs/funds.md`).
 - `npm run test:pending-financial`: `days_remaining` and `daily_available_remaining` from the encrypted overview.
 - `tests/e2e/overview.spec.ts` (`test:e2e:ui`) runs with a fixed clock and covers:
   - the current month's figures and pace notes
@@ -126,5 +127,7 @@ The first load shows `OverviewSkeleton`. That is the summary and budget layout w
 - On an iPhone, check that the summary and all three budget rows fit above the nav.
 - Check every summary state: no budget, future, current, over budget, ready to close, reopened, closed, and changed since closing.
 - Close a month with and without allocations, then View closeout and reopen it.
+- Edit a closed month's allocations and check the fund's balance changes once and the closed date stays.
+- Close the same month on two devices without syncing in between: the second shows the changed-on-another-device message and the first device's closeout.
 - Confirm a closeout read failure still shows the month without closeout actions.
 - Confirm a funds read failure leaves a plain Funds link.

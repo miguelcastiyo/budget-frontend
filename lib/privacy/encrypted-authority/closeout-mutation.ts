@@ -1,11 +1,12 @@
 import { FinancialDomainError } from "@/lib/domain/financial/errors"
-import { pendingMonthSummary } from "./pending-summary"
+import { isClosedCloseout, pendingMonthSummary } from "./pending-summary"
 import type { EncryptedFinancialAuthority } from "./authority"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
+import { resolvedBudget } from "@/lib/domain/financial/budgets"
 import { encryptedCloseout } from "./derived"
 
-type CloseoutPayload = {
+export type CloseoutPayload = {
   notes?: string | null
   allocations?: Array<{
     allocation_type: string
@@ -17,10 +18,25 @@ type CloseoutPayload = {
   }>
 }
 
+export interface CloseoutCommitOptions {
+  /**
+   * Edit a closed month's allocations and note without recalculating it: the result, amounts and
+   * closed date are copied from the current closeout. Without it, the month is closed from live totals.
+   */
+  keepSnapshot?: boolean
+}
+
+/**
+ * Writes a month's closeout as one batch: the closeout, its allocations and the fund entries for
+ * fund allocations, replacing (deleting) any earlier closeout of that month with its allocations
+ * and entries. The month's budget record rides along unchanged as the compare-and-swap boundary,
+ * so two devices closing the same month at once cannot both succeed: the second gets a conflict.
+ */
 export async function commitEncryptedCloseout(
   authority: EncryptedFinancialAuthority,
   month: string,
   payload: CloseoutPayload,
+  options: CloseoutCommitOptions = {},
 ) {
   await authority.bootstrap()
   const state = authority.getState()
@@ -39,22 +55,31 @@ export async function commitEncryptedCloseout(
     (priorCloseoutIds.has(String(record.data.source_closeout_id ?? "")) || priorAllocationIds.has(String(record.data.source_closeout_allocation_id ?? ""))),
   )
 
-  const computed = encryptedCloseout(state, month).computed
-  if (!computed) throw new Error("MONTH_CLOSEOUT_NOT_CLOSEABLE")
   const closeoutId = createEncryptedRecordId()
-  const closeoutData = {
-    id: closeoutId,
-    month,
-    status: "closed",
-    result_type: computed.result_type,
-    surplus_amount_cents: parseMoneyCents(computed.surplus_amount),
-    deficit_amount_cents: parseMoneyCents(computed.deficit_amount),
-    notes: payload.notes ?? null,
-    // Shown as "Closed Jan 2" on Overview and in the closeout tray. Older closeouts have none.
-    closed_at: new Date().toISOString(),
-    is_reopened: false,
-    is_deleted: false,
+  let snapshot: Record<string, unknown>
+  if (options.keepSnapshot) {
+    const current = priorCloseouts.find((record) => isClosedCloseout(record.data))
+    if (!current) throw new Error("MONTH_CLOSEOUT_NOT_CLOSED")
+    snapshot = {
+      result_type: current.data.result_type,
+      surplus_amount_cents: current.data.surplus_amount_cents ?? null,
+      deficit_amount_cents: current.data.deficit_amount_cents ?? null,
+      notes: payload.notes !== undefined ? payload.notes : current.data.notes ?? null,
+      closed_at: current.data.closed_at ?? null,
+    }
+  } else {
+    const computed = encryptedCloseout(state, month).computed
+    if (!computed) throw new Error("MONTH_CLOSEOUT_NOT_CLOSEABLE")
+    snapshot = {
+      result_type: computed.result_type,
+      surplus_amount_cents: parseMoneyCents(computed.surplus_amount),
+      deficit_amount_cents: parseMoneyCents(computed.deficit_amount),
+      notes: payload.notes ?? null,
+      // Shown as "Closed Jan 2" on Overview and in the closeout tray. Older closeouts have none.
+      closed_at: new Date().toISOString(),
+    }
   }
+  const closeoutData = { id: closeoutId, month, status: "closed", ...snapshot, is_reopened: false, is_deleted: false }
   const creates: Array<{ id: string; family: string; data: Record<string, unknown> }> = [
     { id: closeoutId, family: "month_closeout", data: closeoutData },
   ]
@@ -101,7 +126,7 @@ export async function commitEncryptedCloseout(
 
   await authority.commitSourceDiff({
     creates,
-    updates: [],
+    updates: budgetBoundary(authority, month),
     tombstones: [...priorCloseouts, ...priorAllocations, ...priorLedgerEntries].map((record) => ({
       id: record.envelope.record_id,
       family: record.family,
@@ -109,6 +134,14 @@ export async function commitEncryptedCloseout(
     })),
   })
   return encryptedCloseout(authority.getState(), month)
+}
+
+/** The budget record the month resolves to, unchanged, so a concurrent closeout of the month conflicts. */
+function budgetBoundary(authority: EncryptedFinancialAuthority, month: string) {
+  let budgetId: string
+  try { budgetId = resolvedBudget(authority.getState().budgets, month).settings.id } catch { return [] }
+  const record = authority.store.values().find((item) => item.family === "budget_version" && item.sourceId === budgetId)
+  return record ? [{ id: record.envelope.record_id, family: record.family, data: record.data }] : []
 }
 
 export async function reopenEncryptedCloseout(authority: EncryptedFinancialAuthority, month: string) {

@@ -15,7 +15,7 @@ const { encryptRecord } = require("../lib/privacy/encrypted-records/crypto.ts")
 const { pendingMonthSummary, pendingCloseoutConflicts } = require("../lib/privacy/encrypted-authority/pending-summary.ts")
 const { encryptedCloseout, encryptedMonthOverview } = require("../lib/privacy/encrypted-authority/derived.ts")
 const { commitEncryptedCloseout, reopenEncryptedCloseout } = require("../lib/privacy/encrypted-authority/closeout-mutation.ts")
-const { createEncryptedMonthCloseout } = require("../lib/privacy/encrypted-authority/closeout-operations.ts")
+const { closeEncryptedMonth, updateEncryptedMonthCloseout } = require("../lib/privacy/encrypted-authority/closeout-operations.ts")
 
 ;(async () => {
   const key = await webcrypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])
@@ -51,7 +51,8 @@ const { createEncryptedMonthCloseout } = require("../lib/privacy/encrypted-autho
   await assert.rejects(() => commitEncryptedCloseout(authority, "2026-01", {}), /sync failed/)
   fail = false
   await assert.rejects(() => commitEncryptedCloseout(authority, "2026-01", {}), (error) => error.code === "MONTH_HAS_PENDING_TRANSACTIONS")
-  await assert.rejects(() => createEncryptedMonthCloseout({ authority, isAuthenticated: true }, "2026-01", {}), (error) => error.code === "MONTH_HAS_PENDING_TRANSACTIONS")
+  await assert.rejects(() => closeEncryptedMonth({ authority, isAuthenticated: true }, "2026-01", {}), (error) => error.code === "MONTH_HAS_PENDING_TRANSACTIONS")
+  await assert.rejects(() => updateEncryptedMonthCloseout({ authority, isAuthenticated: true }, "2026-01", {}), (error) => error.code === "MONTH_HAS_PENDING_TRANSACTIONS")
   assert.equal(encryptedCloseout(authority.getState(), "2026-01").is_closeable, false)
   assert.equal(encryptedCloseout(authority.getState(), "2026-01").pending_count, 2)
   const budget = { id: "budget", userId: "user", effectiveMonth: "2026-01", monthlyIncomeCents: 100000, incomeSourceType: "monthly", primaryMonthlyIncomeCents: 100000, primaryHourlyRateCents: null, primaryWeeklyHoursHundredths: null, sideIncomeType: "none", sideMonthlyIncomeCents: null, sideHourlyRateCents: null, sideWeeklyHoursHundredths: null, allocationMode: "percent", needsPercentHundredths: 5000, wantsPercentHundredths: 3000, savingsPercentHundredths: 2000, needsAmountCents: null, wantsAmountCents: null, savingsAmountCents: null }
@@ -96,7 +97,7 @@ const { createEncryptedMonthCloseout } = require("../lib/privacy/encrypted-autho
   await authority.bootstrap()
   assert.deepEqual(pendingCloseoutConflicts(authority.getState()), [])
   assert.equal(authority.getState().pendingTransactions.length, 3, "sync does not alter pending records")
-  assert.equal(notifications, 4)
+  assert.equal(notifications, 5, "one per successful sync: each closeout attempt above syncs first")
   unsubscribe()
   const records = new Map([["close", { envelope: { record_id: "close" }, family: "month_closeout", sourceId: "close", data: { id: "close", month: "2026-01", status: "closed" } }], ["entry", { envelope: { record_id: "entry" }, family: "fund_ledger_entry", sourceId: "entry", data: { source_closeout_id: "close", is_voided: false } }]])
   const fake = { store: { values: () => [...records.values()] }, commitSourceDiff: async (diff) => { for (const item of diff.updates) records.get(item.id).data = item.data }, getState: () => ({ closeouts: [], closeoutAllocations: [], budgets: [], pendingTransactions: [] }) }

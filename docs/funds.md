@@ -75,6 +75,10 @@ The month closeout tray can assign leftover money to an active fund (`allocation
 
 Reopening a month marks the closeout reopened and voids its fund entries, which stay in the history. Closing a month again replaces the earlier closeout: its record, allocations and linked fund entries are deleted in the same batch that writes the new ones (`commitEncryptedCloseout` in `lib/privacy/encrypted-authority/closeout-mutation.ts`), so only the latest closeout's entries remain.
 
+**Edit closeout** (from View closeout) goes through the same replace, but keeps the closed snapshot: the result, the surplus or deficit amount and the closed date are copied from the current closeout, and only the allocations, their fund entries and the note change. Only a closed month can be edited.
+
+Every closeout write carries the month's budget record, unchanged, as a compare-and-swap boundary. If another device closed, edited or reopened the month, or changed its budget, after this device last synced, the batch fails with a conflict instead of writing a second closeout. The tray then syncs, shows the month as it now is (switching to the closed view if it was closed elsewhere) and says it changed on another device.
+
 ## Code
 
 - Routes: `app/funds/page.tsx`, `app/funds/[fundId]/page.tsx`.
@@ -86,5 +90,6 @@ Reopening a month marks the closeout reopened and voids its fund entries, which 
 ## Tests
 
 - `npm run test:funds` (`scripts/test-funds.cjs`): pace, the screen sentences, entry views, payloads, `lastTagFor`, `splitSavings`.
+- `npm run test:closeouts`: closing, editing (allocations and fund entries replaced, snapshot kept), and conflicts when two devices close the same month or the budget changes first, against an in-memory backend that enforces revisions.
 - `npm run test:authority-operations`: fund spending, and creating, keeping, moving and removing a transaction's fund.
 - `tests/e2e/funds.spec.ts` (in `test:e2e:ui`): the redirects; the list (empty state, goals and open-ended, archive, restore, edit); the fund page (every Add and Use mode, balance and pace copy, editing and deleting entries); the Fund row in the transaction sheet; the plan sheet. `tests/e2e/review.spec.ts` covers filing a capture into a fund; `test:pending-rollout` and `test:pending-lifecycle` cover the finalize batch.

@@ -343,3 +343,12 @@ export function buildClosedSummary({
     detailLine: "Everything closed exactly on budget.",
   }
 }
+
+/** A closeout write lost a race: the month or its budget changed on another device since it was read. */
+export function isCloseoutConflict(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { status?: unknown }).status === 409
+}
+
+export function closeoutConflictMessage(monthLabel: string): string {
+  return `${monthLabel} was changed on another device. This now shows the latest; check it and try again.`
+}

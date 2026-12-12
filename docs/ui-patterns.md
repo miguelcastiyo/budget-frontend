@@ -55,6 +55,10 @@ Current users:
 
 `components/layout/bottom-nav.tsx` owns the five-position mobile navigation: Overview, Transactions, Log, Insights, and Settings. Destination items are links with route-aware `aria-current` state; Log is an action button that opens the existing transaction tray and never changes the route.
 
+## Page Grids
+
+A page grid that turns into columns at a breakpoint (`lg:grid-cols-2`) also needs `grid-cols-1` below it. Without a column definition, a grid's single mobile column grows to fit its widest child's minimum width, and truncated text still counts at full length there: one long transaction description in Recent widened every card on Overview past the right edge of a phone. `grid-cols-1` fixes the column to the screen width, so truncation works. Overview and Insights follow this; `tests/e2e/overview.spec.ts` checks it at 402px.
+
 ## Shared Transaction Sheet
 
 `components/budget/transaction-sheet-provider.tsx` owns the app's only New Transaction sheet and only Edit Transaction sheet. It is mounted once in `app/layout.tsx`, inside `EncryptedVaultBoundary`, so every screen shares them:

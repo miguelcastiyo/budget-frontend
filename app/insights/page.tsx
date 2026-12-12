@@ -95,7 +95,7 @@ export default function InsightsPage() {
                 </div>
               </Card>
             )}
-            <div className="grid min-w-0 gap-3 lg:grid-cols-2 lg:items-start lg:gap-6">
+            <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start lg:gap-6">
               <div className="min-w-0 space-y-3">
                 <SpendingHeadline data={shown} singleMonth={singleMonth} periodLabel={periodLabel} />
                 {singleMonth ? (
