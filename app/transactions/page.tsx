@@ -126,17 +126,22 @@ export default function TransactionsPage() {
   const listRequest = useRef(0)
 
   const queryTagId = searchParams.get("tag_id") ?? ""
+  const queryContextId = searchParams.get("context_id") ?? ""
+  const queryCardId = searchParams.get("card_id") ?? ""
+  const queryWhen = searchParams.get("when") ?? ""
   const queryCategory = searchParams.get("category") ?? ""
   const queryMonth = searchParams.get("month") ?? ""
   const queryResume = searchParams.get("resume") === "1"
 
-  // Entry: this month, unless the link names a month, a part or a tag; ?resume=1 (the nav) brings back the last view.
+  // Entry: this month, unless the link names a month, a part, a tag, context or card (and ?when=all for every
+  // date); ?resume=1 (the nav) brings back the last view.
   useEffect(() => {
     if (!userId || initializedForUserId === userId) return
     const saved = queryResume ? readTransactionViewState(userId) : null
     const category = parseCategoryQuery(queryCategory)
     const linkMonth = MONTH_KEY.test(queryMonth) && compareMonthKeys(queryMonth, currentMonth) <= 0 ? queryMonth : null
-    if (saved && !category && !queryTagId) {
+    const linked = Boolean(category || queryTagId || queryContextId || queryCardId)
+    if (saved && !linked) {
       setMonth(compareMonthKeys(saved.month, currentMonth) <= 0 ? saved.month : currentMonth)
       setFilters(saved.filters)
       setSearchQuery(saved.searchQuery)
@@ -144,7 +149,14 @@ export default function TransactionsPage() {
       setSearchScope(saved.searchScope)
     } else {
       setMonth(linkMonth ?? currentMonth)
-      setFilters({ ...EMPTY_ACTIVITY_FILTERS, categories: category ? [category] : [], tagIds: queryTagId ? [queryTagId] : [] })
+      setFilters({
+        ...EMPTY_ACTIVITY_FILTERS,
+        when: queryWhen === "all" ? "all" : "month",
+        categories: category ? [category] : [],
+        tagIds: queryTagId ? [queryTagId] : [],
+        contextIds: queryContextId ? [queryContextId] : [],
+        cardIds: queryCardId ? [queryCardId] : [],
+      })
     }
     setInitializedForUserId(userId)
     if (queryResume) {
@@ -153,7 +165,7 @@ export default function TransactionsPage() {
       const query = next.toString()
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
     }
-  }, [currentMonth, initializedForUserId, pathname, queryCategory, queryMonth, queryResume, queryTagId, router, searchParams, userId])
+  }, [currentMonth, initializedForUserId, pathname, queryCardId, queryCategory, queryContextId, queryMonth, queryResume, queryTagId, queryWhen, router, searchParams, userId])
 
   const ready = Boolean(userId) && initializedForUserId === userId
 

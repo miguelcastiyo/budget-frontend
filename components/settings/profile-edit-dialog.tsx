@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { Label } from "@/components/ui/label"
 import { useAuth } from "@/components/auth/auth-provider"
+import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
 import { ApiError, apiClient } from "@/lib/api/client"
 import { canonicalText } from "@/lib/form-state/canonical-snapshot"
 
@@ -27,6 +28,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
   const [showGoogleConvert, setShowGoogleConvert] = useState(false)
   const [verificationCode, setVerificationCode] = useState("")
   const [pendingEmailChangeId, setPendingEmailChangeId] = useState("")
+  const [emailReauthAction, setEmailReauthAction] = useState<"request" | "verify" | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isRequestingCode, setIsRequestingCode] = useState(false)
   const [isVerifyingCode, setIsVerifyingCode] = useState(false)
@@ -91,6 +93,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
     setVerificationCode("")
     setPendingEmailChangeId("")
     setConfirmingRemoval(null)
+    setEmailReauthAction(null)
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -136,10 +139,10 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
       setShowVerification(true)
       setSuccess("Verification code sent")
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.error.message)
+      if (err instanceof ApiError && err.error.code === "RECENT_AUTH_REQUIRED") {
+        setEmailReauthAction("request")
       } else {
-        setError("Unable to request email change")
+        setError(err instanceof ApiError ? err.error.message : "Unable to request email change")
       }
     } finally {
       setIsRequestingCode(false)
@@ -177,10 +180,10 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
       setPendingEmailChangeId("")
       setSuccess("Email updated")
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.error.message)
+      if (err instanceof ApiError && err.error.code === "RECENT_AUTH_REQUIRED") {
+        setEmailReauthAction("verify")
       } else {
-        setError("Unable to verify code")
+        setError(err instanceof ApiError ? err.error.message : "Unable to verify code")
       }
     } finally {
       setIsVerifyingCode(false)
@@ -438,6 +441,15 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
         {error && <p className="text-sm text-destructive">{error}</p>}
         {success && <p className="text-sm text-success">{success}</p>}
       </div>
+      <RecentAuthDialog
+        open={emailReauthAction !== null}
+        onOpenChange={(nextOpen) => { if (!nextOpen) setEmailReauthAction(null) }}
+        onSuccess={async () => {
+          if (emailReauthAction === "request") await handleRequestEmailChange()
+          if (emailReauthAction === "verify") await handleVerifyEmail()
+        }}
+        description="Confirm your sign-in to continue changing your email address."
+      />
     </ResponsiveDialog>
   )
 }

@@ -26,13 +26,11 @@ export function createAuthApi(core: ApiClientCore) {
       return result
     },
 
-    async reauthenticate(data: ReauthenticationRequest): Promise<AuthSessionResponse> {
-      const result = await core.request<AuthSessionResponse>("/auth/sessions/reauth", {
+    async reauthenticate(data: ReauthenticationRequest): Promise<{ status: "reauthenticated" }> {
+      return core.request<{ status: "reauthenticated" }>("/auth/sessions/reauth", {
         method: "POST",
         body: JSON.stringify(data),
       })
-      core.setCsrfToken(result.session.csrf_token)
-      return result
     },
 
     async signOut(): Promise<void> {

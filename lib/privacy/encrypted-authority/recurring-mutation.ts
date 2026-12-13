@@ -1,8 +1,10 @@
+import { ApiError } from "@/lib/api/core"
+import { FinancialDomainError } from "@/lib/domain/financial/errors"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { existingTransactionForOccurrence, generatedTransaction, planMaterialization, recurringRuleFromRaw, sameRecurringReference, type RecurringOccurrence } from "@/lib/domain/financial/recurring"
 import type { TransactionRecord } from "@/lib/domain/financial/types"
 import type { EncryptedFinancialAuthority } from "./authority"
-import { createDeterministicEncryptedRecordId, createDeterministicEncryptedRecordMutationId } from "../encrypted-records/crypto"
+import { createDeterministicEncryptedRecordId } from "../encrypted-records/crypto"
 import { validateRecurringRule } from "@/lib/domain/financial/recurring-validation"
 
 export type RecurringMaterializationResult =
@@ -10,8 +12,7 @@ export type RecurringMaterializationResult =
   | { status: "completed" | "conflict_retried"; month: string; created_count: number }
   | { status: "failed"; month: string; created_count: 0; code: string }
 
-export async function materializeEncryptedRecurring(authority: EncryptedFinancialAuthority, month: string): Promise<RecurringMaterializationResult> {
- try {
+async function postRecurringOccurrences(authority: EncryptedFinancialAuthority, month: string): Promise<RecurringMaterializationResult> {
   const state = authority.getState()
   const rules = state.recurringRules.map((raw) => recurringRuleFromRaw(raw, month))
   for (const rule of rules) if (rule.isActive && !rule.isDeleted) validateRecurringRule(rule, state)
@@ -46,15 +47,46 @@ export async function materializeEncryptedRecurring(authority: EncryptedFinancia
       { id: occurrenceId, family: "recurring_occurrence", data: { id: occurrenceId, recurring_expense_id: rule.id, occurrence_month: occurrence.occurrenceMonth, due_date: occurrence.dueDate, transaction_id: transactionId, is_deleted: false } },
     ]
   }))).flat()
-  if (creates.length > 0) {
-    const plannedKey = planned.map((occurrence) => `${occurrence.recurringExpenseId}:${occurrence.occurrenceMonth.slice(0, 7)}`).sort().join("|")
-    const batchKey = await createDeterministicEncryptedRecordMutationId(`recurring-materialize:${month}:${plannedKey}`)
-    const result = await authority.commitSourceDiff({ creates, updates: [], tombstones: [] }, batchKey)
-    return { status: result.idempotent ? "conflict_retried" : "completed", month, created_count: planned.length }
+  if (creates.length === 0) return { status: "not_needed", month, created_count: 0 }
+
+  // Each freshly encrypted batch gets a new key. The record IDs carry the occurrence identity across devices.
+  const result = await authority.commitSourceDiff({ creates, updates: [], tombstones: [] })
+  return { status: result.idempotent ? "conflict_retried" : "completed", month, created_count: planned.length }
+}
+
+async function reconcileRecurringMaterialization(authority: EncryptedFinancialAuthority, month: string): Promise<RecurringMaterializationResult> {
+  try {
+    return await postRecurringOccurrences(authority, month).catch(async (error: unknown): Promise<RecurringMaterializationResult> => {
+      if (!(error instanceof ApiError) || error.status !== 409
+        || (error.error.code !== "ENCRYPTED_RECORD_ALREADY_EXISTS" && error.error.code !== "ENCRYPTED_BATCH_IDEMPOTENCY_CONFLICT")) {
+        throw error
+      }
+
+      // Another client may have posted only part of our plan. Replan from its committed records once.
+      await authority.bootstrap()
+      const result = await postRecurringOccurrences(authority, month)
+      return { status: "conflict_retried", month, created_count: result.created_count }
+    })
+  } catch (error) {
+    const code = error instanceof ApiError ? error.error.code
+      : error instanceof FinancialDomainError ? error.code
+        : error instanceof Error && error.message ? error.message.split(":")[0] : "RECURRING_MATERIALIZATION_FAILED"
+    return { status: "failed", month, created_count: 0, code }
   }
-  return { status: "not_needed", month, created_count: 0 }
- } catch (error) {
-   const code = error instanceof Error && error.message ? error.message.split(":")[0] : "RECURRING_MATERIALIZATION_FAILED"
-   return { status: "failed", month, created_count: 0, code }
- }
+}
+
+const pendingMaterializations = new WeakMap<EncryptedFinancialAuthority, Map<string, Promise<RecurringMaterializationResult>>>()
+
+export function materializeEncryptedRecurring(authority: EncryptedFinancialAuthority, month: string): Promise<RecurringMaterializationResult> {
+  let months = pendingMaterializations.get(authority)
+  if (!months) {
+    months = new Map()
+    pendingMaterializations.set(authority, months)
+  }
+  const existing = months.get(month)
+  if (existing) return existing
+
+  const pending = reconcileRecurringMaterialization(authority, month).finally(() => months.delete(month))
+  months.set(month, pending)
+  return pending
 }

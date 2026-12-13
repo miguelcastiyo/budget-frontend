@@ -16,6 +16,10 @@ require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileMo
 global.window = { isSecureContext: true, crypto: webcrypto }
 
 const commands = require("../lib/privacy/encrypted-authority/recurring-commands.ts")
+const { deepEqual, equal } = require("node:assert/strict")
+const { ApiError } = require("../lib/api/core.ts")
+const { EncryptedFinancialAuthority } = require("../lib/privacy/encrypted-authority/authority.ts")
+const { materializeEncryptedRecurring } = require("../lib/privacy/encrypted-authority/recurring-mutation.ts")
 const assert = (condition, message) => { if (!condition) throw new Error(message) }
 const record = (id, data, family = "recurring_series") => ({ id, envelope: { record_id: id }, family, sourceId: id, data: { id, ...data } })
 const monthKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
@@ -218,6 +222,63 @@ const currentData = {
   const history = createAuthority([record("rule_0", { ...currentData, starts_month: "2025-01", ends_month: "2025-12" }), record("rule_1", currentData), record("other", { ...currentData, series_id: "series_2" })])
   await commands.deleteEncryptedRecurringExpense(history.authority, "rule_1")
   assert(!history.records.has("rule_0") && !history.records.has("rule_1") && history.records.has("other"), "delete tombstones the whole series and nothing else")
+
+  // Stale devices share occurrence IDs, while each encrypted submission has its own batch key.
+  const saved = new Map()
+  const acceptedBatches = new Map()
+  const submissions = []
+  let sequence = 0
+  const backend = {
+    async request(route, options) {
+      if (route.startsWith("/me/encrypted-records/sync?")) {
+        return { changes: [...saved.values()], next_cursor: String(sequence), has_more: false }
+      }
+      equal(route, "/me/encrypted-records/batch")
+      const { idempotency_key: key, creates } = JSON.parse(options.body)
+      const ids = creates.map(({ envelope }) => envelope.record_id)
+      submissions.push({ key, ids })
+      const existing = acceptedBatches.get(key)
+      if (existing) {
+        if (existing.body !== options.body) {
+          throw new ApiError(409, { code: "ENCRYPTED_BATCH_IDEMPOTENCY_CONFLICT", message: "Batch payload changed" })
+        }
+        return { records: existing.records, idempotent: true }
+      }
+      if (ids.some((id) => saved.has(id))) {
+        throw new ApiError(409, { code: "ENCRYPTED_RECORD_ALREADY_EXISTS", message: "Record exists" })
+      }
+      const records = creates.map(({ envelope }) => ({ ...envelope, sync_sequence: String(++sequence) }))
+      for (const envelope of records) saved.set(envelope.record_id, envelope)
+      acceptedBatches.set(key, { body: options.body, records })
+      return { records, idempotent: false }
+    },
+  }
+  const key = await webcrypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])
+  const first = new EncryptedFinancialAuthority(backend, key, "vault_recurring_test")
+  const stale = new EncryptedFinancialAuthority(backend, key, "vault_recurring_test")
+  const partial = new EncryptedFinancialAuthority(backend, key, "vault_recurring_test")
+  const rule = (id, series) => ({ id, family: "recurring_series", data: { ...currentData, id, series_id: series, tag_id: "rec_tag_test", starts_month: currentMonth } })
+  const seed = (authority, creates) => authority.commitSourceDiff({ creates, updates: [], tombstones: [] })
+
+  await first.bootstrap()
+  await seed(first, [{ id: "rec_tag_test", family: "taxonomy_tag", data: { id: "rec_tag_test", name: "Bills", icon_key: null, is_deleted: false } }, rule("rec_rule_one", "series_one")])
+  await stale.bootstrap()
+  // This device sees another rule, but will still miss the first device's upcoming write.
+  await partial.bootstrap()
+  await seed(partial, [rule("rec_rule_two", "series_two")])
+  submissions.length = 0
+
+  const firstPost = materializeEncryptedRecurring(first, currentMonth)
+  equal(materializeEncryptedRecurring(first, currentMonth), firstPost, "the same device shares pending materialization")
+  deepEqual(await firstPost, { status: "completed", month: currentMonth, created_count: 1 })
+  deepEqual(await materializeEncryptedRecurring(partial, currentMonth), { status: "conflict_retried", month: currentMonth, created_count: 1 })
+  deepEqual(await materializeEncryptedRecurring(stale, currentMonth), { status: "conflict_retried", month: currentMonth, created_count: 0 })
+
+  deepEqual(submissions.map(({ ids }) => ids.length), [2, 4, 2, 2], "retry writes only the missing occurrence and its transaction")
+  deepEqual(submissions[0].ids, submissions[3].ids, "stale devices agree on the occurrence and transaction IDs")
+  equal(new Set(submissions.map(({ key }) => key)).size, submissions.length, "different encrypted submissions have distinct batch keys")
+  equal(stale.getState().recurringOccurrences.length, 2)
+  equal(stale.getState().transactions.length, 2)
 
   console.log("Encrypted recurring command tests passed")
 })().catch((error) => {

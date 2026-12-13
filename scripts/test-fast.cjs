@@ -31,6 +31,7 @@ const checks = [
   ["Shared transaction sheet", "test:shared-transaction-sheet"],
   ["Responsive trays", "test:responsive-trays"],
   ["Mobile nav", "test:mobile-nav"],
+  ["Tags, contexts and cards", "test:taxonomy"],
   ["Browser test areas", "test:e2e-areas"],
   ["Compatibility audit", "test:compatibility-audit"],
   ["Encrypted-record adapters", "test:encrypted-record-adapters"],

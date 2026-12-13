@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import type { DeviceSession } from "../../lib/api/devices"
 
 const setupStatus = {
   budget_profile_complete: true,
@@ -13,7 +14,7 @@ const setupStatus = {
   setup_tasks: [],
 }
 
-async function mockDeviceApi(page: Page) {
+async function mockDeviceApi(page: Page, extraDevices: DeviceSession[] = []) {
   let removalAttempts = 0
   let reauthenticationAttempts = 0
 
@@ -73,7 +74,7 @@ async function mockDeviceApi(page: Page) {
             is_current: false,
             status: "active",
             quick_unlock: { status: "not_enabled" },
-          }],
+          }, ...extraDevices],
         },
       })
       return
@@ -91,20 +92,7 @@ async function mockDeviceApi(page: Page) {
 
     if (path === "/api/v1/auth/sessions/reauth" && request.method() === "POST") {
       reauthenticationAttempts += 1
-      await route.fulfill({
-        json: {
-          user: {
-            id: "user-1",
-            email: "test@example.com",
-            display_name: "Test User",
-            avatar_url: null,
-            role: "member",
-            onboarding_complete: true,
-            user_preferences: { appearance: { theme: "light" }, onboarding: { dismissed: true } },
-          },
-          session: { session_id: "session-2", expires_at: "2026-01-08T00:00:00Z", csrf_token: "csrf-2" },
-        },
-      })
+      await route.fulfill({ json: { status: "reauthenticated" } })
       return
     }
 
@@ -133,4 +121,33 @@ test("device removal reauthenticates without signing out", async ({ page }) => {
   await expect(page.getByText("No active devices found.")).toBeVisible()
   expect(calls.removalAttempts).toBe(2)
   expect(calls.reauthenticationAttempts).toBe(1)
+})
+
+test("expired devices with Quick Unlock remain removable", async ({ page }) => {
+  const expired: DeviceSession = {
+    id: "dev-expired",
+    device_id: "dev-expired",
+    label: "Expired iPad",
+    client_type: "web",
+    created_at: "2026-01-01T00:00:00Z",
+    last_seen_at: "2026-01-01T00:00:00Z",
+    expires_at: "2026-01-08T00:00:00Z",
+    revoked_at: null,
+    is_current: false,
+    status: "expired",
+    quick_unlock: { status: "not_enabled" },
+  }
+  await page.addInitScript(() => window.localStorage.setItem("budget.csrf_token", "csrf-1"))
+  await mockDeviceApi(page, [
+    expired,
+    { ...expired, id: "dev-quick", device_id: "dev-quick", label: "Expired MacBook", quick_unlock: { status: "enabled" } },
+  ])
+  await page.goto("/settings/vault/devices")
+  await expect(page.getByText("Old iPhone")).toBeVisible()
+  await expect(page.getByText("Expired MacBook")).toBeVisible()
+  await expect(page.getByText("Session expired")).toBeVisible()
+  await expect(page.getByText("Expired iPad")).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Remove", exact: true })).toHaveCount(2)
+  await page.getByRole("link", { name: "Back to Privacy & Vault" }).click()
+  await expect(page.getByRole("link", { name: /Devices/ })).toContainText("1")
 })

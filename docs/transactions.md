@@ -17,9 +17,11 @@ Last reviewed: 2026-12-12
 - Any other way in opens the **current month** with no filters. Links can name:
   - `?month=YYYY-MM`: a month up to the current one;
   - `?category=needs|wants|savings`: Overview's part rows;
-  - `?tag_id=…`: Recurring's tag link.
+  - `?tag_id=…`: Recurring's tag link and See in Activity on a tag;
+  - `?context_id=…`, `?card_id=…`: See in Activity on a context or card;
+  - `?when=all`: every date instead of the month (See in Activity adds it).
 
-  A link with a category or tag ignores the saved view.
+  A link with a category, tag, context or card ignores the saved view.
 - The saved view is written on every change. It holds `month`, the filters, the search text and the search scope; a stored value of another shape is dropped.
 
 ## The page

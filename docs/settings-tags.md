@@ -1,44 +1,52 @@
 # Settings: Tags
 
 Status: Current  
-Last reviewed: 2026-06-13
+Last reviewed: 2026-12-13
 
-The Settings -> Tags page manages the available tag library used to organize transactions.
+Settings → Tags manages the tags transactions are filed under. Every logged transaction has one. Tags, Contexts and Cards share one page, `app/settings/_components/taxonomy-page.tsx`; each route only passes its configuration (title, words, icons, how to load and save). This doc describes the shared page; [Contexts](settings-contexts.md) and [Cards](settings-cards.md) list only what differs.
 
-## Current experience
+## The list
 
-- Mobile uses the existing compact settings flow with a single-column page, icon-only create action, direct edit/remove row actions, and bottom tray create/edit forms.
-- Create and edit now use the shared `ResponsiveDialog` shell with `mobileSize="compact"` so short tag forms hug their content on mobile instead of expanding into a tall tray.
-- Remove confirmation now uses the shared `ResponsiveConfirmDialog` shell so destructive actions also follow the same mobile tray / desktop modal pattern.
-- Desktop uses a wider management surface, an explicit "New tag" action, compact rows, and an overflow menu for row actions.
-- The list card includes a simple header with the current tag count.
-- Create and edit preserve auto icon behavior, manual icon selection, validation, and the existing API calls.
-- The icon picker keeps horizontal scrolling on mobile and uses a balanced fixed seven-column grid on desktop because the available tag icon set is finite.
+- A back link (`‹ Settings`, accessible name "Back to settings"), a **New** button (accessible name "New tag"), the title and one line on what tags are for.
+- One row per tag: icon, name and what the tag is used for. Tapping a row opens its sheet; rows have no edit, remove or menu buttons.
+  - Used: "31 transactions · last Dec 9".
+  - Only on recurring bills: "3 recurring bills".
+  - Unused: "Not used yet", with the name in a quieter colour.
+- Order: A to Z, case ignored. The caption under the list says how many tags there are.
+- Empty: "No tags yet" and a pointer to New.
 
-## Remove Language
+## Usage
 
-- User-facing copy should say "Remove tag" because the action removes the tag from the available list.
-- Existing transactions that already use the tag are not changed.
-- Backend and API method names may continue using delete terminology where already established.
+`getTaxonomyUsage(month)` on the financial authority (`getEncryptedTaxonomyUsage` in `taxonomy-operations.ts`) counts, in one pass over the unlocked Vault (`lib/domain/financial/taxonomy-usage.ts`):
 
-## Preserved Behavior
+- per tag, context and card: transactions, their total, this month's count and total, the first and last date;
+- recurring bills that still run (active, not ended before this month). A bill counts once however many versions it has.
 
-- Back navigation, loading tags, creating tags, editing tag names/icons, removing tags, delete confirmation, and dark/light mode support are preserved.
-- Tags can still be created from transaction flows outside this settings page.
-- Transaction tag storage and display behavior are unchanged.
+Logged transactions only: bills not logged yet and captures waiting in Review are not counted.
 
-## QA Checklist
+## The sheet
 
-- Check desktop light mode and dark mode.
-- Check mobile light mode and dark mode.
-- Create a tag with automatic icon selection.
-- Create a tag with a manual icon.
-- Edit a tag name.
-- Edit a tag icon.
-- Remove a tag and cancel removal.
-- Remove a tag and confirm it leaves existing transaction history unchanged.
-- Open create/edit on mobile and confirm the tray footer stays reachable.
-- Open remove confirmation on mobile and confirm it opens as a tray and stays dismissible until removal starts.
-- Open create/edit on desktop and confirm the dialog is not clipped.
-- Confirm desktop row overflow menu opens, closes on outside click, and supports keyboard navigation.
-- Confirm loading, empty, and error states do not show a blank card.
+One sheet for a new tag and for an existing one (`ResponsiveDialog`, compact on phones).
+
+- **Name** with the tag's icon beside it, and the **icon** picker (`TagIconPicker`, Auto picks from the name). On a new tag the label reads "Icon · picked from the name" until one is chosen.
+- For an existing tag, its usage: This month, All time, First used, Recurring bills (when any), and **See in Activity**, which opens `/transactions?tag_id=…&when=all`.
+- Footer: **Remove** and **Save**. Save is enabled only when the name or icon changed. A new tag has **Add tag**. Enter saves.
+
+## Removing
+
+Removing always goes through `mergeTaxonomy(kind, fromId, toId)` (`mergeEncryptedTaxonomy`):
+
+- One write (`commitSourceDiff`): every transaction, every version of every recurring bill and every capture waiting in Review that uses the tag is pointed at `toId`, and the tag is tombstoned. Either all of it lands or none of it does. The rewrite itself is pure: `rewriteReferences` in `lib/domain/financial/taxonomy-merge.ts`. It writes `tag_id` and drops the older spellings (`tagId`, `tag`).
+- **Unused tag:** the sheet asks to confirm ("Nothing uses Travel.") and **Remove tag** removes it.
+- **Tag in use:** every transaction needs a tag, so the person picks where they go: the other tags, most used first. The button names the move: "Move 2 to Dining out and remove". Recurring bills move too. **Cancel** goes back to the sheet.
+- A tag cannot be cleared from transactions or bills (`TAG_MOVE_REQUIRED`). Captures waiting in Review may lose their tag, since a capture can be saved without one.
+- Transactions left pointing at a tag removed before this change are left as they are.
+
+## Elsewhere
+
+Tags can also be created while adding a transaction. Transaction storage is unchanged; only the id a record points at is rewritten.
+
+## Checks
+
+- `npm run test:taxonomy`: usage, row lines, dates, order, the remove step's words and the rewrite.
+- `tests/e2e/taxonomy.spec.ts` (`test:e2e:ui`): add, rename, change icon, See in Activity, remove unused, move a used tag and see it in Activity.

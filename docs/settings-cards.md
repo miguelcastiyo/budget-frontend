@@ -1,45 +1,23 @@
 # Settings: Cards
 
 Status: Current  
-Last reviewed: 2026-06-13
+Last reviewed: 2026-12-13
 
-The Settings -> Cards page manages the available card list used when assigning transactions to credit, debit, or account cards, including one optional favorite card.
+Settings → Cards manages the cards transactions are assigned to (credit, debit or account), including one optional default card.
 
-## Current experience
+## The page
 
-- Mobile uses the existing compact settings flow with a single-column page, icon-only create action, inline create/edit controls, and direct edit/remove row actions.
-- Users can mark one active card as favorite. The favorite card shows a subtle star pill and appears first anywhere cards are selected.
-- Remove confirmation now uses the shared `ResponsiveConfirmDialog` shell so destructive actions follow the same mobile tray / desktop modal pattern used across Settings.
-- Desktop uses a wider management surface, an explicit "New card" action, compact rows, and an overflow menu for row actions.
-- The list card includes a simple header with the current card count.
-- Create and edit preserve the existing inline form behavior and API calls.
+Cards use the shared management page described in [Tags](settings-tags.md): the list, the sheet and removal through one write. What differs:
 
-## Remove Language
+- Cards have no icon; every row shows a card.
+- Rows say this month's spend: "$310.90 this month", or "Not used this month · last Oct 2", or "Not used yet". The default card's row starts with "Default · ".
+- Order: the default card first, then A to Z (`sortCards` in `lib/cards.ts`).
+- The sheet has the name (placeholder "Card name (e.g., Chase Sapphire)", Enter saves), usage, and the default: **Use as default** or **Stop using as default**. One card at a time is the default; choosing one clears the previous (`updateEncryptedCard`).
+- Removing a card in use offers **No card** above the other cards.
+- See in Activity opens `/transactions?card_id=…&when=all`.
 
-- User-facing copy should say "Remove card" because the action removes the card from the available list.
-- Existing transactions that already use the card are not changed.
-- Backend and API method names may continue using delete terminology where already established.
+## The default card
 
-## Preserved Behavior
+The default (stored as `is_favorite`) comes first anywhere cards are picked. Pickers do not select it for the person, and transaction suggestions stay history-based. Removing the default card leaves no default.
 
-- Back navigation, loading cards, creating cards, editing card names, favoriting cards, removing cards, confirmation flow, and dark/light mode support are preserved.
-- Cards can still be created from transaction flows outside this settings page.
-- Favorite cards sort first in card selectors, but selectors do not auto-pick the favorite card for the user.
-- Transaction suggestions remain history-based rather than favorite-based.
-
-## QA Checklist
-
-- Check desktop light mode and dark mode.
-- Check mobile light mode and dark mode.
-- Create a card.
-- Edit a card name.
-- Mark a card as favorite and confirm any previous favorite is cleared.
-- Clear the current favorite card.
-- Cancel an inline edit.
-- Remove a card and cancel removal.
-- Remove a card and confirm existing transaction history is unchanged.
-- Remove the current favorite card and confirm no favorite badge remains on the list.
-- Open remove confirmation on mobile and confirm it appears as a tray with safe-area footer spacing.
-- Confirm desktop row overflow menu opens, closes on outside click, and supports keyboard navigation.
-- Confirm mobile direct row actions remain comfortable to tap.
-- Confirm loading, empty, and error states do not show a blank card.
+Cards can also be created while adding a transaction.

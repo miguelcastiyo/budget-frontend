@@ -27,6 +27,8 @@ function formatDate(value: string | null) {
 }
 
 function activityLabel(device: DeviceSession) {
+  if (device.status === "expired") return "Session expired"
+  if (device.status === "revoked") return "Signed out"
   if (device.is_current) return "Active now"
   const date = formatDate(device.last_seen_at)
   return date ? `Last active ${date}` : "Active device"
@@ -47,7 +49,7 @@ export default function VaultDevicesPage() {
     setLoading(true)
     setError(null)
     void apiClient.getDevices()
-      .then((result) => setDevices(result.items.filter((item) => !item.revoked_at)))
+      .then((result) => setDevices(result.items.filter((item) => item.status === "active" || item.quick_unlock.status === "enabled")))
       .catch(() => setError("We couldn't load your devices. Try again."))
       .finally(() => setLoading(false))
   }

@@ -14,7 +14,9 @@ import { pendingMonthSummary, pendingCloseoutConflicts, type PendingMonthSummary
 import type { PendingTransaction, PendingTransactionInput } from "@/lib/domain/financial/pending-transactions"
 import { getPendingTransactions, preparePendingTransaction, preparePendingTransactionUpdate } from "@/lib/privacy/encrypted-authority/pending-transaction-operations"
 import { createEncryptedTransaction, deleteEncryptedTransaction, getEncryptedTransactionSuggestions, updateEncryptedRecurringTransactionScope, updateEncryptedTransaction } from "@/lib/privacy/encrypted-authority/transaction-operations"
-import { createEncryptedCard, createEncryptedContext, createEncryptedTag, deleteEncryptedCard, deleteEncryptedContext, deleteEncryptedTag, getEncryptedCards, getEncryptedContexts, getEncryptedTags, updateEncryptedCard, updateEncryptedContext, updateEncryptedTag } from "@/lib/privacy/encrypted-authority/taxonomy-operations"
+import { createEncryptedCard, createEncryptedContext, createEncryptedTag, deleteEncryptedCard, deleteEncryptedContext, deleteEncryptedTag, getEncryptedCards, getEncryptedContexts, getEncryptedTags, updateEncryptedCard, updateEncryptedContext, updateEncryptedTag, getEncryptedTaxonomyUsage, mergeEncryptedTaxonomy } from "@/lib/privacy/encrypted-authority/taxonomy-operations"
+import type { TaxonomyKind } from "@/lib/domain/financial/taxonomy-merge"
+import type { TaxonomyUsageMap } from "@/lib/domain/financial/taxonomy-usage"
 import { createEncryptedFund, createEncryptedFundEntry, deleteEncryptedFundEntry, getEncryptedFund, getEncryptedFundEntries, getEncryptedFunds, setEncryptedFundStatus, transactionFundLink, updateEncryptedFund, updateEncryptedFundEntry } from "@/lib/privacy/encrypted-authority/fund-operations"
 import { createRecurringOperations } from "@/lib/privacy/encrypted-authority/recurring-operations"
 import { closeEncryptedMonth, getEncryptedMonthCloseout, keepEncryptedMonthCloseout, reopenEncryptedMonth, updateEncryptedMonthCloseout } from "@/lib/privacy/encrypted-authority/closeout-operations"
@@ -74,6 +76,9 @@ interface FinancialAuthorityContextValue {
   deleteCard: (id: string) => Promise<void>
   updateContext: (id: string, input: { name: string; icon_key: string | null }) => Promise<Context>
   deleteContext: (id: string) => Promise<void>
+  getTaxonomyUsage: (month: string) => Promise<TaxonomyUsageMap>
+  /** Points everything that used `fromId` at `toId` (or at nothing) and removes `fromId`, in one write. */
+  mergeTaxonomy: (kind: TaxonomyKind, fromId: string, toId: string | null) => Promise<{ moved: number }>
   createFundEntry: (fundId: string, input: CreateFundEntryRequest) => Promise<FundEntry>
   getFunds: (filters?: { status?: "active" | "archived" | "all" }) => Promise<FundsListResponse>
   updateFundEntry: (fundId: string, entry: FundEntry, input: UpdateFundEntryRequest) => Promise<FundEntry>
@@ -378,6 +383,8 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     deleteCard: (id: string) => runEncrypted((deps) => deleteEncryptedCard(deps.authority, id)),
     updateContext: (id: string, input: { name: string; icon_key: string | null }) => runEncrypted((deps) => updateEncryptedContext(deps.authority, id, input)),
     deleteContext: (id: string) => runEncrypted((deps) => deleteEncryptedContext(deps.authority, id)),
+    getTaxonomyUsage: async (month: string) => runEncrypted((deps) => getEncryptedTaxonomyUsage(deps, month)),
+    mergeTaxonomy: (kind: TaxonomyKind, fromId: string, toId: string | null) => runEncrypted((deps) => mergeEncryptedTaxonomy(deps.authority, kind, fromId, toId)),
   }), [runEncrypted])
 
   const fundOperations = useMemo(() => ({
