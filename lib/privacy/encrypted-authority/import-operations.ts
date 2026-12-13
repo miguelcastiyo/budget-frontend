@@ -92,9 +92,17 @@ export async function prepareEncryptedCsvRollback(authority: EncryptedFinancialA
   const run = records.find((record) => record.family === "import_run" && (
     String(record.data.id ?? "") === importRunId || record.sourceId === importRunId || record.envelope.record_id === importRunId
   ))
+  // Fund entries linked to the imported transactions go with them: the import never happened, so money a
+  // fund paid for (or received from) them is back as it was. Left active they would point at nothing and
+  // could not be removed from the fund page.
+  const importedIds = new Set(imported.flatMap((record) => [record.envelope.record_id, record.sourceId, String(record.data.id ?? "")]).filter(Boolean))
+  const linked = records.filter((record) => record.family === "fund_ledger_entry" && record.data.is_voided !== true && record.data.is_deleted !== true && record.data.source_transaction_id != null && importedIds.has(String(record.data.source_transaction_id)))
   return authority.prepareSourceDiff({
     creates: [],
-    updates: run ? [{ id: run.envelope.record_id, family: "import_run", data: { ...run.data, status: "rolled_back" } }] : [],
+    updates: [
+      ...(run ? [{ id: run.envelope.record_id, family: "import_run", data: { ...run.data, status: "rolled_back" } }] : []),
+      ...linked.map((record) => ({ id: record.envelope.record_id, family: "fund_ledger_entry", data: { ...record.data, is_voided: true, void_reason: "import_rolled_back" } })),
+    ],
     tombstones: imported.map((record) => ({ id: record.envelope.record_id, family: "transaction", data: record.data })),
   })
 }

@@ -47,7 +47,7 @@ import { ComingUpRow } from "./_components/coming-up-row"
 import { FilterChips, MonthPill, SearchField, SearchScopeToggle } from "./_components/activity-toolbar"
 import { FilterSheet } from "./_components/filter-sheet"
 import { BulkSheet, SelectActionBar, SelectHeader } from "./_components/select-several"
-import { bulkResultMessage, bulkUpdateInput, runBulk, selectionLine, type BulkAction, type BulkKind } from "@/lib/domain/financial/bulk-edit"
+import { bulkResultMessage, bulkUpdateInput, runBulk, selectedFundPaid, selectionLine, type BulkAction, type BulkKind } from "@/lib/domain/financial/bulk-edit"
 
 const PAGE_SIZE = 50
 const MONTH_KEY = /^\d{4}-\d{2}$/
@@ -383,7 +383,7 @@ export default function TransactionsPage() {
       action,
       async (item) => {
         if (input) await financialAuthority.updateTransaction(item, input)
-        else await financialAuthority.deleteTransaction(item)
+        else await financialAuthority.deleteTransaction(item, action.kind === "delete" ? action.fundDelete : undefined)
       },
       setBulkProgress,
       describeBulkError,
@@ -526,7 +526,7 @@ export default function TransactionsPage() {
                 total={summary.total_spent}
                 fundPaidTotal={summary.fund_paid_total ?? "0.00"}
                 fundPaidCount={summary.fund_paid_count ?? 0}
-                fundName={transactions.find((item) => item.fund_paid)?.fund_paid?.fund_name ?? null}
+                fundNames={summary.fund_paid_funds ?? []}
                 onPay={() => setPayFromFundOpen(true)}
               />
             )}
@@ -598,8 +598,11 @@ export default function TransactionsPage() {
       )}
 
       <BulkSheet
+        // A fresh sheet each time, so the money question starts on its default.
+        key={bulkKind ?? "closed"}
         kind={bulkKind}
         count={selected.size}
+        fundPaid={bulkKind === "delete" ? selectedFundPaid([...selected.values()]) : null}
         tags={sheetTags}
         cards={cards}
         contexts={contexts}

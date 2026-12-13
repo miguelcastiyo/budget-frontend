@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/financial/activity"
 import { bulkButtonLabel, bulkProgressLabel, bulkTitle, type BulkAction, type BulkKind } from "@/lib/domain/financial/bulk-edit"
 import type { Category } from "@/lib/domain/financial/app-types"
+import type { FundDelete } from "@/lib/domain/financial/fund-paid"
+import { formatCurrencyCents } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
 
 type Named = { id: string; name: string }
@@ -62,20 +64,22 @@ function options(kind: BulkKind, tags: Named[], cards: Named[], contexts: Named[
   return []
 }
 
-function actionFor(kind: BulkKind, value: string): BulkAction {
+function actionFor(kind: BulkKind, value: string, fundDelete: FundDelete): BulkAction {
   if (kind === "tag") return { kind, tagId: value }
   if (kind === "category") return { kind, category: value as Category }
   if (kind === "card") return { kind, cardId: value || null }
   if (kind === "context") return { kind, contextId: value || null }
-  return { kind: "delete" }
+  return { kind: "delete", fundDelete }
 }
 
 const DOTS: Record<Category, string> = { needs: "bg-needs", wants: "bg-wants", savings: "bg-savings" }
 
 /** Picks the new tag, category, card or context for every selected transaction, or confirms deleting them. */
-export function BulkSheet({ kind, count, tags, cards, contexts, progress, onOpenChange, onRun }: {
+export function BulkSheet({ kind, count, fundPaid = null, tags, cards, contexts, progress, onOpenChange, onRun }: {
   kind: BulkKind | null
   count: number
+  /** The selected purchases a fund paid (`selectedFundPaid`): deleting them asks whether the money came back. */
+  fundPaid?: { count: number; cents: number; fundName: string | null } | null
   tags: Named[]
   cards: Named[]
   contexts: Named[]
@@ -85,6 +89,7 @@ export function BulkSheet({ kind, count, tags, cards, contexts, progress, onOpen
   onRun: (action: BulkAction) => void
 }) {
   const [choice, setChoice] = useState<{ kind: BulkKind | null; value: string | null }>({ kind: null, value: null })
+  const [fundDelete, setFundDelete] = useState<FundDelete>("returned")
   const value = choice.kind === kind ? choice.value : null
   const running = progress !== null
   const shownKind = kind ?? "tag"
@@ -114,13 +119,32 @@ export function BulkSheet({ kind, count, tags, cards, contexts, progress, onOpen
             variant={shownKind === "delete" ? "destructive" : "default"}
             className="h-12 w-full rounded-full text-base font-semibold"
             disabled={!canRun}
-            onClick={() => onRun(actionFor(shownKind, value ?? ""))}
+            onClick={() => onRun(actionFor(shownKind, value ?? "", fundDelete))}
           >
             {bulkButtonLabel(shownKind, count)}
           </Button>
         </div>
       }
     >
+      {shownKind === "delete" && fundPaid && (
+        <fieldset className="grid gap-2" data-testid="bulk-fund-delete">
+          <legend className="mb-1 px-1 text-[15px] leading-[22px]">
+            {fundPaid.count === 1 ? "1 of these was" : `${fundPaid.count.toLocaleString("en-US")} of these were`} paid from {fundPaid.fundName ?? "funds"} ({formatCurrencyCents(fundPaid.cents)}). Did that money come back?
+          </legend>
+          {([
+            ["returned", "Yes, or I logged them by mistake", `A refund to the account, or purchases that never happened. ${fundPaid.fundName ?? "Each fund"} gets the money back.`],
+            ["gone", "No, the money is gone", `${fundPaid.fundName ?? "The funds"} keep${fundPaid.fundName ? "s" : ""} the withdrawals, so ${fundPaid.fundName ? "it still matches" : "they still match"} your bank.`],
+          ] as const).map(([key, label, body]) => (
+            <label key={key} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 bg-card px-3 py-2.5", fundDelete === key && "border-foreground/30")}>
+              <input type="radio" name="bulk-fund-delete" checked={fundDelete === key} disabled={running} onChange={() => setFundDelete(key)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+              <span>
+                <span className={cn("block text-[15px]", fundDelete === key ? "font-semibold" : "font-medium")}>{label}</span>
+                <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">{body}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       {shownKind !== "delete" && (
         <div role="radiogroup" aria-label={bulkTitle(shownKind, count)} className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card">
           {list.map((option) => (

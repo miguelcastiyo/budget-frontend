@@ -80,7 +80,9 @@ export function FundPaidRow({ total, count, monthWord, onSelect }: { total: stri
 }
 
 /** On one context's summary: what funds paid and what reached the budget, and the way to change it. */
-export function ContextFundBlock({ total, fundPaidTotal, fundPaidCount, fundName, onPay }: { total: string; fundPaidTotal: string; fundPaidCount: number; fundName: string | null; onPay: () => void }) {
+export function ContextFundBlock({ total, fundPaidTotal, fundPaidCount, fundNames, onPay }: { total: string; fundPaidTotal: string; fundPaidCount: number; fundNames: string[]; onPay: () => void }) {
+  // One fund by name; two or more as "2 funds", so the total is never put on one fund.
+  const fundName = fundNames.length === 1 ? fundNames[0] : fundNames.length > 1 ? `${fundNames.length} funds` : null
   const paid = Number(fundPaidTotal)
   if (!(paid > 0)) {
     return (

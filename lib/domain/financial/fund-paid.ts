@@ -65,16 +65,38 @@ export function applyFundWithdrawals<T extends { category: string; fundPaidCents
  */
 export type FundChange = "fund" | "elsewhere"
 
+/**
+ * How much a raise adds beyond what the fund paid. After a payback the purchase is below what the fund paid,
+ * so raising it back up to that point only means less came back to you: nothing new was paid.
+ */
+export function raisedExtraCents(fundPaidCents: number, oldCents: number, newCents: number): number {
+  return Math.max(newCents - Math.max(oldCents, fundPaidCents), 0)
+}
+
 /** Which question an amount change asks, or null when it asks none. */
 export function amountChangeQuestion(fundPaidCents: number, oldCents: number, newCents: number): "lowered" | "raised" | null {
   if (fundPaidCents <= 0 || oldCents === newCents) return null
-  return newCents < oldCents ? "lowered" : "raised"
+  if (newCents < oldCents) return "lowered"
+  return raisedExtraCents(fundPaidCents, oldCents, newCents) > 0 ? "raised" : null
 }
 
-/** The fund's withdrawal after the change: it moves by the difference only when the money moved through the fund. */
+/**
+ * The fund's withdrawal after the change: it moves only when the money moved through the fund. Lowered, by
+ * the difference; raised, by the extra beyond what the fund paid. A change that asks nothing keeps it.
+ */
 export function withdrawalAfterChange(fundPaidCents: number, oldCents: number, newCents: number, change: FundChange): number {
-  if (change === "elsewhere") return fundPaidCents
+  const kind = amountChangeQuestion(fundPaidCents, oldCents, newCents)
+  if (!kind || change === "elsewhere") return fundPaidCents
+  if (kind === "raised") return fundPaidCents + raisedExtraCents(fundPaidCents, oldCents, newCents)
   return Math.max(fundPaidCents + (newCents - oldCents), 0)
+}
+
+/**
+ * What the fund pays for a purchase picked in Pay from a fund: what it pays already, when this fund pays it
+ * (a partial payment or a payback stays as it is), otherwise the whole purchase.
+ */
+export function payPickCents(purchase: { amountCents: number; fundPaidCents?: number; fundPaidFundId?: string | null }, fundId: string): number {
+  return purchase.fundPaidFundId === fundId && (purchase.fundPaidCents ?? 0) > 0 ? purchase.fundPaidCents! : purchase.amountCents
 }
 
 /** Deleting a fund-paid purchase: the money came back to the fund (or it never happened), or it is gone. */
@@ -146,7 +168,7 @@ export function leaveBudgetLine(count: number, monthNames: string[]): string {
 
 /** The question when a fund-paid purchase's amount changes. */
 export function amountChangeCopy(kind: "lowered" | "raised", fundName: string, fundPaidCents: number, oldCents: number, newCents: number, balanceCents: number) {
-  const difference = Math.abs(newCents - oldCents)
+  const difference = kind === "raised" ? raisedExtraCents(fundPaidCents, oldCents, newCents) : Math.abs(newCents - oldCents)
   if (kind === "lowered") {
     return {
       title: `Where did ${money(difference)} go?`,

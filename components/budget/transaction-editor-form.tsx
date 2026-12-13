@@ -522,7 +522,8 @@ export function TransactionEditorForm({
   const formRef = useRef<HTMLFormElement>(null)
   /** The question to ask, or null: saving goes straight on (no wait) when there is none. */
   const fundChangeNeeded = () => {
-    const fundPaid = isEditMode && recurringEditScope !== "future" ? transaction?.fund_paid : null
+    // Asked for every scope: "this and future" changes this purchase too.
+    const fundPaid = isEditMode ? transaction?.fund_paid : null
     if (!fundPaid || !transaction || !normalizedAmount || fundChangeRef.current) return null
     const oldCents = parseMoneyCents(transaction.amount)
     const newCents = parseMoneyCents(normalizedAmount)

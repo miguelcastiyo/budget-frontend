@@ -2,13 +2,15 @@
 // at a time and stopping at the first failure, and the words around it. Pure apart from the `apply` it is given.
 import { formatCurrency } from "@/lib/formatters"
 import type { Category, Transaction, UpdateTransactionRequest } from "./app-types"
+import type { FundDelete } from "./fund-paid"
 
 export type BulkAction =
   | { kind: "tag"; tagId: string }
   | { kind: "category"; category: Category }
   | { kind: "card"; cardId: string | null }
   | { kind: "context"; contextId: string | null }
-  | { kind: "delete" }
+  /** `fundDelete`: for purchases a fund paid, whether the money came back (see `FundDelete`). */
+  | { kind: "delete"; fundDelete?: FundDelete }
 
 export type BulkKind = BulkAction["kind"]
 
@@ -104,4 +106,12 @@ export function bulkResultMessage(kind: BulkKind, result: BulkResult, total: num
   const verb = kind === "delete" ? "Deleted" : "Changed"
   const reason = result.failed.reason.replace(/\.?$/, ".")
   return `${verb} ${result.done.length} of ${total}, then stopped: ${reason} The other ${left} ${left === 1 ? "is" : "are"} still selected and ${left === 1 ? "was" : "were"} not ${kind === "delete" ? "deleted" : "changed"}.`
+}
+
+/** The fund-paid purchases in a selection: how many, what their funds paid, and the one fund when it is one. */
+export function selectedFundPaid(items: Array<{ fund_paid?: { fund_name: string; amount: string } | null }>): { count: number; cents: number; fundName: string | null } | null {
+  const paid = items.filter((item) => item.fund_paid)
+  if (paid.length === 0) return null
+  const names = new Set(paid.map((item) => item.fund_paid!.fund_name))
+  return { count: paid.length, cents: paid.reduce((sum, item) => sum + cents(item.fund_paid!.amount), 0), fundName: names.size === 1 ? [...names][0] : null }
 }

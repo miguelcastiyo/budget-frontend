@@ -44,6 +44,8 @@ function makeAuthority(initialRecords = []) {
       funds: [...records.values()].filter((record) => record.family === "fund").map((record) => record.data),
       fundLedgerEntries: [...records.values()].filter((record) => record.family === "fund_ledger_entry").map((record) => record.data),
       importRuns: [...records.values()].filter((record) => record.family === "import_run").map((record) => record.data),
+      recurringRules: [...records.values()].filter((record) => record.family === "recurring_series").map((record) => record.data),
+      recurringOccurrences: [],
     }),
     createSource: async (family, schemaVersion, id, data) => { records.set(id, makeRecord(id, family, data)); return records.get(id) },
     bootstrap: async () => {},
@@ -265,7 +267,13 @@ function makeAuthority(initialRecords = []) {
   const committedImport = await commitEncryptedCsvImport(created.authority, importPlan, "august.csv")
   assert(created.records.has(committedImport.batchId), "import operation creates an import run alongside its transactions")
   assert(getEncryptedDataRuns(created.authority, 10)[0]?.source_filename === "august.csv", "import operation projects encrypted run activity")
+  // A purchase from the import paid from a fund: rolling the import back gives the fund its money back.
+  const importedPurchase = importPlan.accepted[0].id
+  await require("../lib/privacy/encrypted-authority/fund-operations.ts").setEncryptedFundPayments(deps(created.authority), "fund_1", { candidates: [importedPurchase], payments: [{ transaction_id: importedPurchase, amount: "42.50" }] })
+  const importedWithdrawal = [...created.records.values()].find((record) => record.family === "fund_ledger_entry" && record.data.source_transaction_id === importedPurchase && record.data.is_voided !== true)
+  assert(importedWithdrawal, "the imported purchase is paid from the fund")
   await rollbackEncryptedCsvImport(created.authority, committedImport.batchId)
+  assert(created.records.get(importedWithdrawal.envelope.record_id).data.is_voided === true && created.records.get(importedWithdrawal.envelope.record_id).data.void_reason === "import_rolled_back", "rolling back an import voids the fund entries linked to its purchases")
   assert(created.records.get(committedImport.batchId)?.data.status === "rolled_back" && ![...created.records.values()].some((record) => record.family === "transaction" && record.data.import_run_id === committedImport.batchId), "import rollback operation tombstones imported transactions and marks the run")
   const rolledBackRun = getEncryptedDataRuns(created.authority, 10).find((item) => item.id === committedImport.batchId)
   assert(rolledBackRun?.is_rolled_back && !rolledBackRun.rollback_available && !rolledBackRun.rollback_unavailable_reason && !rolledBackRun.lineage_repair_status, "confirmed rollback has no false repair warning")
@@ -383,6 +391,45 @@ function makeAuthority(initialRecords = []) {
     assert([...done.records.values()].filter((record) => record.data.transfer_id === transferId).length === 0, "deleting one side deletes both")
     const restored = await fundsNow()
     assert(restored.find((item) => item.id === "trip").current_balance === "20.00" && restored.find((item) => item.id === "ef").current_balance === "1000.00", "and both funds go back")
+  }
+
+  // Fund-paid recurring purchase, "this and future": the amount change asks where the money went too.
+  {
+    const { setEncryptedFundPayments } = require("../lib/privacy/encrypted-authority/fund-operations.ts")
+    const { uiTransaction } = require("../lib/privacy/encrypted-authority/authority-adapters.ts")
+    const { updateEncryptedRecurringTransactionScope } = require("../lib/privacy/encrypted-authority/transaction-operations.ts")
+    const month = require("../lib/date-filters.ts").getCurrentMonthKey()
+    const rec = makeAuthority([
+      makeRecord("fund_r", "fund", { name: "Car", status: "active" }),
+      makeRecord("tag_r", "taxonomy_tag", { name: "Parking" }),
+      makeRecord("rule_r", "recurring_series", { series_id: "series_r", expense: "Parking", amount: "50.00", amount_cents: 5000, category: "needs", billing_type: "day_of_month", billing_day: 1, tag_id: "tag_r", starts_month: "2026-01-01", ends_month: null, is_active: true, is_deleted: false }),
+      makeRecord("tx_r", "transaction", { date: `${month}-01`, expense: "Parking", amountCents: 5000, amount_cents: 5000, category: "needs", tag_id: "tag_r", card_id: null, recurring_expense_id: "rule_r", isDeleted: false, source: "recurring", notes: null }),
+    ])
+    await setEncryptedFundPayments(deps(rec.authority), "fund_r", { candidates: ["tx_r"], payments: [{ transaction_id: "tx_r", amount: "50.00" }] })
+    const withdrawal = () => [...rec.records.values()].find((record) => record.family === "fund_ledger_entry" && record.data.source_transaction_id === "tx_r").data
+    const ui = await uiTransaction(rec.authority, rec.records.get("tx_r"))
+    await require("node:assert/strict").rejects(() => updateEncryptedRecurringTransactionScope(deps(rec.authority), ui, { amount: "60.00" }), /FUND_CHANGE_REQUIRED/)
+    await updateEncryptedRecurringTransactionScope(deps(rec.authority), ui, { amount: "60.00", fund_change: "fund" })
+    assert(withdrawal().amount_cents === 6000 && rec.records.get("tx_r").data.amount_cents === 6000, "this and future saves with the answer: the fund paid the extra")
+    assert([...rec.records.values()].some((record) => record.family === "recurring_series" && record.sourceId !== "rule_r" && record.data.amount_cents === 6000), "and the next months' template changes too")
+  }
+
+  // Raising a purchase back up after a payback asks nothing: less came back, nothing new was paid.
+  {
+    const { setEncryptedFundPayments } = require("../lib/privacy/encrypted-authority/fund-operations.ts")
+    const { uiTransaction } = require("../lib/privacy/encrypted-authority/authority-adapters.ts")
+    const back = makeAuthority([
+      makeRecord("fund_b", "fund", { name: "Trip", status: "active" }),
+      makeRecord("tx_b", "transaction", { date: "2026-10-03", expense: "Hotel", amountCents: 8000, amount_cents: 8000, category: "wants", isDeleted: false, source: "manual", notes: null }),
+    ])
+    await setEncryptedFundPayments(deps(back.authority), "fund_b", { candidates: ["tx_b"], payments: [{ transaction_id: "tx_b", amount: "80.00" }] })
+    const withdrawal = () => [...back.records.values()].find((record) => record.family === "fund_ledger_entry" && record.data.source_transaction_id === "tx_b").data
+    await updateEncryptedTransaction(deps(back.authority), await uiTransaction(back.authority, back.records.get("tx_b")), { amount: "40.00", fund_change: "elsewhere" })
+    await updateEncryptedTransaction(deps(back.authority), await uiTransaction(back.authority, back.records.get("tx_b")), { amount: "60.00" })
+    assert(withdrawal().amount_cents === 8000, "raising up to what the fund paid needs no answer and keeps the withdrawal")
+    await require("node:assert/strict").rejects(async () => updateEncryptedTransaction(deps(back.authority), await uiTransaction(back.authority, back.records.get("tx_b")), { amount: "90.00" }), /FUND_CHANGE_REQUIRED/)
+    await updateEncryptedTransaction(deps(back.authority), await uiTransaction(back.authority, back.records.get("tx_b")), { amount: "90.00", fund_change: "fund" })
+    assert(withdrawal().amount_cents === 9000, "past what the fund paid, only the extra $10 is asked about and taken from the fund")
   }
 
   console.log("Encrypted authority operation tests passed")

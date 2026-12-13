@@ -6,7 +6,7 @@ import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { transactionData, resolveTransactionRecord, requireEncryptedAuthority, uiTransaction, type EncryptedOperationDependencies } from "./authority-adapters"
 import { updateEncryptedRecurringTransaction } from "./recurring-commands"
 import { transactionSuggestionsFromState } from "@/lib/domain/financial/view-models"
-import { withdrawalAfterChange, type FundChange, type FundDelete } from "@/lib/domain/financial/fund-paid"
+import { amountChangeQuestion, withdrawalAfterChange, type FundChange, type FundDelete } from "@/lib/domain/financial/fund-paid"
 
 function currentTransactionRecord(current: Transaction, deps: EncryptedOperationDependencies) {
   const authority = requireEncryptedAuthority(deps)
@@ -34,7 +34,7 @@ function linkedEntryChange(authority: ReturnType<typeof requireEncryptedAuthorit
     const oldCents = Number(record.data.amount_cents ?? 0)
     const newCents = Number(nextData.amount_cents ?? 0)
     let paid = Number(entry.data.amount_cents ?? 0)
-    if (oldCents !== newCents) {
+    if (amountChangeQuestion(paid, oldCents, newCents)) {
       if (!fundChange) throw new Error("FUND_CHANGE_REQUIRED")
       paid = withdrawalAfterChange(paid, oldCents, newCents, fundChange)
     }
@@ -149,7 +149,7 @@ export async function updateEncryptedRecurringTransactionScope(deps: EncryptedOp
   const { authority, record } = currentTransactionRecord(current, deps)
   const next = nextTransaction(current, input, record.sourceId, record.data)
   const nextData = { ...record.data, ...transactionData(next) }
-  const linked = linkedEntryChange(authority, record, nextData)
+  const linked = linkedEntryChange(authority, record, nextData, input.fund_change)
   await updateEncryptedRecurringTransaction(authority, { id: record.envelope.record_id, family: "transaction", data: record.data }, nextData, linked)
   const saved = authority.store.get(record.envelope.record_id)
   if (!saved) throw new Error("ENCRYPTED_AUTHORITY_STATE_INVALID")

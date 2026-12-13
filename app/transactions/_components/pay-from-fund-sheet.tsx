@@ -12,7 +12,7 @@ import { formatCurrency, formatCurrencyCents, getCategoryColorClass } from "@/li
 import { getTagIcon } from "@/lib/tag-icons"
 import { monthName } from "@/lib/domain/financial/activity"
 import { shortDate } from "@/lib/domain/financial/taxonomy-usage"
-import { fitPicks, leaveBudgetLine, payButtonLabel, pickStatusLine } from "@/lib/domain/financial/fund-paid"
+import { fitPicks, leaveBudgetLine, payButtonLabel, payPickCents, pickStatusLine } from "@/lib/domain/financial/fund-paid"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import type { FundListItem, Transaction } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
@@ -69,7 +69,10 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
   const eligible = useMemo(() => purchases.filter((item) => !item.fund_paid || item.fund_paid.fund_id === fundId), [fundId, purchases])
   const hadPayments = eligible.some((item) => item.fund_paid?.fund_id === fundId)
   const targetCents = statement.trim() ? cents(statement) : null
-  const result = fitPicks(eligible.filter((item) => picked.has(item.id)).map((item) => ({ id: item.id, date: item.date, amountCents: cents(item.amount) })), targetCents)
+  // A purchase this fund pays already keeps what it pays (a partial payment, or a payback), so Change only
+  // adds and removes purchases.
+  const pickCents = (item: Transaction) => payPickCents({ amountCents: cents(item.amount), fundPaidCents: item.fund_paid ? cents(item.fund_paid.amount) : undefined, fundPaidFundId: item.fund_paid?.fund_id ?? null }, fundId)
+  const result = fitPicks(eligible.filter((item) => picked.has(item.id)).map((item) => ({ id: item.id, date: item.date, amountCents: pickCents(item) })), targetCents)
   const names = Object.fromEntries(purchases.map((item) => [item.id, item.expense]))
   const status = pickStatusLine(result, names)
   const months = [...new Set(eligible.filter((item) => picked.has(item.id)).map((item) => item.date.slice(0, 7)))].sort().map((month) => monthName(month).replace(/\s+\d{4}$/, ""))
@@ -200,7 +203,7 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium">{item.expense}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {other ? `Paid from ${item.fund_paid!.fund_name}` : [shortDate(item.date, today), item.tag.name, item.card?.name].filter(Boolean).join(" · ")}
+                      {other ? `Paid from ${item.fund_paid!.fund_name}` : [shortDate(item.date, today), item.tag.name, item.card?.name, !other && item.fund_paid && pickCents(item) !== cents(item.amount) ? `fund pays ${formatCurrencyCents(pickCents(item))}` : null].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <span className="text-[15px] font-semibold tabular-nums">{formatCurrency(item.amount)}</span>

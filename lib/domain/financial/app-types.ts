@@ -272,6 +272,8 @@ export interface TransactionSummary {
   /** What funds paid for the matches, and for how many. */
   fund_paid_total?: string
   fund_paid_count?: number
+  /** The names of the funds that paid any of the matches. */
+  fund_paid_funds?: string[]
 }
 
 export type TransactionMark = "split" | "note" | "recurring" | "imported" | "fund"

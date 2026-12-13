@@ -108,6 +108,7 @@ export function transactionSummary(records: TransactionRecord[], filter: Transac
     firstDate, byDay: groupTotals(filtered, (record) => record.date), byMonth: groupTotals(filtered, (record) => record.date.slice(0, 7)), byCategory: groupTotals(filtered, (record) => record.category),
     budgetTotal: formatMoneyCents(budget.reduce((sum, record) => sum + record.amountCents, 0)), budgetByCategory: groupTotals(budget, (record) => record.category),
     fundPaidTotal: formatMoneyCents(filtered.reduce((sum, record) => sum + Math.min(record.fundPaidCents ?? 0, record.amountCents), 0)), fundPaidCount: filtered.filter((record) => (record.fundPaidCents ?? 0) > 0).length,
+    fundPaidFundIds: [...new Set(filtered.filter((record) => (record.fundPaidCents ?? 0) > 0 && record.fundPaidFundId).map((record) => record.fundPaidFundId!))],
   }
 }
 

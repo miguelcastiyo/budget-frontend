@@ -73,16 +73,18 @@ A purchase is paid from a fund when an active withdrawal (`direction: "out"`, `s
 1. Pick an active fund, and optionally type the amount from the statement.
 2. Pick the context's purchases (projected and Savings ones are left out; a purchase another fund paid is shown disabled). The total shows "N of M picked" and how it compares with the statement: "Matches your statement", "$X short of your statement" or "$X over your statement. Unpick a purchase.". When the picks go over and trimming the latest-dated pick can match, that pick is paid only partly (`fitPicks`). Quick picks: All, None, All on <card>. A fund that would go below zero in the app warns but doesn't stop the payment. The button reads "Pay $X from <fund>", or "Stop paying from <fund>" after unpicking everything in Change.
 
-Saving is one write (`setEncryptedFundPayments` in `fund-operations.ts`): new withdrawals for new picks, amounts updated on kept ones, and this fund's withdrawals voided (`void_reason: "unpicked"`) for purchases no longer picked. Change opens on the fund already paying with its purchases picked.
+Saving is one write (`setEncryptedFundPayments` in `fund-operations.ts`): new withdrawals for new picks, amounts updated on kept ones, and this fund's withdrawals voided (`void_reason: "unpicked"`) for purchases no longer picked. Change opens on the fund already paying with its purchases picked. A purchase this fund pays already keeps what it pays (`payPickCents`), so a partial payment or a payback is never reset; its row says "fund pays $80.00" when that differs from the purchase. When two or more funds paid parts of one context, the summary reads "Paid from 2 funds".
 
 **Editing the amount.** Changing the amount of a purchase a fund paid asks where the difference went (`fund-change-question.tsx`; the update carries `fund_change`, and without it the write is refused with `FUND_CHANGE_REQUIRED`):
 
 - Lowered: **I kept it** (the default: someone paid you back; the withdrawal stays, so the fund keeps matching the bank) or **It went back to <fund>** (the withdrawal goes down by the difference).
-- Raised: **Another account** (the default: the extra counts toward the budget) or **<fund>** (the withdrawal goes up).
+- Raised: **Another account** (the default: the extra counts toward the budget) or **<fund>** (the withdrawal goes up). Only the part beyond what the fund paid is asked about (`raisedExtraCents`): after a payback (the fund paid $80, the purchase is $40), raising it back up to $80 asks nothing and keeps the withdrawal, because only less came back to you.
+
+The question is asked for every edit scope, "this and future" on a recurring purchase included.
 
 A withdrawal lowered to nothing is voided. Other edits ask nothing; a date change moves the withdrawal's date.
 
-**Deleting.** Deleting a purchase a fund paid asks whether the money came back: **Yes, or I logged it by mistake** voids the withdrawal (the fund gets the money back); **No, the money is gone** keeps the withdrawal as a fund-only entry named after the purchase.
+**Deleting.** Deleting a purchase a fund paid asks whether the money came back: **Yes, or I logged it by mistake** voids the withdrawal (the fund gets the money back); **No, the money is gone** keeps the withdrawal as a fund-only entry named after the purchase. Select several asks the same once for every selected purchase a fund paid ("2 of these were paid from Emergency Fund ($380.00). Did that money come back?"). Rolling back a CSV import voids the fund entries linked to its transactions (`void_reason: "import_rolled_back"`), since the import never happened.
 
 **On screen.** Activity rows carry a piggy-bank mark ("Paid from a fund") and the filter sheet's Marked group has "Paid from a fund". The plain month view shows a **Paid from funds** row ("N purchases · not in <Month>’s budget") under the month card; tapping it filters to the mark. The transaction detail shows what the fund paid, what stays in the budget, and what was paid back to you.
 
