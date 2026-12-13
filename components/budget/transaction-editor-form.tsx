@@ -81,22 +81,15 @@ export function TransactionEditorForm({
   const fundChoice = useTransactionFund({ open, transactionId: isEditMode && transaction ? transaction.id : null })
   // Spending paid from a fund keeps its fund; a recurring "future" edit doesn't move money between funds.
   const fundEditable = !fundChoice.paidFrom
-  // Each open starts on the mode the person last picked (Quick Add only while capturing is on).
-  // The mode is set while rendering the opening frame, so the sheet never shows the other form
-  // while it slides in or out.
+  const [captureError, setCaptureError] = useState("")
+  const [captureNotice, setCaptureNotice] = useState("")
   const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (open && classicQuickAdd) setCaptureMode(initialCapture || (financialAuthority.pendingCaptureEnabled && readAddSheetMode() === "quick"))
-  }
   const chooseCaptureMode = (quick: boolean) => {
     setCaptureMode(quick)
     rememberAddSheetMode(quick ? "quick" : "full")
   }
   const [datePickerOpen, setDatePickerOpen] = useState(false)
   const [captureBusy, setCaptureBusy] = useState(false)
-  const [captureError, setCaptureError] = useState("")
-  const [captureNotice, setCaptureNotice] = useState("")
   const [visibleViewport, setVisibleViewport] = useState<{ height: number; bottomInset: number; mobile: boolean } | null>(null)
   const captureDescriptionRef = useRef<HTMLInputElement>(null)
   const tagSectionRef = useRef<HTMLDivElement>(null)
@@ -114,6 +107,16 @@ export function TransactionEditorForm({
     onSaved: () => { resetForm(); onTransactionCreated?.(); onOpenChange(false) },
     accountId: classicQuickAdd ? profile?.id : undefined,
   })
+  // Each open starts on the mode the person last picked (Quick Add only while capturing is on).
+  // The mode is set while rendering the opening frame, so the sheet never shows the other form
+  // while it slides in or out.
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open && classicQuickAdd) setCaptureMode(initialCapture || (financialAuthority.pendingCaptureEnabled && readAddSheetMode() === "quick"))
+    // Messages belong to the last visit: a fresh open never shows an old "Saved to Review." or error.
+    // An uncertain save keeps its message, since it must be retried or synced first.
+    if (open && !quick.captureBatch) { setCaptureNotice(""); setCaptureError("") }
+  }
   const transitionBlocked = isSubmitting || isCreatingTag || isCreatingCard || isCreatingContext || captureBusy || Boolean(quick.captureBatch)
   const synchronizeCapture = async () => {
     const account = profile?.id ?? ""
@@ -517,9 +520,13 @@ export function TransactionEditorForm({
     )
 
   // Changing the amount of a purchase a fund paid asks where the difference went before saving.
+  const hasValidRecurringConfig = hasRecurringSchedule(makeRecurring, recurringBillingType, recurringBillingDay)
+  /** What the save button allows; Enter and every other way of saving follow the same rule. */
+  const canSave = !isSubmitting && !isLoadingTaxonomy && hasValidRecurringConfig && (!isEditMode || hasEditChanges)
   const [fundQuestion, setFundQuestion] = useState<FundChangeQuestionState | null>(null)
   const fundChangeRef = useRef<FundChange | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  const savingRef = useRef(false)
   /** The question to ask, or null: saving goes straight on (no wait) when there is none. */
   const fundChangeNeeded = () => {
     // Asked for every scope: "this and future" changes this purchase too.
@@ -539,6 +546,9 @@ export function TransactionEditorForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Every way of saving (the button, Enter on Description, the fund question) goes through
+    // here, so the button's rules apply to all of them, and only one save runs at a time.
+    if (savingRef.current || !canSave) return
     const nextNotesError = validateTransactionNotes(notes)
     const normalizedNotes = normalizeTransactionNotesForSubmit(notes)
 
@@ -570,6 +580,7 @@ export function TransactionEditorForm({
     const fundChange = fundChangeRef.current
     fundChangeRef.current = null
 
+    savingRef.current = true
     setIsSubmitting(true)
     setError(null)
     setNotesError(null)
@@ -690,6 +701,7 @@ export function TransactionEditorForm({
         setError(recurringMessages[code] ?? (isEditMode ? "Unable to update transaction" : "Unable to create transaction"))
       }
     } finally {
+      savingRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -738,7 +750,6 @@ export function TransactionEditorForm({
       {card.is_favorite && <Star className="h-3 w-3 fill-amber-400 text-amber-500" />}
     </span>
   )
-  const hasValidRecurringConfig = hasRecurringSchedule(makeRecurring, recurringBillingType, recurringBillingDay)
   const submitButtonLabel = submitLabel({ isEditMode, isSubmitting, recurringEditScope, normalizedAmount, expense, tagId })
   const missing = missingField({ normalizedAmount, expense, tagId })
   // The keyboard is up when the visible viewport is clearly shorter than the window.
@@ -857,7 +868,7 @@ export function TransactionEditorForm({
                           event.preventDefault()
                           // Done: everything is filled in, so Enter saves.
                           if (normalizedAmount && expense.trim() && tagId) {
-                            event.currentTarget.form?.requestSubmit()
+                            if (canSave) event.currentTarget.form?.requestSubmit()
                             return
                           }
                           // Next: accept the grey completion with its previous setup, then go on.
@@ -1168,7 +1179,7 @@ export function TransactionEditorForm({
               className={cn("w-full h-12 rounded-xl text-base font-semibold", missing && "bg-primary/45 hover:bg-primary/55")}
               // With a required field empty, the button takes you there instead of doing nothing.
               onClick={missing ? () => goToMissingField(missing) : undefined}
-              disabled={isSubmitting || isLoadingTaxonomy || !hasValidRecurringConfig || (!missing && isEditMode && !hasEditChanges)}
+              disabled={missing ? isSubmitting || isLoadingTaxonomy || !hasValidRecurringConfig : !canSave}
             >
               {submitButtonLabel}
             </Button>

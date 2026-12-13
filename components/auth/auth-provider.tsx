@@ -13,6 +13,9 @@ interface AuthContextValue {
   setupStatus: SetupStatus | null
   isAuthenticated: boolean
   isLoading: boolean
+  /** The account could not be loaded (no network, server error): not the same as signed out. */
+  loadFailed: boolean
+  retryLoad: () => void
   refreshProfile: () => Promise<void>
   refreshSetupStatus: () => Promise<void>
   setProfile: (profile: Profile | null) => void
@@ -51,8 +54,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authMethods, setAuthMethods] = useState<AuthMethod[]>([])
   const [setupStatus, setSetupStatus] = useState<SetupStatus | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   const setAuthenticatedUser = useCallback((user: AuthUser) => {
+    setLoadFailed(false)
     setProfile((current) => ({
       id: user.id,
       email: user.email,
@@ -114,11 +120,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const bootstrap = async () => {
       try {
         await refreshProfile()
+        if (active) setLoadFailed(false)
       } catch {
+        // Only a 401 means signed out (refreshProfile handles it). Anything else is a
+        // failed load: keep the session and its unlock grace, and offer a retry.
         if (active) {
-          clearTransactionViewStates()
           setProfile(null)
           setSetupStatus(null)
+          setLoadFailed(true)
         }
       } finally {
         if (active) {
@@ -132,7 +141,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false
     }
-  }, [refreshProfile])
+  }, [refreshProfile, loadAttempt])
+
+  const retryLoad = useCallback(() => {
+    setIsLoading(true)
+    setLoadAttempt((attempt) => attempt + 1)
+  }, [])
 
   useEffect(() => {
     const theme = profile?.user_preferences?.appearance?.theme
@@ -150,6 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfile(null)
       setSetupStatus(null)
       setAuthMethods([])
+      setLoadFailed(false)
     }
 
     window.addEventListener(GLOBAL_AUTH_ERROR_EVENT, handleGlobalAuthError)
@@ -178,13 +193,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setupStatus,
     isAuthenticated: !!profile,
     isLoading,
+    loadFailed,
+    retryLoad,
     refreshProfile,
     refreshSetupStatus,
     setProfile,
     setSetupStatus,
     setAuthenticatedUser,
     signOut,
-  }), [profile, authMethods, setupStatus, isLoading, refreshProfile, refreshSetupStatus, setAuthenticatedUser, signOut])
+  }), [profile, authMethods, setupStatus, isLoading, loadFailed, retryLoad, refreshProfile, refreshSetupStatus, setAuthenticatedUser, signOut])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

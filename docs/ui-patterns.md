@@ -64,7 +64,7 @@ A page grid that turns into columns at a breakpoint (`lg:grid-cols-2`) also need
 `components/budget/transaction-sheet-provider.tsx` owns the app's only New Transaction sheet and only Edit Transaction sheet. It is mounted once in `app/layout.tsx`, inside `EncryptedVaultBoundary`, so every screen shares them:
 
 - `useTransactionSheet().openCreate()` opens New Transaction over the current screen. The bottom-nav Log button, the desktop `FloatingAddButton` and empty states all use it; none of them navigate.
-- The create sheet opens on the mode the person last picked with its **Quick Add** / **Full Entry** switch. Only that choice is stored, in `localStorage` (`budget.add-sheet-mode`, see `lib/add-sheet-mode.ts`); with capturing off it always opens on Full Entry.
+- The create sheet opens on the mode the person last picked with its **Quick Add** / **Full Entry** switch. Only that choice is stored, in `localStorage` (`budget.add-sheet-mode`, see `lib/add-sheet-mode.ts`); with capturing off it always opens on Full Entry. Each open starts without the last visit's messages ("Saved to Review." or an error), unless a Quick Add save is still uncertain and must be retried or synced first.
 - `useTransactionSheet().openEdit(transaction, onUpdated)` opens the editor for an existing transaction and calls `onUpdated` after a successful save.
 - `useTransactionCreated(callback)` lets a screen refresh after a transaction is created from anywhere. Overview, Activity and Insights use it.
 - Because the create sheet stays mounted, a typed draft survives dismissing the sheet and moving between screens. It clears after saving, and when the Vault locks.
@@ -78,7 +78,7 @@ The create form moves the person from field to field, so the keyboard never stra
 - On Description, the keyboard key says **Next** until amount, description and tag are filled in, then **Done**.
   - Next accepts the grey completion and its previous setup (tag, category, card).
   - It then closes the keyboard and scrolls the Tag row into view with a short highlight. If Amount is still empty, applying a setup focuses Amount instead.
-  - Done saves.
+  - Done saves, under the same rule as the save button: not while a save is running, while tags load, with an invalid repeat schedule, or (editing) with nothing changed. Every way of saving goes through one guard, so pressing Enter twice saves once.
 - The "Use previous setup" suggestion has a fixed-height slot while Description has focus, so nothing below moves as suggestions come and go.
 - While the phone keyboard is up and another field has focus, the amount shrinks to one line (`AmountInput` `compact`) to leave room for Description and the suggestion. The keyboard counts as up when the visual viewport is more than 120px shorter than the window.
 - The save button names the first empty required field ("Enter amount", "Add description", "Choose tag", from `missingField` in `transaction-editor-types.ts`). Tapping it takes the person there instead of doing nothing.

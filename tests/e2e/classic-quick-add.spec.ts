@@ -24,6 +24,11 @@ test("Classic Add defaults to Full Entry and can capture a shared draft for Revi
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole("region", { name: "To do" }).getByRole("link", { name: /Review 1 transaction/ })).toBeVisible()
   await expect(page.getByText("No finalized transactions this month")).toBeVisible()
+  // Opening again starts clean: no leftover "Saved to Review." from the last save.
+  await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Log transaction" }).click()
+  await expect(quick).toBeVisible()
+  await expect(quick.getByLabel("Amount")).toHaveValue("")
+  await expect(dialog.getByText("Saved to Review.")).toHaveCount(0)
 })
 
 test("Classic Add hides Quick Add when pending capture is disabled", async ({ page }) => {

@@ -126,7 +126,7 @@ function SignInPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { resolvedTheme } = useTheme()
-  const { setAuthenticatedUser, setSetupStatus } = useAuth()
+  const { setAuthenticatedUser, refreshProfile } = useAuth()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showEmailForm, setShowEmailForm] = useState(false)
@@ -219,8 +219,9 @@ function SignInPageContent() {
 
   const completeAuth = async (result: Awaited<ReturnType<typeof apiClient.signInWithPassword>>) => {
     setAuthenticatedUser(result.user)
-    const nextSetupStatus = await apiClient.getSetupStatus()
-    setSetupStatus(nextSetupStatus)
+    // Signed in now. The rest (setup status, sign-in methods) only fills in details,
+    // so a failure here must not report the sign-in as failed.
+    await refreshProfile().catch(() => {})
     router.push(safeReturnTo(searchParams.get("returnTo")) ?? "/")
   }
 

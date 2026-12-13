@@ -118,3 +118,24 @@ test("without server support a reload shows the normal lock screen and nothing i
   await page.reload()
   await expect(lockScreen(page)).toBeVisible({ timeout: 20000 })
 })
+
+test("a reload that can't reach the server keeps you signed in, and Try again reopens the Vault", async ({ page }) => {
+  test.setTimeout(90000)
+  const { unlockGrace } = await setupEncryptedFixture(page, false, { unlockGrace: true })
+  await expect.poll(() => storedGrace(page)).not.toBeNull()
+
+  let offline = true
+  await page.route("**/api/v1/me", (route) => offline ? route.abort("failed") : route.fallback())
+  await page.reload()
+  await expect(page.getByTestId("auth-load-failed")).toBeVisible({ timeout: 20000 })
+  await expect(page).not.toHaveURL(/sign-in/)
+  // Not a sign-out: the device half of the unlock grace stays.
+  expect(await storedGrace(page)).not.toBeNull()
+
+  offline = false
+  await page.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByTestId("auth-load-failed")).toHaveCount(0)
+  await expect.poll(() => unlockGrace.calls, { timeout: 20000 }).toContain("redeem:grace-1")
+  await expect(page.getByRole("heading", { name: /budget$/ })).toBeVisible({ timeout: 20000 })
+  await expect(lockScreen(page)).toHaveCount(0)
+})

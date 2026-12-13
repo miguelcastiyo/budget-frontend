@@ -164,3 +164,39 @@ test("removing a sign-in method asks for confirmation inside the profile dialog"
   expect(removals).toEqual(["google"])
   expect(nativeDialogs).toBe(0)
 })
+
+test("Enter twice while saving saves once, and Enter on an unchanged edit saves nothing", async ({ page }) => {
+  test.setTimeout(90000)
+  const fixture = await setupEncryptedFixture(page, false)
+  await page.setViewportSize({ width: 375, height: 667 })
+  // A slow save leaves time for a second Enter.
+  await page.route("**/api/v1/me/encrypted-records/batch", async (route) => { await new Promise((resolve) => setTimeout(resolve, 800)); await route.fallback() })
+
+  await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
+  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  await editor.getByLabel("Amount", { exact: true }).fill("9.00")
+  await editor.getByRole("button", { name: "New tag" }).click()
+  await editor.getByPlaceholder("Tag name").fill("Food")
+  await editor.getByRole("button", { name: "Add tag" }).click()
+  const description = editor.getByLabel("Description", { exact: true })
+  await description.fill("Bagel")
+  await expect(editor.getByRole("radiogroup", { name: "Choose a tag" }).getByRole("radio", { name: "Food" })).toHaveAttribute("aria-checked", "true")
+  await expect(editor.getByRole("button", { name: "Add Transaction", exact: true })).toBeEnabled()
+  const before = fixture.bodies.length
+  await description.press("Enter")
+  await expect(editor.getByRole("button", { name: /Saving|Adding/ })).toBeVisible()
+  await description.press("Enter")
+  await expect(editor).toHaveCount(0)
+  expect(fixture.bodies.length - before).toBe(1)
+
+  await page.getByRole("link", { name: /^(Transactions|Activity)$/ }).filter({ visible: true }).first().click()
+  await page.getByRole("main").getByRole("button", { name: /Bagel/ }).click()
+  await page.getByRole("dialog").getByRole("button", { name: "Edit" }).click()
+  const edit = page.getByRole("dialog", { name: "Edit Transaction" })
+  await expect(edit.getByRole("button", { name: /Save changes/i })).toBeDisabled()
+  const saved = fixture.bodies.length
+  await edit.getByLabel("Description", { exact: true }).press("Enter")
+  await page.waitForTimeout(500)
+  await expect(edit).toBeVisible()
+  expect(fixture.bodies.length).toBe(saved)
+})

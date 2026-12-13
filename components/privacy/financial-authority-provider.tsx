@@ -140,7 +140,7 @@ const zeroVersion = () => 0
 function unavailableFinancialOperation(): never { throw new Error("ENCRYPTED_AUTHORITY_LOCKED") }
 
 export function FinancialAuthorityProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading: isAuthLoading, profile } = useAuth()
+  const { isAuthenticated, isLoading: isAuthLoading, loadFailed: authLoadFailed, profile } = useAuth()
   const [localPendingEnabled, setLocalPendingEnabled] = useState(false)
   const [rollout, setRollout] = useState<{ account: string; capture: boolean; recovery: boolean } | null>(null)
   const [isVaultSetupRequired, setIsVaultSetupRequired] = useState(false)
@@ -244,8 +244,8 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
       setAuthority(null)
       setQuickUnlockStatus("unknown")
       vaultManager.lock()
-      // Signed out (not merely still loading auth): the device half must go.
-      if (!isAuthLoading) endLocalGrace()
+      // Signed out (not merely still loading, or failing to load): the device half must go.
+      if (!isAuthLoading && !authLoadFailed) endLocalGrace()
       return
     }
     setIsLoading(true)
@@ -266,7 +266,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     } finally {
       setIsLoading(false)
     }
-  }, [isAuthenticated, isAuthLoading, vaultManager, endLocalGrace, reopenFromUnlockGrace])
+  }, [isAuthenticated, isAuthLoading, authLoadFailed, vaultManager, endLocalGrace, reopenFromUnlockGrace])
 
   const unlock = useCallback(async (passphrase: string) => {
     const status = await apiClient.getPrivacyStatus()

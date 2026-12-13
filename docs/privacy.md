@@ -166,6 +166,16 @@ The device never stores `grace_key` and the server never receives the wrapped
 Vault key, so neither half alone recovers the Vault key. The device half is
 removed on Lock now, sign-out, session loss (401), account switch, and Vault
 passphrase or Recovery Code replacement; Lock now also ends the server grace.
+A page load that cannot reach the server (no network, a server error) is not a
+sign-out: the app shows "Can’t reach Budget right now" with **Try again**, keeps
+the session and the device half, and reopens the Vault from grace once the retry
+loads the account (`AuthProvider` `loadFailed`, `AuthGate`).
+
+Signing in then loads the rest of the account (profile, setup status and
+sign-in methods) through `refreshProfile`, so "Confirm your sign-in", asked
+before some Vault steps, offers the account's methods without a reload. If that
+follow-up fails, the sign-in still counts: the page never says "Unable to sign
+in" for an account that is signed in.
 Sign-out, device removal, password reset, account deletion, and session expiry
 end it on the server.
 
