@@ -1,3 +1,4 @@
+import { fundPaidView } from "@/lib/domain/financial/fund-paid"
 import type { FundEntry, Transaction } from "@/lib/domain/financial/app-types"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import { EncryptedFinancialAuthority } from "./authority"
@@ -72,6 +73,7 @@ export function uiTransaction(authority: EncryptedFinancialAuthority, record: { 
     card: cardId == null ? null : { id: cardId, name: card?.name ?? "", is_favorite: card?.isFavorite ?? false },
     created_at: "",
     updated_at: "",
+    fund_paid: (() => { const item = state.transactions.find((candidate) => candidate.id === record.sourceId); return item ? fundPaidView(item, state.funds) : null })(),
   }
 }
 

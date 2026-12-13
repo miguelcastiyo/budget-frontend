@@ -1,7 +1,7 @@
 # Insights
 
 Status: Active
-Last reviewed: 2026-12-11
+Last reviewed: 2026-12-13
 
 Insights is a spending review: how much went out, whether that is normal for you, what changed, and where it went. It reads like a short notebook entry, with rows and quiet bars, not a dashboard of charts.
 
@@ -14,6 +14,7 @@ Everything is computed in the browser from decrypted Vault records (`encryptedIn
 - **Upcoming**: anything dated after today, including bills not due yet. Not counted. The headline mentions the amount.
 - **Usual** (single month only): average spending for the 3 months before, on the same days of the month. On Dec 11 that is Sep 1–11, Oct 1–11 and Nov 1–11. Day 31 is cut to the end of shorter months. A finished month compares with whole months. Months up to and including the month of your first transaction are skipped, because they are only partly used. With no month to compare, the page shows no comparison.
 - **Flexible spending**: spending that is not a recurring bill.
+- **Paid from a fund**: purchases a fund paid stay in spending, and in the totals by tag, context and card. Only comparisons with the budget leave out the part a fund paid: the month bars against the plan and money kept (`spendingByMonth` in `insights-history.ts`, through `budgetRecords`). See `docs/funds.md`.
 
 Rules and thresholds live in `insights-review.ts` and are covered by `npm run test:insights`.
 

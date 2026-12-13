@@ -40,7 +40,9 @@ import {
 import type { Card, Category, Context, MonthOverviewResponse, RecurringExpense, RecurringExpensesResponse, Tag, Transaction, TransactionSummary, TransactionsPage as TransactionsPageResult } from "@/lib/domain/financial/app-types"
 import { ReviewEntryRow } from "./_components/review-entry-row"
 import { ActivityList } from "./_components/activity-list"
-import { FilteredSummaryCard, MonthSummaryCard } from "./_components/activity-summary"
+import { ContextFundBlock, FilteredSummaryCard, FundPaidRow, MonthSummaryCard } from "./_components/activity-summary"
+import { PayFromFundSheet } from "./_components/pay-from-fund-sheet"
+import type { FundDelete } from "@/lib/domain/financial/fund-paid"
 import { ComingUpRow } from "./_components/coming-up-row"
 import { FilterChips, MonthPill, SearchField, SearchScopeToggle } from "./_components/activity-toolbar"
 import { FilterSheet } from "./_components/filter-sheet"
@@ -120,6 +122,7 @@ export default function TransactionsPage() {
   const [bulkKind, setBulkKind] = useState<BulkKind | null>(null)
   const [bulkProgress, setBulkProgress] = useState<number | null>(null)
   const [bulkMessage, setBulkMessage] = useState<{ text: string; failed: boolean } | null>(null)
+  const [payFromFundOpen, setPayFromFundOpen] = useState(false)
 
   // One materialization per month and session of the page; cleared after a change so the next load writes due bills.
   const materialized = useRef(new Map<string, Promise<void>>())
@@ -184,6 +187,9 @@ export default function TransactionsPage() {
   const allTime = searchesAllTime(filters, debouncedSearchQuery, searchScope)
   const filtered = hasActiveFilters(filters)
   const plainMonth = filters.when === "month" && !isSearching && !filtered
+  // Filtered to one context and nothing else: its summary offers paying part of it from a fund.
+  const payContextId = !isSearching && filters.contextIds.length === 1 && filters.categories.length === 0 && filters.tagIds.length === 0 && filters.cardIds.length === 0 && filters.marks.length === 0 ? filters.contextIds[0] : null
+  const payContext = payContextId ? { id: payContextId, name: contexts.find((item) => item.id === payContextId)?.name ?? "This context" } : null
 
   const listFilters = useMemo(
     () => activityTransactionFilters({ month, filters, query: debouncedSearchQuery, scope: searchScope, today, pageSize: PAGE_SIZE }),
@@ -297,12 +303,12 @@ export default function TransactionsPage() {
     }
   }, [currentPage, financialAuthority, isLoading, isLoadingMore, listFilters, totalItems, transactions.length])
 
-  const handleDelete = useCallback(async (transactionId: string) => {
+  const handleDelete = useCallback(async (transactionId: string, fundDelete?: FundDelete) => {
     setDeletingTransactionId(transactionId)
     try {
       const current = transactions.find((item) => item.id === transactionId)
       if (!current) throw new Error("TRANSACTION_NOT_FOUND")
-      await financialAuthority.deleteTransaction(current)
+      await financialAuthority.deleteTransaction(current, fundDelete)
       setTransactions((items) => items.filter((item) => item.id !== transactionId))
       setSelectedTransaction((selected) => (selected?.id === transactionId ? null : selected))
       void revalidateLoaded(currentPage)
@@ -514,17 +520,30 @@ export default function TransactionsPage() {
             total={summary.total_spent}
             line={filteredLine(summary, context?.summary.by_category, filters.when)}
             onClear={clearFilters}
-          />
+          >
+            {payContext && (
+              <ContextFundBlock
+                total={summary.total_spent}
+                fundPaidTotal={summary.fund_paid_total ?? "0.00"}
+                fundPaidCount={summary.fund_paid_count ?? 0}
+                fundName={transactions.find((item) => item.fund_paid)?.fund_paid?.fund_name ?? null}
+                onPay={() => setPayFromFundOpen(true)}
+              />
+            )}
+          </FilteredSummaryCard>
         ) : (
           (hasAnyTransactions || summary.count > 0) && (
             <MonthSummaryCard
               title={`Spent in ${monthWord}`}
-              total={summary.total_spent}
+              total={summary.budget_total ?? summary.total_spent}
               count={summary.count}
-              parts={partRows(summary.by_category, context?.budgets ?? null)}
+              parts={partRows(summary.budget_by_category ?? summary.by_category, context?.budgets ?? null)}
               onPart={(category) => setFilters((current) => ({ ...current, categories: [category] }))}
             />
           )
+        )}
+        {plainMonth && (summary.fund_paid_count ?? 0) > 0 && (
+          <FundPaidRow total={summary.fund_paid_total ?? "0.00"} count={summary.fund_paid_count ?? 0} monthWord={monthWord} onSelect={() => setFilters((current) => ({ ...current, marks: ["fund"] }))} />
         )}
 
         {!isSearching && <ReviewEntryRow />}
@@ -602,6 +621,19 @@ export default function TransactionsPage() {
         onApply={applyFilters}
       />
 
+      {payContext && (
+        <PayFromFundSheet
+          open={payFromFundOpen}
+          onOpenChange={setPayFromFundOpen}
+          context={payContext}
+          today={today}
+          onPaid={(text) => {
+            setBulkMessage({ text, failed: false })
+            void revalidateLoaded(currentPage)
+          }}
+        />
+      )}
+
       <TransactionDetailSheet
         transaction={selectedTransaction}
         open={!!selectedTransaction}
@@ -610,7 +642,7 @@ export default function TransactionsPage() {
           setSelectedTransaction(null)
           openEdit(transaction, handleUpdated)
         }}
-        onDelete={(transactionId) => void handleDelete(transactionId)}
+        onDelete={(transactionId, fundDelete) => void handleDelete(transactionId, fundDelete)}
         isDeleting={deletingTransactionId === selectedTransaction?.id}
         onFilterTag={(tag) => showOnly({ when: filters.when, custom: filters.custom, tagIds: [tag.id] })}
         onFilterCard={(card) => showOnly({ when: filters.when, custom: filters.custom, cardIds: [card.id] })}

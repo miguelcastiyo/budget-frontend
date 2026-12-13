@@ -102,7 +102,7 @@ const entry = (amount, extra = {}) => ({ id: extra.id ?? `e${amount}`, fund_id: 
   assert.deepEqual(copy.entryView(entry("2500", { source_type: "starting_balance", entry_date: "2026-01-01" })), { title: "Starting balance", meta: "Jan 1", amountCents: 250000, linked: false })
   assert.deepEqual(copy.entryView(entry("150", { source_type: "month_closeout", source_month: "2026-11", entry_date: "2026-12-01" })), { title: "November leftover", meta: "Dec 1 · from closing November", amountCents: 15000, linked: false })
   assert.deepEqual(copy.entryView(entry("200", { source_type: "transaction", transaction_expense: "Savings transfer", entry_date: "2026-12-05" })), { title: "Savings transfer", meta: "Dec 5 · Savings transaction", amountCents: 20000, linked: true })
-  assert.deepEqual(copy.entryView(entry("400", { source_type: "transaction", direction: "out", transaction_expense: "Vet bill", entry_date: "2026-10-14" })), { title: "Vet bill", meta: "Oct 14 · counted as spending", amountCents: -40000, linked: true })
+  assert.deepEqual(copy.entryView(entry("400", { source_type: "transaction", direction: "out", transaction_expense: "Vet bill", entry_date: "2026-10-14" })), { title: "Vet bill", meta: "Oct 14 · not in the budget", amountCents: -40000, linked: true })
   assert.equal(copy.entryView(entry("40", { direction: "out", entry_type: "withdrawal", entry_date: "2026-12-02" })).title, "Used money")
   assert.equal(copy.entryView(entry("40", { note: "Birthday money", entry_date: "2026-12-02" })).meta, "Dec 2 · fund only")
 

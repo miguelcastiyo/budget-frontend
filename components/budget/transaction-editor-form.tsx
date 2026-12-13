@@ -14,6 +14,9 @@ import { AmountInput } from "@/components/budget/amount-input"
 import { FormChipRail, type FormChipRailItem } from "@/components/budget/form-chip-rail"
 import { InlineCreateCardControl, InlineCreateTagControl } from "@/components/budget/inline-create-controls"
 import { ContextPickerSheet } from "@/components/budget/context-picker-sheet"
+import { FundChangeQuestion, type FundChangeQuestionState } from "@/components/budget/fund-change-question"
+import { amountChangeQuestion, type FundChange } from "@/lib/domain/financial/fund-paid"
+import { parseMoneyCents } from "@/lib/domain/financial/money"
 import {
   Popover,
   PopoverContent,
@@ -513,6 +516,26 @@ export function TransactionEditorForm({
       { expense: canonicalText(transaction.expense), amount: canonicalMoney(transaction.amount), category: transaction.category, tag_id: canonicalNullableId(transaction.tag.id), card_id: canonicalNullableId(transaction.card?.id) }
     )
 
+  // Changing the amount of a purchase a fund paid asks where the difference went before saving.
+  const [fundQuestion, setFundQuestion] = useState<FundChangeQuestionState | null>(null)
+  const fundChangeRef = useRef<FundChange | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  /** The question to ask, or null: saving goes straight on (no wait) when there is none. */
+  const fundChangeNeeded = () => {
+    const fundPaid = isEditMode && recurringEditScope !== "future" ? transaction?.fund_paid : null
+    if (!fundPaid || !transaction || !normalizedAmount || fundChangeRef.current) return null
+    const oldCents = parseMoneyCents(transaction.amount)
+    const newCents = parseMoneyCents(normalizedAmount)
+    const paidCents = parseMoneyCents(fundPaid.amount)
+    const kind = amountChangeQuestion(paidCents, oldCents, newCents)
+    return kind ? { kind, fundPaid, paidCents, oldCents, newCents } : null
+  }
+  const askFundChange = async (need: NonNullable<ReturnType<typeof fundChangeNeeded>>) => {
+    const funds = await financialAuthority.getFunds({ status: "all" }).catch(() => null)
+    const balance = funds?.items.find((item) => item.id === need.fundPaid.fund_id)?.current_balance ?? "0.00"
+    setFundQuestion({ kind: need.kind, fundName: need.fundPaid.fund_name, fundPaidCents: need.paidCents, oldCents: need.oldCents, newCents: need.newCents, balanceCents: parseMoneyCents(balance) })
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const nextNotesError = validateTransactionNotes(notes)
@@ -538,6 +561,14 @@ export function TransactionEditorForm({
       return
     }
 
+    const fundNeed = fundChangeNeeded()
+    if (fundNeed) {
+      await askFundChange(fundNeed)
+      return
+    }
+    const fundChange = fundChangeRef.current
+    fundChangeRef.current = null
+
     setIsSubmitting(true)
     setError(null)
     setNotesError(null)
@@ -555,6 +586,7 @@ export function TransactionEditorForm({
           card_id: cardId || undefined,
           context_id: contextId || null,
         }
+        if (fundChange) payload.fund_change = fundChange
         if (fundEditable && recurringEditScope !== "future" && (fundChoice.initialFundId || fundChoice.fundId)) {
           payload.fund_id = category === "savings" ? fundChoice.fundId || null : null
         }
@@ -770,7 +802,7 @@ export function TransactionEditorForm({
           </div>
           <div className="shrink-0 border-t border-border/50 bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"><Button type="submit" className="h-11 w-full" disabled={captureBusy || !financialAuthority.pendingCaptureEnabled || !financialAuthority.authority}>Save to Review</Button></div>
         </form>}
-        <form onSubmit={handleSubmit} className={cn("flex min-h-0 min-w-0 w-full flex-1 flex-col", classicQuickAdd && captureMode && "hidden")} autoComplete="off" data-form-type="other">
+        <form ref={formRef} onSubmit={handleSubmit} className={cn("flex min-h-0 min-w-0 w-full flex-1 flex-col", classicQuickAdd && captureMode && "hidden")} autoComplete="off" data-form-type="other">
           <div className="shrink-0 border-b border-border/50 bg-background/95 px-4 pb-3 pt-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6 sm:py-4">
             <ResponsiveDialogHandle className="mb-3" />
             <div className="flex items-center justify-between gap-3">
@@ -1153,6 +1185,15 @@ export function TransactionEditorForm({
       onSelect={setContextId}
       onCreate={handleCreateContext}
       />
+      {fundQuestion && <FundChangeQuestion
+        question={fundQuestion}
+        onCancel={() => setFundQuestion(null)}
+        onAnswer={(change) => {
+          fundChangeRef.current = change
+          setFundQuestion(null)
+          formRef.current?.requestSubmit()
+        }}
+      />}
     </>
   )
 }

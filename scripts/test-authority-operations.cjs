@@ -25,11 +25,18 @@ function makeRecord(id, family, data) {
   return { envelope: { record_id: id, record_revision: 1 }, family, schemaVersion: `${family}_v1`, sourceId: id, data: { id, ...data } }
 }
 
+// The fund side the real rehydration adds: what each purchase's fund paid.
+function withFundPayments(state) {
+  const { applyFundWithdrawals } = require("../lib/domain/financial/fund-paid.ts")
+  applyFundWithdrawals(state.fundLedgerEntries, (id) => state.transactions.find((item) => item.id === id))
+  return state
+}
+
 function makeAuthority(initialRecords = []) {
   const records = new Map(initialRecords.map((record) => [record.envelope.record_id, record]))
   const authority = {
     store: { get: (id) => records.get(id), values: () => [...records.values()] },
-    getState: () => ({
+    getState: () => withFundPayments({
       transactions: [...records.values()].filter((record) => record.family === "transaction").map((record) => ({ id: record.sourceId, ...record.data })),
       tags: [...records.values()].filter((record) => record.family === "taxonomy_tag").map((record) => ({ id: record.sourceId, name: record.data.name, iconKey: record.data.icon_key, isDeleted: record.data.is_deleted === true })),
       cards: [...records.values()].filter((record) => record.family === "taxonomy_card").map((record) => ({ id: record.sourceId, name: record.data.name, isFavorite: record.data.is_favorite === true, isDeleted: record.data.is_deleted === true })),
@@ -144,8 +151,9 @@ function makeAuthority(initialRecords = []) {
   assert(spendingTransaction.category === "needs" && spendingTransaction.amount_cents === 4000 && spendingTransaction.expense === "Vet bill", "spending from a fund is a real Needs transaction")
   assert(spendingEntry.direction === "out" && spendingEntry.entry_type === "withdrawal" && spendingEntry.amount_cents === 4000 && spendingEntry.source_transaction_id === spending.transactionId, "and a linked withdrawal from the fund")
   const spendingUi = (await require("../lib/privacy/encrypted-authority/authority-adapters.ts").uiTransaction(created.authority, created.records.get(spending.transactionId)))
-  await updateEncryptedTransaction(deps(created.authority), spendingUi, { amount: "35.00", category: "wants" })
-  assert(created.records.get(spending.entryId).data.amount_cents === 3500, "editing the spending updates the withdrawal")
+  await require("node:assert/strict").rejects(() => updateEncryptedTransaction(deps(created.authority), spendingUi, { amount: "35.00", category: "wants" }), /FUND_CHANGE_REQUIRED/)
+  await updateEncryptedTransaction(deps(created.authority), spendingUi, { amount: "35.00", category: "wants", fund_change: "fund" })
+  assert(created.records.get(spending.entryId).data.amount_cents === 3500, "money that went back to the fund lowers the withdrawal with the purchase")
   await require("node:assert/strict").rejects(() => updateEncryptedTransaction(deps(created.authority), { ...spendingUi, amount: "35.00", category: "wants" }, { category: "savings" }), /Needs or Wants/)
   // Logging Savings straight into a fund, then moving it, then taking it out.
   created.records.set("fund_2", makeRecord("fund_2", "fund", { name: "Trip", status: "active" }))
@@ -163,8 +171,26 @@ function makeAuthority(initialRecords = []) {
   const removed = await updateEncryptedTransaction(deps(created.authority), moved, { category: "needs", fund_id: null })
   assert(entriesFor("fund_2").length === 0 && removed.category === "needs" && transactionFundLink(deps(created.authority), intoFund.id) === null, "No fund takes the money out, and the transaction can then leave Savings")
   const spendingAgain = (await require("../lib/privacy/encrypted-authority/authority-adapters.ts").uiTransaction(created.authority, created.records.get(spending.transactionId)))
-  await updateEncryptedTransaction(deps(created.authority), spendingAgain, { amount: "30.00", fund_id: null })
+  await updateEncryptedTransaction(deps(created.authority), spendingAgain, { amount: "30.00", fund_id: null, fund_change: "fund" })
   assert(created.records.get(spending.entryId)?.data.amount_cents === 3000 && transactionFundLink(deps(created.authority), spending.transactionId)?.direction === "out", "fund_id never detaches spending paid from a fund")
+  // Paid back to you: the fund still paid what it paid; your share is the new amount.
+  const paidBack = (await require("../lib/privacy/encrypted-authority/authority-adapters.ts").uiTransaction(created.authority, created.records.get(spending.transactionId)))
+  await updateEncryptedTransaction(deps(created.authority), paidBack, { amount: "15.00", fund_change: "elsewhere" })
+  assert(created.records.get(spending.entryId).data.amount_cents === 3000, "\"I kept it\" leaves the withdrawal as it was")
+  const paidBackUi = (await require("../lib/privacy/encrypted-authority/authority-adapters.ts").uiTransaction(created.authority, created.records.get(spending.transactionId)))
+  assert(paidBackUi.fund_paid?.amount === "30.00" && paidBackUi.fund_paid?.paid_back === "15.00", "the purchase shows what the fund paid and what came back")
+  // A raise paid elsewhere leaves the withdrawal; the extra reaches the budget.
+  await updateEncryptedTransaction(deps(created.authority), paidBackUi, { amount: "45.00", fund_change: "elsewhere" })
+  const partly = created.authority.getState().transactions.find((item) => item.id === spending.transactionId)
+  assert(created.records.get(spending.entryId).data.amount_cents === 3000 && partly.fundPaidCents === 3000 && partly.amountCents === 4500, "a raise paid elsewhere keeps the withdrawal")
+  // Other edits ask nothing.
+  const partlyUi = (await require("../lib/privacy/encrypted-authority/authority-adapters.ts").uiTransaction(created.authority, created.records.get(spending.transactionId)))
+  await updateEncryptedTransaction(deps(created.authority), partlyUi, { expense: "Vet visit", date: "2026-08-07" })
+  assert(created.records.get(spending.entryId).data.entry_date === "2026-08-07", "a date change moves the withdrawal's date")
+  // Lowering to nothing through the fund voids the withdrawal.
+  const vetUi = (await require("../lib/privacy/encrypted-authority/authority-adapters.ts").uiTransaction(created.authority, created.records.get(spending.transactionId)))
+  await updateEncryptedTransaction(deps(created.authority), vetUi, { amount: "10.00", fund_change: "fund" })
+  assert(created.records.get(spending.entryId).data.amount_cents === 0 || created.records.get(spending.entryId).data.is_voided === true, "the fund can't pay less than nothing")
   const existingSavings = await createEncryptedTransaction(deps(created.authority), { date: "2026-08-04", expense: "Existing savings", amount: "42.00", category: "savings", is_split: false, tag_id: "tag_1", notes: "Transaction note" })
   const linkRequest = { entry_date: "2026-09-01", entry_type: "contribution", direction: "in", amount: "42.00", source_type: "manual", budget_tracking: "link_existing_transaction", transaction_id: existingSavings.id, note: "Custom note" }
   await require("node:assert/strict").rejects(() => prepareLinkedSavingsContribution(deps(created.authority), "missing", linkRequest))
@@ -261,6 +287,50 @@ function makeAuthority(initialRecords = []) {
     let blocked = false
     try { await operation() } catch (error) { blocked = error.message === "PENDING_TRANSACTION_WRITES_DISABLED" }
     assert(blocked, "pending writes are blocked before network access")
+  }
+
+  // Pay from a fund: one write that links picked purchases and unlinks unpicked ones.
+  {
+    const { setEncryptedFundPayments } = require("../lib/privacy/encrypted-authority/fund-operations.ts")
+    const { uiTransaction } = require("../lib/privacy/encrypted-authority/authority-adapters.ts")
+    const purchase = (id, cents, extra = {}) => makeRecord(id, "transaction", { date: "2026-10-0" + id.slice(-1), expense: "Trip " + id, amountCents: cents, amount_cents: cents, category: "wants", isDeleted: false, source: "manual", notes: null, ...extra })
+    const pay = makeAuthority([
+      makeRecord("fund_e", "fund", { name: "Emergency", status: "active" }),
+      makeRecord("fund_o", "fund", { name: "Other", status: "active" }),
+      makeRecord("fund_x", "fund", { name: "Old", status: "archived" }),
+      purchase("tx_1", 10000), purchase("tx_2", 5000), purchase("tx_3", 2000), purchase("tx_4", 3000, { category: "savings" }),
+    ])
+    let commits = 0
+    const commit = pay.authority.commitSourceDiff
+    pay.authority.commitSourceDiff = async (diff) => { commits += 1; return commit(diff) }
+    const outFor = (txId) => [...pay.records.values()].filter((record) => record.family === "fund_ledger_entry" && record.data.source_transaction_id === txId && record.data.is_voided !== true)
+    const first = await setEncryptedFundPayments(deps(pay.authority), "fund_e", { candidates: ["tx_1", "tx_2", "tx_3"], payments: [{ transaction_id: "tx_1", amount: "100.00" }, { transaction_id: "tx_2", amount: "30.00" }] })
+    assert(commits === 1 && first.paid === 2 && first.totalCents === 13000, "paying from a fund is one write")
+    assert(outFor("tx_1")[0].data.amount_cents === 10000 && outFor("tx_1")[0].data.direction === "out" && outFor("tx_1")[0].data.fund_id === "fund_e" && outFor("tx_2")[0].data.amount_cents === 3000 && outFor("tx_3").length === 0, "each picked purchase gets a withdrawal for its amount")
+    const partial = pay.authority.getState().transactions.find((item) => item.id === "tx_2")
+    assert(partial.fundPaidCents === 3000 && partial.fundPaidFundId === "fund_e", "a partly paid purchase knows what the fund paid")
+    const firstEntry = outFor("tx_1")[0].envelope.record_id
+    await setEncryptedFundPayments(deps(pay.authority), "fund_e", { candidates: ["tx_1", "tx_2", "tx_3"], payments: [{ transaction_id: "tx_1", amount: "100.00" }, { transaction_id: "tx_3", amount: "20.00" }] })
+    assert(commits === 2 && outFor("tx_1")[0].envelope.record_id === firstEntry && outFor("tx_2").length === 0 && outFor("tx_3")[0].data.amount_cents === 2000, "Change keeps kept picks, voids unpicked ones and adds new ones")
+    assert(pay.records.get([...pay.records.values()].find((record) => record.data.source_transaction_id === "tx_2").envelope.record_id).data.void_reason === "unpicked", "an unpicked withdrawal is voided, not deleted")
+    await setEncryptedFundPayments(deps(pay.authority), "fund_e", { candidates: ["tx_1", "tx_2", "tx_3"], payments: [{ transaction_id: "tx_1", amount: "100.00" }, { transaction_id: "tx_3", amount: "20.00" }] })
+    assert(commits === 2, "nothing changed means no write")
+    await require("node:assert/strict").rejects(() => setEncryptedFundPayments(deps(pay.authority), "fund_o", { candidates: ["tx_1"], payments: [{ transaction_id: "tx_1", amount: "10.00" }] }), /another fund/)
+    await require("node:assert/strict").rejects(() => setEncryptedFundPayments(deps(pay.authority), "fund_e", { candidates: ["tx_4"], payments: [{ transaction_id: "tx_4", amount: "30.00" }] }), /Savings/)
+    await require("node:assert/strict").rejects(() => setEncryptedFundPayments(deps(pay.authority), "fund_e", { candidates: ["tx_2"], payments: [{ transaction_id: "tx_2", amount: "0" }] }), /above zero/)
+    await require("node:assert/strict").rejects(() => setEncryptedFundPayments(deps(pay.authority), "fund_x", { candidates: ["tx_2"], payments: [{ transaction_id: "tx_2", amount: "5.00" }] }), /active fund/)
+    assert(commits === 2, "refused payments write nothing")
+    // Unpicking from another fund's sheet leaves this fund's withdrawal alone.
+    await setEncryptedFundPayments(deps(pay.authority), "fund_o", { candidates: ["tx_1"], payments: [] })
+    assert(outFor("tx_1").length === 1, "a fund only unlinks its own withdrawals")
+    // Delete: "the money is gone" keeps a fund-only entry; "returned" voids it.
+    const goneEntry = outFor("tx_1")[0].envelope.record_id
+    await deleteEncryptedTransaction(deps(pay.authority), await uiTransaction(pay.authority, pay.records.get("tx_1")), "gone")
+    const gone = pay.records.get(goneEntry).data
+    assert(gone.is_voided !== true && gone.source_type === "manual" && gone.source_transaction_id === null && gone.amount_cents === 10000 && gone.note === "Trip tx_1", "\"No, the money is gone\" keeps the withdrawal without the purchase")
+    const returnedEntry = outFor("tx_3")[0].envelope.record_id
+    await deleteEncryptedTransaction(deps(pay.authority), await uiTransaction(pay.authority, pay.records.get("tx_3")), "returned")
+    assert(pay.records.get(returnedEntry).data.is_voided === true, "\"Yes\" voids the withdrawal so the money is back in the fund")
   }
 
   console.log("Encrypted authority operation tests passed")

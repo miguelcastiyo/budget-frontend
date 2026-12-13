@@ -192,6 +192,17 @@ export interface Transaction {
   created_at: string
   updated_at: string
   is_projected?: boolean
+  /** A fund paid all or part of it: that part stays out of the month's budget. */
+  fund_paid?: TransactionFundPaid | null
+}
+
+export interface TransactionFundPaid {
+  fund_id: string
+  fund_name: string
+  /** What the fund paid; more than the amount when you were paid back. */
+  amount: string
+  /** What the fund paid beyond the amount: money paid back to you. */
+  paid_back: string
 }
 
 export interface CreateTransactionRequest {
@@ -226,6 +237,8 @@ export interface UpdateTransactionRequest {
   card?: { name: string }
   /** Savings only: move the money to this fund, or out of any fund with null. Leave out to keep the current fund. */
   fund_id?: string | null
+  /** Paid from a fund and the amount changed: whether the difference went through the fund ("fund") or not ("elsewhere"). */
+  fund_change?: "fund" | "elsewhere"
 }
 
 export interface TransactionsPage {
@@ -253,9 +266,15 @@ export interface TransactionSummary {
   by_day?: TransactionGroupTotal[]
   by_month?: TransactionGroupTotal[]
   by_category?: TransactionGroupTotal[]
+  /** The same purchases as the budget sees them: less what a fund paid. */
+  budget_total?: string
+  budget_by_category?: TransactionGroupTotal[]
+  /** What funds paid for the matches, and for how many. */
+  fund_paid_total?: string
+  fund_paid_count?: number
 }
 
-export type TransactionMark = "split" | "note" | "recurring" | "imported"
+export type TransactionMark = "split" | "note" | "recurring" | "imported" | "fund"
 
 export interface TransactionFilters {
   date_from?: string
@@ -405,6 +424,9 @@ export interface FundEntry {
   updated_at: string
   /** Description of the linked transaction, when there is one. */
   transaction_expense?: string | null
+  transaction_date?: string | null
+  /** The linked purchase's context: withdrawals that share one show as one row. */
+  transaction_context?: { id: string; name: string } | null
 }
 
 export interface FundDetail extends Fund {
@@ -588,6 +610,8 @@ export interface FundCloseoutSummaryResponse {
 export interface MonthOverviewResponse {
   month: string
   budget: MonthOverviewBudget
+  /** Purchases this month that funds paid for, left out of the budget. */
+  fund_paid?: { total: string; count: number }
   summary: MonthOverviewSummary
   month_progress: MonthOverviewMonthProgress
   categories: MonthOverviewCategoryItem[]

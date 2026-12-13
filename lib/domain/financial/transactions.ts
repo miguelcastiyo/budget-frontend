@@ -1,3 +1,4 @@
+import { budgetRecords } from "./fund-paid"
 import { dateOnly } from "./clock"
 import { FinancialDomainError } from "./errors"
 import { formatMoneyCents, parseMoneyCents } from "./money"
@@ -54,12 +55,13 @@ export function visibleTransactions(records: TransactionRecord[]): TransactionRe
 }
 
 /** Marks a transaction can carry. A filter on several marks keeps a transaction with any of them. */
-export type TransactionMark = "split" | "note" | "recurring" | "imported"
+export type TransactionMark = "split" | "note" | "recurring" | "imported" | "fund"
 
 export function hasMark(record: TransactionRecord, mark: TransactionMark): boolean {
   if (mark === "split") return record.isSplit
   if (mark === "note") return Boolean(record.notes?.trim())
   if (mark === "recurring") return record.source === "recurring" || Boolean(record.recurringExpenseId)
+  if (mark === "fund") return (record.fundPaidCents ?? 0) > 0
   return record.source === "import"
 }
 
@@ -100,9 +102,12 @@ function groupTotals(records: TransactionRecord[], keyOf: (record: TransactionRe
 export function transactionSummary(records: TransactionRecord[], filter: TransactionFilter) {
   const filtered = filterTransactions(records, filter); const total = filtered.reduce((sum, record) => sum + record.amountCents, 0)
   const firstDate = filtered.reduce<string | null>((oldest, record) => oldest === null || record.date < oldest ? record.date : oldest, null)
+  const budget = budgetRecords(filtered)
   return {
     totalSpent: formatMoneyCents(total), count: filtered.length, avgTransaction: formatMoneyCents(filtered.length ? Math.round(total / filtered.length) : 0), splitCount: filtered.filter((record) => record.isSplit).length,
     firstDate, byDay: groupTotals(filtered, (record) => record.date), byMonth: groupTotals(filtered, (record) => record.date.slice(0, 7)), byCategory: groupTotals(filtered, (record) => record.category),
+    budgetTotal: formatMoneyCents(budget.reduce((sum, record) => sum + record.amountCents, 0)), budgetByCategory: groupTotals(budget, (record) => record.category),
+    fundPaidTotal: formatMoneyCents(filtered.reduce((sum, record) => sum + Math.min(record.fundPaidCents ?? 0, record.amountCents), 0)), fundPaidCount: filtered.filter((record) => (record.fundPaidCents ?? 0) > 0).length,
   }
 }
 

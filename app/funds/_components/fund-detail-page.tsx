@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ChevronLeft, Link2, Minus, MoreHorizontal, Pencil, Plus, RotateCcw, Archive, Trash2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, Link2, Minus, MoreHorizontal, Pencil, Plus, RotateCcw, Archive, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -14,7 +14,7 @@ import type { FundDetail, FundEntry } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { useSavingsPlan } from "@/lib/savings-plan"
 import { cn } from "@/lib/utils"
-import { addedInMonth, cents, entryView, fundRowView, fundSummary, money, monthName, sortEntries } from "../_lib/fund-copy"
+import { activityRows, addedInMonth, cents, entryView, fundRowView, fundSummary, money, monthName } from "../_lib/fund-copy"
 import { canEditEntry, type EntryActionMode, type EntryIntent } from "../_lib/fund-view"
 import { handleArchiveRestore, handleDeleteEntry } from "../_lib/fund-actions"
 import { FundDialog } from "./fund-dialog"
@@ -173,7 +173,22 @@ export function FundDetailPage() {
             <p className="py-4 text-sm text-muted-foreground">No activity yet. Add money to get started.</p>
           ) : (
             <ul>
-              {sortEntries(entries).map((entry) => {
+              {activityRows(entries).map((item) => {
+                if (item.kind === "context") {
+                  return (
+                    <li key={item.key} className="border-b border-border/60 last:border-b-0">
+                      <Link href={item.href} className="flex min-h-14 items-center justify-between gap-2 py-2" data-testid="fund-context-row">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[15px] font-medium">{item.title}</p>
+                          <p className="text-xs text-muted-foreground">{item.meta}</p>
+                        </div>
+                        <span className="shrink-0 text-[15px] font-semibold tabular-nums">−{money(Math.abs(item.amountCents))}</span>
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  )
+                }
+                const entry = item.entry
                 const row = entryView(entry)
                 return (
                   <li key={entry.id} className="flex min-h-14 items-center justify-between gap-2 border-b border-border/60 py-2 last:border-b-0">

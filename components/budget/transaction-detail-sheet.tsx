@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button"
 import { formatCurrency, formatCategory, getCategoryColorClass } from "@/lib/formatters"
 import { getTagIcon } from "@/lib/tag-icons"
 import type { Card, Tag, Transaction } from "@/lib/domain/financial/app-types"
-import { ChevronRight, Pencil, Trash2, X } from "lucide-react"
+import { ChevronRight, Pencil, PiggyBank, Trash2, X } from "lucide-react"
+import type { FundDelete } from "@/lib/domain/financial/fund-paid"
 import { formatDateValue } from "@/lib/date-filters"
 import { cn } from "@/lib/utils"
 
@@ -17,7 +18,8 @@ interface TransactionDetailSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onEdit?: (transaction: Transaction) => void
-  onDelete: (transactionId: string) => void
+  /** For a purchase a fund paid, whether the money came back to the fund. */
+  onDelete: (transactionId: string, fundDelete?: FundDelete) => void
   isDeleting?: boolean
   /** Tag and Card link to those filters when these are given. */
   onFilterTag?: (tag: Tag) => void
@@ -68,6 +70,7 @@ export function TransactionDetailSheet({
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   // The id of the transaction whose delete is being confirmed, so the confirm step never carries over to another one.
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null)
+  const [fundDelete, setFundDelete] = useState<FundDelete>("returned")
 
   const handleOpenChange = (next: boolean) => {
     if (!next) setConfirmingDeleteId(null)
@@ -79,8 +82,9 @@ export function TransactionDetailSheet({
   const TagIcon = getTagIcon(transaction.tag.name, transaction.tag.icon_key)
   const isRecurring = Boolean(transaction.recurring_expense_id) || transaction.source === "recurring"
 
+  const fundPaid = transaction.fund_paid ?? null
   const handleDelete = () => {
-    onDelete(transaction.id)
+    onDelete(transaction.id, fundPaid ? fundDelete : undefined)
     handleOpenChange(false)
   }
 
@@ -124,6 +128,8 @@ export function TransactionDetailSheet({
             {transaction.source === "import" && <Field label="Added">Imported</Field>}
           </div>
 
+          {fundPaid && <FundPaidCard transaction={transaction} />}
+
           {transaction.notes && (
             <div className="rounded-2xl border border-border/70 bg-card px-4 py-3">
               <p className="text-[13px] font-semibold text-muted-foreground">Note</p>
@@ -152,8 +158,17 @@ export function TransactionDetailSheet({
             <div role="group" aria-label="Confirm delete" className="space-y-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
               <div>
                 <p className="font-medium">Delete this transaction?</p>
-                <p className="mt-1 text-sm text-muted-foreground">This permanently deletes it and cannot be undone.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {fundPaid ? `${fundPaid.fund_name} paid ${formatCurrency(fundPaid.amount)} for it. Did that money come back?` : "This permanently deletes it and cannot be undone."}
+                </p>
               </div>
+              {fundPaid && (
+                <fieldset className="grid gap-2">
+                  <legend className="sr-only">Did the money come back?</legend>
+                  <DeleteChoice checked={fundDelete === "returned"} onSelect={() => setFundDelete("returned")} label="Yes, or I logged it by mistake" body={`A refund to the account, or a purchase that never happened. ${fundPaid.fund_name} gets the money back.`} />
+                  <DeleteChoice checked={fundDelete === "gone"} onSelect={() => setFundDelete("gone")} label="No, the money is gone" body={`${fundPaid.fund_name} keeps the withdrawal, so it still matches your bank.`} />
+                </fieldset>
+              )}
               <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
                 <Button type="button" variant="ghost" className="h-12 rounded-xl px-4" disabled={isDeleting} onClick={() => setConfirmingDeleteId(null)}>
                   Cancel
@@ -168,7 +183,7 @@ export function TransactionDetailSheet({
               <Button
                 variant="outline"
                 className="h-12 flex-1 rounded-full bg-card text-base font-semibold text-destructive hover:text-destructive"
-                onClick={() => setConfirmingDeleteId(transaction.id)}
+                onClick={() => { setFundDelete("returned"); setConfirmingDeleteId(transaction.id) }}
               >
                 <Trash2 className="mr-1 size-[18px]" />
                 Delete
@@ -185,5 +200,38 @@ export function TransactionDetailSheet({
         </div>
       </div>
     </ResponsiveDialogFrame>
+  )
+}
+
+/** What the fund paid for a purchase, and how much of it reached the budget. */
+function FundPaidCard({ transaction }: { transaction: Transaction }) {
+  const fundPaid = transaction.fund_paid!
+  const paid = Number(fundPaid.amount)
+  const amount = Number(transaction.amount)
+  const paidBack = Number(fundPaid.paid_back)
+  const inBudget = Math.max(amount - paid, 0)
+  return (
+    <section aria-label={`Paid from ${fundPaid.fund_name}`} className="rounded-2xl border border-border/70 bg-card px-4 pt-3" data-testid="transaction-fund-paid">
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-savings"><PiggyBank className="size-3.5" aria-hidden="true" />Paid from {fundPaid.fund_name}</p>
+      <div className="divide-y divide-border/70">
+        <Field label="The fund paid">{formatCurrency(fundPaid.amount)}</Field>
+        {inBudget > 0 && <Field label="In the budget">{formatCurrency(inBudget.toFixed(2))}</Field>}
+        {paidBack > 0 && <Field label="Your share">{formatCurrency(transaction.amount)}</Field>}
+        {paidBack > 0 && <Field label="Paid back to you">{formatCurrency(fundPaid.paid_back)}</Field>}
+      </div>
+      <p className="pb-3 text-xs text-muted-foreground">{inBudget > 0 ? "Only the part the fund didn’t pay counts toward the month’s budget." : "Not in the month’s budget. It still shows in Activity and Insights."}</p>
+    </section>
+  )
+}
+
+function DeleteChoice({ checked, onSelect, label, body }: { checked: boolean; onSelect: () => void; label: string; body: string }) {
+  return (
+    <label className={cn("flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 bg-card px-3 py-2.5", checked && "border-foreground/30")}>
+      <input type="radio" name="fund-delete" checked={checked} onChange={onSelect} className="mt-0.5 size-5 shrink-0 accent-primary" />
+      <span>
+        <span className={cn("block text-[15px]", checked ? "font-semibold" : "font-medium")}>{label}</span>
+        <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">{body}</span>
+      </span>
+    </label>
   )
 }

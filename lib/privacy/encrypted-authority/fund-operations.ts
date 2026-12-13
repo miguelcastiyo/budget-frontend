@@ -278,7 +278,8 @@ function describedEntries(authority: ReturnType<typeof requireEncryptedAuthority
     const closeout = entry.source_closeout_id ? state.closeouts.find((item) => sameReference(String(item.id ?? ""), entry.source_closeout_id!)) : undefined
     const linked = entry.source_transaction_id ? resolveRecord(authority, "transaction", entry.source_transaction_id) : undefined
     const transaction = linked ? state.transactions.find((item) => sameReference(item.id, linked.sourceId)) : undefined
-    return { ...entry, source_month: closeout?.month == null ? null : String(closeout.month).slice(0, 7), transaction_expense: transaction?.expense ?? null }
+    const context = transaction?.contextId ? state.contexts.find((item) => sameReference(item.id, transaction.contextId!)) : undefined
+    return { ...entry, source_month: closeout?.month == null ? null : String(closeout.month).slice(0, 7), transaction_expense: transaction?.expense ?? null, transaction_date: transaction?.date ?? null, transaction_context: context ? { id: context.id, name: context.name } : null }
   })
 }
 
@@ -296,4 +297,51 @@ export async function getEncryptedFundEntries(deps: EncryptedOperationDependenci
   const authority = requireEncryptedAuthority(deps)
   const entries = describedEntries(authority, fundId)
   return { items: entries, page: 1, page_size: entries.length, total_items: entries.length }
+}
+
+export interface FundPaymentsRequest {
+  /** The purchases being decided on (for example every purchase in a context). */
+  candidates: string[]
+  /** What the fund pays for each picked purchase; candidates left out are not paid by this fund. */
+  payments: Array<{ transaction_id: string; amount: string }>
+}
+
+/**
+ * Pay purchases from a fund, in one write: a withdrawal linked to each picked purchase, changed where the
+ * amount differs, and voided for a candidate no longer picked. A purchase another fund already paid, a
+ * Savings transaction and one not logged yet are refused.
+ */
+export async function setEncryptedFundPayments(deps: EncryptedOperationDependencies, fundId: string, input: FundPaymentsRequest): Promise<{ paid: number; totalCents: number }> {
+  const authority = requireEncryptedAuthority(deps)
+  const fund = fundRecord(authority, fundId)
+  if (!fund || (fund.data.status ?? "active") !== "active" || fund.data.is_deleted === true) throw new Error("Choose an active fund.")
+  const picked = new Map(input.payments.map((item) => [item.transaction_id, parseMoneyCents(item.amount)]))
+  const creates: Array<{ id: string; family: string; data: Record<string, unknown> }> = []
+  const updates: typeof creates = []
+  let totalCents = 0
+  for (const id of new Set([...input.candidates, ...picked.keys()])) {
+    const record = resolveRecord(authority, "transaction", id)
+    if (!record || record.family !== "transaction" || record.data.is_deleted === true) throw new Error("A picked purchase is no longer there. Refresh and try again.")
+    const links = activeLinks(authority, record)
+    if (links.length > 1) throw new Error("This purchase has conflicting fund links. Synchronize and resolve the conflict first.")
+    const link = links[0]
+    const cents = picked.get(id)
+    if (cents === undefined) {
+      // No longer picked: take this fund's withdrawal off it.
+      if (link && String(link.data.fund_id ?? "") === fundId && link.data.direction === "out") updates.push({ id: link.envelope.record_id, family: link.family, data: { ...link.data, is_voided: true, void_reason: "unpicked" } })
+      continue
+    }
+    if (record.data.category === "savings") throw new Error("Savings transactions can’t be paid from a fund.")
+    if (!Number.isSafeInteger(cents) || cents <= 0) throw new Error("Each purchase needs an amount above zero.")
+    if (link && (String(link.data.fund_id ?? "") !== fundId || link.data.direction !== "out")) throw new Error(`${String(record.data.expense ?? "A purchase")} is already linked to another fund.`)
+    totalCents += cents
+    if (link) {
+      if (Number(link.data.amount_cents ?? 0) !== cents) updates.push({ id: link.envelope.record_id, family: link.family, data: { ...link.data, amount_cents: cents } })
+      continue
+    }
+    const entryId = createEncryptedRecordId()
+    creates.push({ id: entryId, family: "fund_ledger_entry", data: { id: entryId, fund_id: fundId, entry_date: String(record.data.date ?? getLocalDateKey()), entry_type: "withdrawal", direction: "out", amount_cents: cents, source_type: "transaction", source_transaction_id: record.envelope.record_id, source_closeout_id: null, note: record.data.notes ?? null, is_voided: false, is_deleted: false } })
+  }
+  if (creates.length || updates.length) await authority.commitSourceDiff({ creates, updates, tombstones: [] })
+  return { paid: picked.size, totalCents }
 }

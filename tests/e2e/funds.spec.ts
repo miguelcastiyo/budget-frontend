@@ -118,7 +118,7 @@ test("Funds list: empty state, goals and open-ended funds, archive and restore",
   await expect(page.getByRole("link", { name: /^Archived/ })).toHaveCount(0)
 })
 
-test("Fund page: add and use money, counted in the budget or fund only, and edit and delete entries", async ({ page }) => {
+test("Fund page: add and use money, logged in the budget or fund only, and edit and delete entries", async ({ page }) => {
   test.setTimeout(150000)
   await start(page)
   await addSavingsTransaction(page, "Paycheck savings", "120.00", "Rainy day")
@@ -165,17 +165,17 @@ test("Fund page: add and use money, counted in the budget or fund only, and edit
   await expect(dialog).toHaveCount(0)
   await expect(row("Paycheck savings")).toContainText("+$120")
 
-  // Use money, counted as spending (the default).
+  // Use money, logged as a purchase (the default): it stays out of the month's budget.
   await page.getByRole("button", { name: "Use money" }).click()
   dialog = page.getByRole("dialog", { name: "Use money" })
   await dialog.getByLabel("Amount to use").fill("40.00")
   await dialog.getByLabel("What was it for?").fill("Vet bill")
   await dialog.getByRole("radiogroup", { name: "Tag" }).getByRole("radio", { name: "Rainy day" }).click()
-  await expect(dialog).toContainText("Logs $40 as a Needs transaction, marked “paid from Emergency fund”.")
+  await expect(dialog).toContainText("Logs $40 as a Needs purchase, marked “paid from Emergency fund”. It shows in Activity and Insights, not in December’s budget.")
   await dialog.getByRole("button", { name: "Use $40" }).click()
   await expect(dialog).toHaveCount(0)
   await expect(row("Vet bill")).toContainText("−$40")
-  await expect(row("Vet bill")).toContainText("counted as spending")
+  await expect(row("Vet bill")).toContainText("not in the budget")
 
   // Use money, fund only.
   await page.getByRole("button", { name: "Use money" }).click()

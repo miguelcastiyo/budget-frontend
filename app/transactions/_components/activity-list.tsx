@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, FileDown, FileText, Repeat, Split } from "lucide-react"
+import { Check, FileDown, FileText, PiggyBank, Repeat, Split } from "lucide-react"
 import { formatCurrency, getCategoryColorClass } from "@/lib/formatters"
 import { getTagIcon } from "@/lib/tag-icons"
 import { dayLabel, groupTotal, monthName, shortDate } from "@/lib/domain/financial/activity"
@@ -12,6 +12,7 @@ const MARK_ICONS: Record<TransactionMark, { icon: typeof Repeat; label: string }
   split: { icon: Split, label: "Split" },
   note: { icon: FileText, label: "Has a note" },
   imported: { icon: FileDown, label: "Imported" },
+  fund: { icon: PiggyBank, label: "Paid from a fund" },
 }
 
 export function transactionMarks(transaction: Transaction): TransactionMark[] {
@@ -20,10 +21,11 @@ export function transactionMarks(transaction: Transaction): TransactionMark[] {
   if (transaction.is_split) marks.push("split")
   if (transaction.notes?.trim()) marks.push("note")
   if (transaction.source === "import") marks.push("imported")
+  if (transaction.fund_paid) marks.push("fund")
   return marks
 }
 
-/** Small icons for recurring, split, note and imported, each with a name for screen readers. */
+/** Small icons for recurring, split, note, imported and paid from a fund, each with a name for screen readers. */
 export function TransactionMarks({ transaction }: { transaction: Transaction }) {
   return (
     <>

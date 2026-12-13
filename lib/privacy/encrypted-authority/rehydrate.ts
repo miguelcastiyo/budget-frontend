@@ -5,6 +5,7 @@ import { parseMoneyCents } from "../../domain/financial/money"
 import type { DecryptedFinancialRecord } from "./record-store"
 import type { RecordDataByFamily } from "../encrypted-records/record-types"
 import { canonicalRecordFamily } from "../encrypted-records/adapters"
+import { applyFundWithdrawals } from "../../domain/financial/fund-paid"
 
 export interface RehydratedFinancialState extends FinancialState {
   pendingTransactions: PendingTransaction[]
@@ -78,6 +79,8 @@ function budget(record: DecryptedFinancialRecord): BudgetSettingsRecord {
 
 export function rehydrateFinancialState(records: Iterable<DecryptedFinancialRecord>): RehydratedFinancialState {
   const state: RehydratedFinancialState = { transactions: [], pendingTransactions: [], tags: [], contexts: [], cards: [], budgets: [], recurringRules: [], recurringOccurrences: [], funds: [], fundLedgerEntries: [], savingsPlans: [], closeouts: [], closeoutAllocations: [], importRuns: [] }
+  // Every id a transaction can be referred to by: fund withdrawals name it by record id or source id.
+  const transactionIds = new Map<string, TransactionRecord>()
   for (const record of records) {
     const family = canonicalRecordFamily(record.family)
     try {
@@ -91,7 +94,12 @@ export function rehydrateFinancialState(records: Iterable<DecryptedFinancialReco
           state.pendingTransactions.push(pending)
           break
         }
-        case "transaction": state.transactions.push(transaction(record)); break
+        case "transaction": {
+          const item = transaction(record)
+          state.transactions.push(item)
+          for (const id of [record.envelope.record_id, record.sourceId, record.data.id]) if (id != null && id !== "") transactionIds.set(String(id), item)
+          break
+        }
         case "taxonomy_tag": state.tags.push(taxonomy(record)); break
         case "taxonomy_context": state.contexts.push(taxonomy(record)); break
         case "taxonomy_card": state.cards.push(taxonomy(record)); break
@@ -130,5 +138,7 @@ export function rehydrateFinancialState(records: Iterable<DecryptedFinancialReco
       if (amountCents > 0) item.amountCents = amountCents
     }
   }
+  // What each purchase's fund paid: the withdrawals linked to it.
+  applyFundWithdrawals(state.fundLedgerEntries as Array<Record<string, unknown>>, (id) => transactionIds.get(id))
   return state
 }

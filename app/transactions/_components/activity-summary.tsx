@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { ChevronRight } from "lucide-react"
+import type { ReactNode } from "react"
+import { ChevronRight, PiggyBank } from "lucide-react"
 import { formatCurrency } from "@/lib/formatters"
 import { countLabel, type PartRow } from "@/lib/domain/financial/activity"
 import type { Category } from "@/lib/domain/financial/app-types"
@@ -45,7 +46,7 @@ export function MonthSummaryCard({ title, total, count, parts, onPart }: { title
 }
 
 /** With a filter on: the total for what you picked, its share of the part, and a way to compare in Insights. */
-export function FilteredSummaryCard({ title, total, line, onClear }: { title: string; total: string; line: string; onClear: () => void }) {
+export function FilteredSummaryCard({ title, total, line, onClear, children }: { title: string; total: string; line: string; onClear: () => void; children?: ReactNode }) {
   return (
     <section aria-label="Matching" className="rounded-2xl border border-border/70 bg-card px-4 py-3.5" data-testid="activity-filtered-summary">
       <div className="flex items-baseline justify-between gap-3">
@@ -54,10 +55,57 @@ export function FilteredSummaryCard({ title, total, line, onClear }: { title: st
       </div>
       <p className="mt-0.5 text-[28px] font-bold leading-8 tabular-nums">{formatCurrency(total)}</p>
       <p className="mt-1 text-[13px] text-muted-foreground">{line}</p>
+      {children}
       <Link href="/insights" className="mt-2.5 flex min-h-8 items-center justify-between border-t border-border/70 pt-2.5 text-[13px] font-semibold">
         How this compares in Insights
         <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
       </Link>
     </section>
+  )
+}
+
+/** The month's purchases funds paid for: they are spending, but not on this month's budget. */
+export function FundPaidRow({ total, count, monthWord, onSelect }: { total: string; count: number; monthWord: string; onSelect: () => void }) {
+  return (
+    <button type="button" onClick={onSelect} aria-label="Paid from funds" className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl border border-border/70 bg-card px-3 py-2.5 text-left" data-testid="activity-fund-paid">
+      <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-secondary/70 text-muted-foreground"><PiggyBank className="size-[17px]" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold">Paid from funds</span>
+        <span className="block text-xs text-muted-foreground">{count} {count === 1 ? "purchase" : "purchases"} · not in {monthWord}’s budget</span>
+      </span>
+      <span className="text-[15px] font-semibold tabular-nums">{formatCurrency(total)}</span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </button>
+  )
+}
+
+/** On one context's summary: what funds paid and what reached the budget, and the way to change it. */
+export function ContextFundBlock({ total, fundPaidTotal, fundPaidCount, fundName, onPay }: { total: string; fundPaidTotal: string; fundPaidCount: number; fundName: string | null; onPay: () => void }) {
+  const paid = Number(fundPaidTotal)
+  if (!(paid > 0)) {
+    return (
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/70 pt-3">
+        <span className="text-[13px] leading-[18px] text-muted-foreground">All of it counts toward your budget</span>
+        <button type="button" onClick={onPay} className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-secondary px-3.5 text-sm font-semibold">
+          <PiggyBank className="size-4" aria-hidden="true" />Pay from a fund
+        </button>
+      </div>
+    )
+  }
+  const budget = Math.max(Number(total) - paid, 0)
+  const share = Number(total) > 0 ? Math.min((paid / Number(total)) * 100, 100) : 0
+  return (
+    <div className="mt-3 grid gap-2 border-t border-border/70 pt-3" data-testid="activity-context-fund">
+      <div aria-hidden="true" className="flex h-2 gap-[3px] overflow-hidden rounded-full bg-muted">
+        <span className="bg-savings" style={{ width: `${share}%` }} />
+        <span className="flex-1 bg-wants" />
+      </div>
+      <div className="flex justify-between text-[13px]"><span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-[2px] bg-savings" />Paid from {fundName ?? "funds"}</span><span className="font-semibold tabular-nums">{formatCurrency(fundPaidTotal)}</span></div>
+      <div className="flex justify-between text-[13px]"><span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-[2px] bg-wants" />In your budget</span><span className="font-semibold tabular-nums">{formatCurrency(budget.toFixed(2))}</span></div>
+      <button type="button" onClick={onPay} className="flex min-h-8 cursor-pointer items-center justify-between text-left text-[13px] font-semibold">
+        {fundPaidCount} paid from {fundName ?? "funds"} · Change
+        <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+      </button>
+    </div>
   )
 }

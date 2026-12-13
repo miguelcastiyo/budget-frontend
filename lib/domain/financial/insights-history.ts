@@ -2,6 +2,7 @@ import { monthDateRange } from "./clock"
 import { addMonths, insightRecords, insightsReview, spendingOf, usualWindows } from "./insights-review"
 import { filterTransactions } from "./transactions"
 import type { TransactionRecord } from "./types"
+import { budgetRecords } from "./fund-paid"
 
 // Insights beyond one window: spending by month, one tag over time, repeated
 // charges that look like subscriptions, and spending grouped by trip or card.
@@ -21,12 +22,12 @@ const sameTag = (record: TransactionRecord, tagId: string | null) => (record.tag
 
 export interface MonthSpending { month: string; needsCents: number; wantsCents: number; inProgress: boolean }
 
-/** Spending per month, split into Needs and Wants. Months after today's month are left out. */
+/** Spending per month against the budget, split into Needs and Wants: purchases count less what a fund paid. Months after today's month are left out. */
 export function spendingByMonth(input: { transactions: TransactionRecord[]; projectedRecurring: TransactionRecord[]; months: string[]; today: string }): MonthSpending[] {
   const currentMonth = input.today.slice(0, 7)
   return input.months.filter((month) => month <= currentMonth).map((month) => {
     const range = monthDateRange(month)
-    const spending = spendingOf(insightRecords(input.transactions, input.projectedRecurring, range.from, range.to), month === currentMonth ? input.today : range.to)
+    const spending = budgetRecords(spendingOf(insightRecords(input.transactions, input.projectedRecurring, range.from, range.to), month === currentMonth ? input.today : range.to))
     return {
       month,
       needsCents: sum(spending.filter((item) => item.category === "needs")),

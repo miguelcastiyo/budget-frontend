@@ -103,10 +103,48 @@ export function entryView(entry: FundEntry): EntryView {
   }
   if (entry.source_type === "transaction") {
     const title = entry.transaction_expense?.trim() || note || (sign > 0 ? "Savings transaction" : "Paid from this fund")
-    return { title, meta: meta(sign > 0 ? "Savings transaction" : "counted as spending"), amountCents, linked: true }
+    return { title, meta: meta(sign > 0 ? "Savings transaction" : "not in the budget"), amountCents, linked: true }
   }
   if (entry.entry_type === "adjustment" || entry.source_type === "correction") return { title: note || "Correction", meta: date, amountCents, linked: false }
   return { title: note || (sign > 0 ? "Added money" : "Used money"), meta: meta("fund only"), amountCents, linked: false }
+}
+
+export type ActivityRow =
+  | { kind: "entry"; entry: FundEntry }
+  | { kind: "context"; key: string; title: string; meta: string; amountCents: number; href: string }
+
+/**
+ * The fund's activity, newest first, with purchases it paid that share a context folded into one row
+ * ("Japan 2026 · 18 purchases"), placed where its newest purchase would be.
+ */
+export function activityRows(entries: FundEntry[]): ActivityRow[] {
+  const sorted = sortEntries(entries)
+  const groups = new Map<string, FundEntry[]>()
+  for (const entry of sorted) {
+    const context = entry.direction === "out" && entry.source_type === "transaction" ? entry.transaction_context : null
+    if (context) groups.set(context.id, [...(groups.get(context.id) ?? []), entry])
+  }
+  const rows: ActivityRow[] = []
+  const placed = new Set<string>()
+  for (const entry of sorted) {
+    const context = entry.direction === "out" && entry.source_type === "transaction" ? entry.transaction_context : null
+    const group = context ? groups.get(context.id) ?? [] : []
+    if (!context || group.length < 2) { rows.push({ kind: "entry", entry }); continue }
+    if (placed.has(context.id)) continue
+    placed.add(context.id)
+    const dates = group.map((item) => item.transaction_date || item.entry_date).filter(Boolean).sort()
+    const span = dates.length === 0 ? "" : dates[0] === dates[dates.length - 1] ? dayLabel(dates[0]) : `${dayLabel(dates[0])} – ${dayLabel(dates[dates.length - 1])}`
+    const total = group.reduce((sum, item) => sum + cents(item.amount), 0)
+    rows.push({
+      kind: "context",
+      key: `context:${context.id}`,
+      title: context.name,
+      meta: [span, `${group.length} purchases`, "not in the budget"].filter(Boolean).join(" · "),
+      amountCents: -total,
+      href: `/transactions?context_id=${encodeURIComponent(context.id)}&when=all`,
+    })
+  }
+  return rows
 }
 
 /** Newest first; same-day entries keep their recorded order. */

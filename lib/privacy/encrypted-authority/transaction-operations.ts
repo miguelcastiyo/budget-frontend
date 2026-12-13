@@ -6,6 +6,7 @@ import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { transactionData, resolveTransactionRecord, requireEncryptedAuthority, uiTransaction, type EncryptedOperationDependencies } from "./authority-adapters"
 import { updateEncryptedRecurringTransaction } from "./recurring-commands"
 import { transactionSuggestionsFromState } from "@/lib/domain/financial/view-models"
+import { withdrawalAfterChange, type FundChange, type FundDelete } from "@/lib/domain/financial/fund-paid"
 
 function currentTransactionRecord(current: Transaction, deps: EncryptedOperationDependencies) {
   const authority = requireEncryptedAuthority(deps)
@@ -21,15 +22,27 @@ function linkedFundEntry(authority: ReturnType<typeof requireEncryptedAuthority>
   return linked[0]
 }
 
-function linkedEntryChange(authority: ReturnType<typeof requireEncryptedAuthority>, record: ReturnType<typeof currentTransactionRecord>["record"], nextData: Record<string, unknown>) {
+function linkedEntryChange(authority: ReturnType<typeof requireEncryptedAuthority>, record: ReturnType<typeof currentTransactionRecord>["record"], nextData: Record<string, unknown>, fundChange?: FundChange) {
   const entry = linkedFundEntry(authority, record)
   if (!entry) return null
+  const note = (entry.data.note ?? null) === (record.data.notes ?? null) ? nextData.notes ?? null : entry.data.note
+  const previous = { id: entry.envelope.record_id, family: entry.family, data: entry.data }
   // Money added to a fund is a Savings transaction; money used from a fund is spending.
   if (entry.data.direction === "out") {
     if (nextData.category === "savings") throw new Error("Spending paid from a fund must stay in Needs or Wants.")
-  } else if (nextData.category !== "savings") throw new Error("A transaction linked to a fund must remain in Savings.")
-  const data = { ...entry.data, entry_date: nextData.date, amount_cents: nextData.amount_cents, note: (entry.data.note ?? null) === (record.data.notes ?? null) ? nextData.notes ?? null : entry.data.note }
-  return { previous: { id: entry.envelope.record_id, family: entry.family, data: entry.data }, next: { id: entry.envelope.record_id, family: entry.family, data } }
+    // What the fund paid only changes when the person says the difference went through the fund.
+    const oldCents = Number(record.data.amount_cents ?? 0)
+    const newCents = Number(nextData.amount_cents ?? 0)
+    let paid = Number(entry.data.amount_cents ?? 0)
+    if (oldCents !== newCents) {
+      if (!fundChange) throw new Error("FUND_CHANGE_REQUIRED")
+      paid = withdrawalAfterChange(paid, oldCents, newCents, fundChange)
+    }
+    if (paid <= 0) return { previous, next: { ...previous, data: { ...entry.data, is_voided: true, void_reason: "returned_to_fund" } } }
+    return { previous, next: { ...previous, data: { ...entry.data, entry_date: nextData.date, amount_cents: paid, note } } }
+  }
+  if (nextData.category !== "savings") throw new Error("A transaction linked to a fund must remain in Savings.")
+  return { previous, next: { ...previous, data: { ...entry.data, entry_date: nextData.date, amount_cents: nextData.amount_cents, note } } }
 }
 
 export function activeFundRecord(authority: ReturnType<typeof requireEncryptedAuthority>, fundId: string) {
@@ -125,7 +138,7 @@ export async function updateEncryptedTransaction(deps: EncryptedOperationDepende
   const recordId = record.envelope.record_id
   const nextData = { ...record.data, ...transactionData(next) }
   const spending = linkedFundEntry(authority, record)?.data.direction === "out"
-  const linked = input.fund_id !== undefined && !spending ? fundLinkChange(authority, record, nextData, input.fund_id) : linkedEntryChange(authority, record, nextData)
+  const linked = input.fund_id !== undefined && !spending ? fundLinkChange(authority, record, nextData, input.fund_id) : linkedEntryChange(authority, record, nextData, input.fund_change)
   await authority.commitSourceDiff(transactionFundDiff(transactionFundState({ id: recordId, family: "transaction", data: record.data }, linked?.previous), transactionFundState({ id: recordId, family: "transaction", data: nextData }, linked?.next)))
   const saved = authority.store.get(recordId)
   if (!saved) throw new Error("ENCRYPTED_AUTHORITY_STATE_INVALID")
@@ -154,14 +167,23 @@ export function prepareTransactionDeletion(deps: EncryptedOperationDependencies,
   )
 }
 
-export async function deleteEncryptedTransaction(deps: EncryptedOperationDependencies, current: Transaction): Promise<void> {
+/**
+ * Deletes a transaction. A fund entry linked to it is voided, so the money is back in the fund ("returned",
+ * the default). For spending a fund paid, "gone" keeps the withdrawal as a fund-only entry instead, so the
+ * fund still matches the bank.
+ */
+export async function deleteEncryptedTransaction(deps: EncryptedOperationDependencies, current: Transaction, fundDelete: FundDelete = "returned"): Promise<void> {
   const authority = requireEncryptedAuthority(deps)
   const { record } = currentTransactionRecord(current, deps)
   const linked = linkedFundEntry(authority, record)
   const diff = prepareTransactionDeletion(deps, current)
   if (linked) {
     diff.tombstones = diff.tombstones.filter((item) => item.id !== linked.envelope.record_id)
-    diff.updates.push({ id: linked.envelope.record_id, family: linked.family, data: { ...linked.data, is_voided: true, void_reason: "transaction_deleted" } })
+    const keep = fundDelete === "gone" && linked.data.direction === "out"
+    const data = keep
+      ? { ...linked.data, source_type: "manual", source_transaction_id: null, note: String(linked.data.note ?? "").trim() || String(record.data.expense ?? "").trim() || null }
+      : { ...linked.data, is_voided: true, void_reason: "transaction_deleted" }
+    diff.updates.push({ id: linked.envelope.record_id, family: linked.family, data })
   }
   await authority.commitSourceDiff(diff)
 }

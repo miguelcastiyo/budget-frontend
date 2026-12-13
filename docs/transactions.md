@@ -1,7 +1,7 @@
 # Activity (transactions)
 
 Status: Current
-Last reviewed: 2026-12-12
+Last reviewed: 2026-12-13
 
 `/transactions` (named **Activity** in the nav) lists what was spent, one month at a time, with search, one filter sheet and a detail sheet for each transaction. Adding and editing go through the shared transaction sheet (`useTransactionSheet`); Activity only lists, filters and deletes.
 
@@ -9,7 +9,7 @@ Last reviewed: 2026-12-12
 
 - **Month view**: the default. The viewed month, no filters, no search.
 - **Coming up**: recurring bills due in the viewed month that are not logged yet ("projected" items, `is_projected`).
-- **Marks**: split, has a note, recurring and imported. They show as small icons on a row and can be filtered on.
+- **Marks**: split, has a note, recurring, imported and paid from a fund. They show as small icons on a row and can be filtered on.
 
 ## Opening the page
 
@@ -33,8 +33,8 @@ One column on every screen size (`max-w-lg`, `lg:max-w-2xl`). From the top:
 3. **Search in** (only while searching the month): the month or **All time**. All time is the default, so search is the one place that crosses months. Another When keeps its own range while searching.
 4. **Filter chips**: **Filters** (with how many are on, named "Filters, 2 on") opens the sheet; one chip for each filter that is on removes it ("Remove Dining out"); then quick Needs, Wants and Savings chips for the parts not picked.
 5. **Summary**, one of:
-   - Month view: "Spent in December", the count, the total, a bar split by part, and Needs, Wants and Savings with what was logged and "of $1,400" (the part's budget with any rollover, from `getMonthOverview`; left out without a plan). A part filters to itself ("Show Wants only").
-   - With a filter on: the narrowest filter and the range ("Dining out in December"), the total, "6 transactions · 39% of Wants this month" (the share shows for the month, when everything that matched is in one part), **Clear**, and "How this compares in Insights".
+   - Month view: "Spent in December", the count, the total, a bar split by part, and Needs, Wants and Savings with what was logged and "of $1,400" (the part's budget with any rollover, from `getMonthOverview`; left out without a plan). A part filters to itself ("Show Wants only"). The total and the parts are what reached the budget: each purchase less what a fund paid for it (`budget_total`, `budget_by_category`). When funds paid for any of the month's purchases, a **Paid from funds** row follows ("2 purchases · not in December’s budget", the amount); it filters to the "Paid from a fund" mark.
+   - With a filter on: the narrowest filter and the range ("Dining out in December"), the total, "6 transactions · 39% of Wants this month" (the share shows for the month, when everything that matched is in one part), **Clear**, and "How this compares in Insights". Filtered to exactly one context, with no other filter and no search, the card also shows the fund side: "All of it counts toward your budget" with **Pay from a fund**, or what a fund paid and what is in the budget with "N paid from <fund> · Change". See `docs/funds.md` (Paid from a fund).
    - While searching: "23 matches · $412.60" and, across months, "since March 2025 · about $20 a month".
 6. **Review** row (`_components/review-entry-row.tsx`), not while searching.
 7. **Coming up** (month view only): "Coming up this month", the first bills ("Electric, Car payment, Rent and 3 more") and their total. It opens into the bills; one opens the detail, which says it posts on its due date. For a past month it reads "Not logged in [month]".
@@ -54,7 +54,7 @@ Totals by day, month and part come from the page's summary over every match (`tr
 `_components/filter-sheet.tsx`, one sheet on every screen size (a bottom sheet on phones, a dialog on wider screens), titled "Filters":
 
 - **When**: This month (the viewed month), Last 30 days, This year, All time, **Pick dates…** (From and To, and the order: Newest first or Oldest first). Every other range lists newest first.
-- **Category**, **Tag** (most used first; six, then "All N"), **Card**, **Context**, **Marked** (Split, Has a note, Recurring, Imported).
+- **Category**, **Tag** (most used first; six, then "All N"), **Card**, **Context**, **Marked** (Split, Has a note, Recurring, Imported, Paid from a fund).
 - Within a group a transaction matches any choice; groups narrow together.
 - Changes stay in the sheet until its button, which says what you'll get: "Show 6 · $265.30", or "No matches". **Clear all** resets the sheet.
 
@@ -65,8 +65,9 @@ Totals by day, month and part come from the page's summary over every match (`tr
 - The tag tile, the description (the dialog's name), the amount and the full date.
 - Category, Tag, Card, Context, Split. **Tag** and **Card** filter to themselves.
 - **Recurring**: "Logs on the 27th" (or "on the last day"), linking to Recurring. **Added: Imported** for an imported one.
+- **Paid from a fund** card for a purchase a fund paid: what the fund paid, what stays in the budget when it paid only part, and what was paid back to you when the amount was lowered after.
 - The note, then **More like this**: "Dining out · 6 this month · $265.30", filtering to the tag for the month.
-- **Delete** (asks inside the sheet: "Delete this transaction?") and **Edit**. Projected bills have neither.
+- **Delete** (asks inside the sheet: "Delete this transaction?"; for a purchase a fund paid it also asks whether the money came back to the fund) and **Edit**. Editing the amount of a purchase a fund paid asks where the difference went. Projected bills have neither.
 
 ## Select several
 

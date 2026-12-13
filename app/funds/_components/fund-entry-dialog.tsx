@@ -27,7 +27,8 @@ type Prepared = { authority: EncryptedFinancialAuthority; value: PreparedSavings
 /**
  * Add money and Use money for one fund, and editing a fund-only entry.
  * Add money logs a Savings transaction by default ("Count it in <Month>'s budget"); Use money
- * logs the spending by default ("Count it as spending"). Either can be a fund-only entry instead.
+ * logs the purchase by default ("Log it as a purchase"), which stays out of the month's budget because the
+ * fund paid it. Either can be a fund-only entry instead.
  * Writes that touch a transaction go through prepare → remember ids → submit, so an unclear
  * outcome (lost connection) can be retried or confirmed instead of saved twice.
  */
@@ -283,14 +284,14 @@ export function FundEntryDialog({
               <div className="rounded-2xl bg-card p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-3">
                   <Label htmlFor="fund-entry-counted" className="block cursor-pointer">
-                    <span className="block text-[15px] font-semibold">{using ? "Count it as spending" : `Count it in ${monthName(entryMonth)}’s budget`}</span>
+                    <span className="block text-[15px] font-semibold">{using ? "Log it as a purchase" : `Count it in ${monthName(entryMonth)}’s budget`}</span>
                     <span className="mt-0.5 block text-[13px] font-normal leading-[18px] text-muted-foreground">
                       {counted
                         ? using
-                          ? `Logs ${amountText || "it"} as a ${values.category === "needs" ? "Needs" : "Wants"} transaction, marked “paid from ${fund.name}”.`
+                          ? `Logs ${amountText || "it"} as a ${values.category === "needs" ? "Needs" : "Wants"} purchase, marked “paid from ${fund.name}”. It shows in Activity and Insights, not in ${monthName(entryMonth)}’s budget.`
                           : `Also logs ${amountText || "it"} as a Savings transaction, so your Savings budget shows it.`
                         : using
-                          ? "Only the fund changes. Your budget doesn’t see it."
+                          ? "Only the fund changes. Nothing shows in Activity."
                           : "Only the fund changes. Your Savings budget doesn’t see it."}
                     </span>
                   </Label>

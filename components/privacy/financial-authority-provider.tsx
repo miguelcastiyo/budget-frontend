@@ -16,7 +16,9 @@ import { getPendingTransactions, preparePendingTransaction, preparePendingTransa
 import { createEncryptedTransaction, deleteEncryptedTransaction, getEncryptedTransactionSuggestions, updateEncryptedRecurringTransactionScope, updateEncryptedTransaction } from "@/lib/privacy/encrypted-authority/transaction-operations"
 import { createEncryptedCard, createEncryptedContext, createEncryptedTag, deleteEncryptedCard, deleteEncryptedContext, deleteEncryptedTag, getEncryptedCards, getEncryptedContexts, getEncryptedTags, updateEncryptedCard, updateEncryptedContext, updateEncryptedTag, getEncryptedTaxonomyUsage, mergeEncryptedTaxonomy } from "@/lib/privacy/encrypted-authority/taxonomy-operations"
 import type { TaxonomyKind } from "@/lib/domain/financial/taxonomy-merge"
+import type { FundDelete } from "@/lib/domain/financial/fund-paid"
 import type { TaxonomyUsageMap } from "@/lib/domain/financial/taxonomy-usage"
+import { setEncryptedFundPayments, type FundPaymentsRequest } from "@/lib/privacy/encrypted-authority/fund-operations"
 import { createEncryptedFund, createEncryptedFundEntry, deleteEncryptedFundEntry, getEncryptedFund, getEncryptedFundEntries, getEncryptedFunds, setEncryptedFundStatus, transactionFundLink, updateEncryptedFund, updateEncryptedFundEntry } from "@/lib/privacy/encrypted-authority/fund-operations"
 import { createRecurringOperations } from "@/lib/privacy/encrypted-authority/recurring-operations"
 import { closeEncryptedMonth, getEncryptedMonthCloseout, keepEncryptedMonthCloseout, reopenEncryptedMonth, updateEncryptedMonthCloseout } from "@/lib/privacy/encrypted-authority/closeout-operations"
@@ -59,7 +61,8 @@ interface FinancialAuthorityContextValue {
   createTransaction: (input: CreateTransactionRequest) => Promise<Transaction>
   updateTransaction: (current: Transaction, input: UpdateTransactionRequest) => Promise<Transaction>
   updateRecurringTransaction: (current: Transaction, input: UpdateTransactionRequest) => Promise<Transaction>
-  deleteTransaction: (current: Transaction) => Promise<void>
+  /** For spending a fund paid: "returned" (default) gives the money back to the fund, "gone" keeps the withdrawal. */
+  deleteTransaction: (current: Transaction, fundDelete?: FundDelete) => Promise<void>
   getTransactionSuggestions: (query: string, limit?: number) => Promise<TransactionSuggestionsResponse>
   getContexts: () => Promise<{ items: Context[] }>
   getTags: () => Promise<Tag[]>
@@ -85,6 +88,8 @@ interface FinancialAuthorityContextValue {
   deleteFundEntry: (fundId: string, entry: FundEntry) => Promise<void>
   getFund: (fundId: string) => Promise<FundDetail>
   getFundEntries: (fundId: string) => Promise<FundEntriesPage>
+  /** Pay purchases from a fund in one write; candidates not in payments stop being paid by it. */
+  setFundPayments: (fundId: string, input: FundPaymentsRequest) => Promise<{ paid: number; totalCents: number }>
   /** The fund a transaction is tied to, if any. */
   getTransactionFundLink: (transactionId: string) => Promise<{ fundId: string; direction: "in" | "out" } | null>
   getFundCloseoutSummary: (year: number) => Promise<any>
@@ -347,7 +352,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     createTransaction: (input: CreateTransactionRequest) => runEncrypted((deps) => createEncryptedTransaction(deps, input)),
     updateTransaction: (current: Transaction, input: UpdateTransactionRequest) => runEncrypted((deps) => updateEncryptedTransaction(deps, current, input)),
     updateRecurringTransaction: (current: Transaction, input: UpdateTransactionRequest) => runEncrypted((deps) => updateEncryptedRecurringTransactionScope(deps, current, input)),
-    deleteTransaction: (current: Transaction) => runEncrypted((deps) => deleteEncryptedTransaction(deps, current)),
+    deleteTransaction: (current: Transaction, fundDelete?: FundDelete) => runEncrypted((deps) => deleteEncryptedTransaction(deps, current, fundDelete)),
     getTransactionSuggestions: async (query: string, limit = 5) => runEncrypted((deps) => getEncryptedTransactionSuggestions(deps, query, limit)),
   }), [runEncrypted])
 
@@ -397,6 +402,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     deleteFundEntry: (fundId: string, entry: FundEntry) => runEncrypted((deps) => deleteEncryptedFundEntry(deps, fundId, entry)),
     getFund: (fundId: string) => runEncrypted((deps) => getEncryptedFund(deps, fundId)),
     getFundEntries: (fundId: string) => runEncrypted((deps) => getEncryptedFundEntries(deps, fundId)),
+    setFundPayments: (fundId: string, input: FundPaymentsRequest) => runEncrypted((deps) => setEncryptedFundPayments(deps, fundId, input)),
     getTransactionFundLink: async (transactionId: string) => runEncrypted((deps) => transactionFundLink(deps, transactionId)),
     getFundCloseoutSummary: (year: number) => runEncrypted((deps) => encryptedFundCloseoutSummary(deps.authority.getState(), year)),
   }), [runEncrypted])

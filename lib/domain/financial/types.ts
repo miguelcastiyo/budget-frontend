@@ -8,6 +8,8 @@ export interface TransactionRecord {
   isSplit: boolean; notes: string | null; source: TransactionSource; recurringExpenseId: string | null
   importFingerprint: string | null; tagId: string | null; contextId: string | null; cardId: string | null
   isDeleted: boolean; createdSequence: number
+  /** What a fund paid for this purchase (its linked withdrawals), and which fund. Set while loading the Vault. */
+  fundPaidCents?: number; fundPaidFundId?: string | null
 }
 
 export interface TaxonomyRecord {
