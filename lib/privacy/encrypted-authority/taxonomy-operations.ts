@@ -4,6 +4,7 @@ import { requireEncryptedAuthority, type EncryptedOperationDependencies } from "
 import { resolveRecord } from "./authority-adapters"
 import type { EncryptedFinancialAuthority } from "./authority"
 import { canonicalRecordFamily } from "../encrypted-records/adapters"
+import { boolValue } from "./rehydrate"
 import { visibleTransactions } from "@/lib/domain/financial/transactions"
 import { rewriteReferences, taxonomyFamily, type TaxonomyKind } from "@/lib/domain/financial/taxonomy-merge"
 import { taxonomyUsage, type TaxonomyUsageMap } from "@/lib/domain/financial/taxonomy-usage"
@@ -60,13 +61,20 @@ export async function deleteEncryptedTag(authority: EncryptedFinancialAuthority,
 export async function updateEncryptedCard(authority: EncryptedFinancialAuthority, id: string, input: { name?: string; is_favorite?: boolean }): Promise<Card> {
   const record = resolveRecord(authority, "taxonomy_card", id)
   if (!record) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
-  if (input.is_favorite) {
-    for (const other of authority.store.values().filter((item) => item.family === "taxonomy_card" && item.envelope.record_id !== record.envelope.record_id && item.data.is_favorite === true)) {
-      await authority.update(other.envelope.record_id, { ...other.data, is_favorite: false })
-    }
-  }
-  await authority.update(record.envelope.record_id, { ...record.data, ...input })
-  return { id, name: String(input.name ?? record.data.name ?? ""), is_favorite: input.is_favorite ?? record.data.is_favorite === true }
+  // One default at a time. Cards copied from the old server store it as 1 or "1", which still
+  // reads as default, so those are cleared too. One write: never two defaults, never a half change.
+  const others = input.is_favorite
+    ? authority.store.values().filter((item) => item.family === "taxonomy_card" && item.envelope.record_id !== record.envelope.record_id && boolValue(item.data.is_favorite))
+    : []
+  await authority.commitSourceDiff({
+    creates: [],
+    updates: [
+      ...others.map((other) => ({ id: other.envelope.record_id, family: other.family, data: { ...other.data, is_favorite: false } })),
+      { id: record.envelope.record_id, family: record.family, data: { ...record.data, ...input } },
+    ],
+    tombstones: [],
+  })
+  return { id, name: String(input.name ?? record.data.name ?? ""), is_favorite: input.is_favorite ?? boolValue(record.data.is_favorite) }
 }
 
 export async function deleteEncryptedCard(authority: EncryptedFinancialAuthority, id: string): Promise<void> {

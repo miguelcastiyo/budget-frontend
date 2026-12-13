@@ -12,7 +12,7 @@ Cards use the shared management page described in [Tags](settings-tags.md): the 
 - Cards have no icon; every row shows a card.
 - Rows say this month's spend: "$310.90 this month", or "Not used this month · last Oct 2", or "Not used yet". The default card's row starts with "Default · ".
 - Order: the default card first, then A to Z (`sortCards` in `lib/cards.ts`).
-- The sheet has the name (placeholder "Card name (e.g., Chase Sapphire)", Enter saves), usage, and the default: **Use as default** or **Stop using as default**. One card at a time is the default; choosing one clears the previous (`updateEncryptedCard`).
+- The sheet has the name (placeholder "Card name (e.g., Chase Sapphire)", Enter saves), usage, and the default: **Use as default** or **Stop using as default**. One card at a time is the default; choosing one clears the previous in the same write (`updateEncryptedCard`). Cards copied from the old server store the default as `1` or `"1"`; those read as default and are cleared too.
 - Removing a card in use offers **No card** above the other cards.
 - See in Activity opens `/transactions?card_id=…&when=all`.
 

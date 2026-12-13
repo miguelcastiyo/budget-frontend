@@ -77,6 +77,24 @@ function makeAuthority(initialRecords = []) {
   const updatedCard = await updateEncryptedCard(created.authority, card.id, { is_favorite: true })
   const updatedContext = await updateEncryptedContext(created.authority, context.id, { name: "Office", icon_key: "briefcase" })
   assert(updatedTag.name === "Trips" && updatedCard.is_favorite && updatedContext.name === "Office", "taxonomy update operations resolve source records")
+  // Cards copied from the old server store the default as 1 or "1"; picking a new default clears them too, in one write.
+  const migratedCards = makeAuthority([
+    makeRecord("mig:taxonomy_card:5", "taxonomy_card", { name: "Old Visa", is_favorite: 1, is_deleted: 0 }),
+    makeRecord("mig:taxonomy_card:6", "taxonomy_card", { name: "Old Amex", is_favorite: "1", is_deleted: 0 }),
+    makeRecord("card_new", "taxonomy_card", { name: "New Chase", is_favorite: false, is_deleted: false }),
+  ])
+  let cardWrites = 0
+  const commitCards = migratedCards.authority.commitSourceDiff
+  migratedCards.authority.commitSourceDiff = async (diff) => { cardWrites++; return commitCards(diff) }
+  const chosen = await updateEncryptedCard(migratedCards.authority, "card_new", { is_favorite: true })
+  const { boolValue } = require("../lib/privacy/encrypted-authority/rehydrate.ts")
+  const defaults = [...migratedCards.records.values()].filter((record) => boolValue(record.data.is_favorite)).map((record) => record.data.name)
+  assert(chosen.is_favorite && JSON.stringify(defaults) === JSON.stringify(["New Chase"]), `picking a default clears migrated defaults stored as 1 or "1" (got ${defaults})`)
+  assert(cardWrites === 1, "changing the default card is one write")
+  assert(migratedCards.records.get("mig:taxonomy_card:5").data.name === "Old Visa", "clearing a default keeps the rest of the card")
+  await updateEncryptedCard(migratedCards.authority, "card_new", { is_favorite: false })
+  assert(![...migratedCards.records.values()].some((record) => boolValue(record.data.is_favorite)), "Stop using as default leaves no default")
+
   await deleteEncryptedTag(created.authority, tag.id)
   await deleteEncryptedCard(created.authority, card.id)
   await deleteEncryptedContext(created.authority, context.id)

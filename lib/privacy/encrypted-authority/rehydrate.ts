@@ -35,7 +35,8 @@ function moneyCents(value: unknown, centsKey: boolean): number {
   if (centsKey && typeof value === "number") return value
   try { return parseMoneyCents(typeof value === "number" ? value.toFixed(2) : String(value)) } catch { return numberValue(value) }
 }
-function boolValue(value: unknown): boolean { return value === true || value === 1 || value === "1" }
+/** True as stored: `true`, or `1` / `"1"` in records copied from the old server. */
+export function boolValue(value: unknown): boolean { return value === true || value === 1 || value === "1" }
 function relationshipId(value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null
   if (typeof value === "object" && value !== null) { const id = (value as Record<string, unknown>).id ?? (value as Record<string, unknown>).tag_id; return id == null ? null : String(id) }
