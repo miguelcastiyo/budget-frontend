@@ -381,7 +381,7 @@ export type FundStatus = "active" | "archived"
 export type FundType = "goal" | "emergency" | "buffer" | "debt" | "investment" | "other"
 export type FundEntryType = "contribution" | "withdrawal" | "adjustment" | "starting_balance"
 export type FundEntryDirection = "in" | "out"
-export type FundEntrySourceType = "manual" | "transaction" | "month_closeout" | "starting_balance" | "correction"
+export type FundEntrySourceType = "manual" | "transaction" | "month_closeout" | "starting_balance" | "correction" | "transfer"
 export type FundBudgetTracking = "fund_only" | "create_transaction" | "link_existing_transaction"
 
 export interface Fund {
@@ -406,6 +406,16 @@ export interface FundListItem extends Fund {
   entries_count: number
   /** Date of the earliest entry (YYYY-MM-DD), the start of the goal's pace line. */
   first_entry_date?: string | null
+  /** Everything put in, and what it paid for purchases (see `fundFlows`). */
+  saved_in_amount?: string
+  purchases_paid_amount?: string
+  purchases_paid_count?: number
+  /** The context every purchase it paid shares, when they share one ("Japan 2026"). */
+  purchases_context?: string | null
+  /** Saved to its goal and then used (`isFundSpent`). */
+  is_spent?: boolean
+  /** "Not yet" on "The trip’s done": the fund's state when it was dismissed (`doneKey`). */
+  done_dismissed_key?: string | null
 }
 
 export interface FundEntry {
@@ -427,6 +437,10 @@ export interface FundEntry {
   transaction_date?: string | null
   /** The linked purchase's context: withdrawals that share one show as one row. */
   transaction_context?: { id: string; name: string } | null
+  /** A move between funds: the shared id of its two entries, and the other fund. */
+  transfer_id?: string | null
+  transfer_fund_id?: string | null
+  transfer_fund_name?: string | null
 }
 
 export interface FundDetail extends Fund {
@@ -436,6 +450,7 @@ export interface FundDetail extends Fund {
     manual: string
     starting_balance: string
     correction: string
+    transfer?: string
   }
   entries_count: number
   recent_entries: FundEntry[]
@@ -458,6 +473,7 @@ export type SavingsPlanPaceStatus =
   | "no_target"
   | "overdue"
   | "goal_met"
+  | "spent"
   | "on_track_calculable"
 
 export interface SavingsPlanFundPace {

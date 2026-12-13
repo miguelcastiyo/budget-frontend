@@ -1,15 +1,15 @@
 import { formatMoneyCents } from "./money"
 
 export type FundStatus = "active" | "archived"
-export type FundEntrySource = "manual" | "starting_balance" | "transaction" | "month_closeout" | "correction"
+export type FundEntrySource = "manual" | "starting_balance" | "transaction" | "month_closeout" | "correction" | "transfer"
 export interface Fund { id: string; name: string; fundType: string; goalAmountCents: number | null; status: FundStatus; sortOrder: number }
 export interface FundLedgerEntry { id: string; fundId: string; entryType: string; direction: "in" | "out"; amountCents: number; sourceType: FundEntrySource; sourceTransactionId: string | null; sourceCloseoutId: string | null; sourceCloseoutAllocationId?: string | null; entryDate: string; isVoided: boolean; isDeleted: boolean }
 
 export function activeLedgerEntries(entries: FundLedgerEntry[], fundId: string): FundLedgerEntry[] { return entries.filter((entry) => entry.fundId === fundId && !entry.isVoided && !entry.isDeleted) }
 export function ledgerBalance(entries: FundLedgerEntry[], fundId: string): number { return activeLedgerEntries(entries, fundId).reduce((total, entry) => total + (entry.direction === "in" ? entry.amountCents : -entry.amountCents), 0) }
 export function sourceBreakdown(entries: FundLedgerEntry[], fundId: string): Record<FundEntrySource, string> {
-  const result: Record<FundEntrySource, number> = { month_closeout: 0, transaction: 0, manual: 0, starting_balance: 0, correction: 0 }
-  for (const entry of activeLedgerEntries(entries, fundId)) result[entry.sourceType] += entry.direction === "in" ? entry.amountCents : -entry.amountCents
+  const result: Record<FundEntrySource, number> = { month_closeout: 0, transaction: 0, manual: 0, starting_balance: 0, correction: 0, transfer: 0 }
+  for (const entry of activeLedgerEntries(entries, fundId)) result[entry.sourceType in result ? entry.sourceType : "manual"] += entry.direction === "in" ? entry.amountCents : -entry.amountCents
   return Object.fromEntries(Object.entries(result).map(([key, value]) => [key, formatMoneyCents(value)])) as Record<FundEntrySource, string>
 }
 export function goalState(fund: Fund, entries: FundLedgerEntry[]) { const balance = ledgerBalance(entries, fund.id); const goal = fund.goalAmountCents; return { balance, balanceText: formatMoneyCents(balance), remaining: goal === null ? null : formatMoneyCents(Math.max(0, goal - balance)), percentFunded: goal === null || goal === 0 ? null : formatMoneyCents(Math.round((balance * 10000) / goal)), isGoalMet: goal !== null && balance >= goal, status: fund.status } }
@@ -18,7 +18,29 @@ export function restoreFund(fund: Fund): Fund { return { ...fund, status: "activ
 export function canReceiveEntry(fund: Fund): boolean { return fund.status === "active" }
 export function orderedFunds(funds: Fund[]): Fund[] { return [...funds].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "en-US") || a.id.localeCompare(b.id)) }
 
-export type FundPaceStatus = "open_ended" | "no_target" | "reached" | "on_track" | "behind"
+/**
+ * Where a fund's money came from and went: everything put in (any source, a move from another fund
+ * included) and what it paid for purchases.
+ */
+export function fundFlows(entries: FundLedgerEntry[], fundId: string): { savedInCents: number; purchasesPaidCents: number } {
+  let savedInCents = 0
+  let purchasesPaidCents = 0
+  for (const entry of activeLedgerEntries(entries, fundId)) {
+    if (entry.direction === "in") savedInCents += entry.amountCents
+    else if (entry.sourceType === "transaction") purchasesPaidCents += entry.amountCents
+  }
+  return { savedInCents, purchasesPaidCents }
+}
+
+/**
+ * A goal fund is spent, used for what it was saved for, once what was put in reached the goal and it has
+ * paid for purchases. It is then no longer behind on its goal, and the money left can be moved on.
+ */
+export function isFundSpent(goalCents: number | null, flows: { savedInCents: number; purchasesPaidCents: number }): boolean {
+  return goalCents !== null && goalCents > 0 && flows.savedInCents >= goalCents && flows.purchasesPaidCents > 0
+}
+
+export type FundPaceStatus = "open_ended" | "no_target" | "reached" | "on_track" | "behind" | "spent"
 export interface FundPaceInput {
   balanceCents: number
   goalCents: number | null
@@ -30,6 +52,8 @@ export interface FundPaceInput {
   today: string
   /** What goes in each month (the plan for this month); 0 when nothing is planned. */
   monthlyCents: number
+  /** Saved to its goal and then used (`isFundSpent`). */
+  spent?: boolean
 }
 export interface FundPace {
   status: FundPaceStatus
@@ -54,6 +78,7 @@ export function fundPace(input: FundPaceInput): FundPace {
   const { balanceCents, goalCents, targetMonth, startDate, today, monthlyCents } = input
   const base: FundPace = { status: "open_ended", expectedCents: null, gapCents: 0, monthsLeft: null, neededPerMonthCents: null, finishMonth: null }
   if (goalCents === null || goalCents <= 0) return base
+  if (input.spent) return { ...base, status: "spent" }
   const remaining = goalCents - balanceCents
   if (remaining <= 0) return { ...base, status: "reached" }
   const thisMonth = monthIndex(today)

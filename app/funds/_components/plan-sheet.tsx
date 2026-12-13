@@ -24,6 +24,7 @@ export function planHint(item: SavingsPlanFundItem): string {
     return `Needs ${money(cents(pace.recommended_amount))} a month for ${monthShort(item.fund.target_month)}`
   }
   if (pace.status === "goal_met") return "Goal reached"
+  if (pace.status === "spent") return "Spent as planned"
   if (pace.status === "overdue") return "Target month passed"
   if (pace.status === "no_target") return "No target month"
   return "No goal"
@@ -64,7 +65,9 @@ export function PlanSheet({ open, onOpenChange, month, onSaved }: { open: boolea
 
   const splitForMe = () => {
     if (budget == null) return
-    setDraft(splitSavings(budget, funds.map((item) => ({ id: item.fund.id, neededCents: item.pace.status === "on_track_calculable" ? cents(item.pace.recommended_amount) : null }))))
+    // A fund that was saved up and spent gets nothing from the split.
+    const split = splitSavings(budget, funds.filter((item) => item.pace.status !== "spent").map((item) => ({ id: item.fund.id, neededCents: item.pace.status === "on_track_calculable" ? cents(item.pace.recommended_amount) : null })))
+    setDraft(Object.fromEntries(funds.map((item) => [item.fund.id, split[item.fund.id] ?? 0])))
     setTyped({})
   }
 

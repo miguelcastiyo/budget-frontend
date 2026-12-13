@@ -95,6 +95,10 @@ test("Funds list: empty state, goals and open-ended funds, archive and restore",
   await page.getByRole("link", { name: "Open Car repairs" }).click()
   await page.getByRole("button", { name: "Fund options for Car repairs" }).click()
   await page.getByRole("menuitem", { name: "Archive fund" }).click()
+  // Money is left in it, so archiving asks what happens to it.
+  const question = page.getByRole("dialog", { name: "Archive Car repairs?" })
+  await question.getByRole("radio", { name: /^Archive with \$300 in it/ }).check()
+  await question.getByRole("button", { name: "Continue" }).click()
   await expect(page.getByText("Archived", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "Add money" })).toBeDisabled()
   await page.getByRole("link", { name: "Funds", exact: true }).click()

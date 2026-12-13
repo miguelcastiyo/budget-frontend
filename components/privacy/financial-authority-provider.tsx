@@ -18,7 +18,7 @@ import { createEncryptedCard, createEncryptedContext, createEncryptedTag, delete
 import type { TaxonomyKind } from "@/lib/domain/financial/taxonomy-merge"
 import type { FundDelete } from "@/lib/domain/financial/fund-paid"
 import type { TaxonomyUsageMap } from "@/lib/domain/financial/taxonomy-usage"
-import { setEncryptedFundPayments, type FundPaymentsRequest } from "@/lib/privacy/encrypted-authority/fund-operations"
+import { setEncryptedFundPayments, moveEncryptedFundMoney, dismissEncryptedFundDone, type FundPaymentsRequest } from "@/lib/privacy/encrypted-authority/fund-operations"
 import { createEncryptedFund, createEncryptedFundEntry, deleteEncryptedFundEntry, getEncryptedFund, getEncryptedFundEntries, getEncryptedFunds, setEncryptedFundStatus, transactionFundLink, updateEncryptedFund, updateEncryptedFundEntry } from "@/lib/privacy/encrypted-authority/fund-operations"
 import { createRecurringOperations } from "@/lib/privacy/encrypted-authority/recurring-operations"
 import { closeEncryptedMonth, getEncryptedMonthCloseout, keepEncryptedMonthCloseout, reopenEncryptedMonth, updateEncryptedMonthCloseout } from "@/lib/privacy/encrypted-authority/closeout-operations"
@@ -103,6 +103,8 @@ interface FinancialAuthorityContextValue {
   createFund: (input: CreateFundRequest) => Promise<FundListItem>
   updateFund: (fundId: string, input: UpdateFundRequest) => Promise<FundListItem>
   setFundStatus: (fundId: string, status: "active" | "archived") => Promise<void>
+  moveFundMoney: (fromId: string, toId: string, amount: string) => Promise<{ transferId: string }>
+  dismissFundDone: (fundId: string, key: string) => Promise<void>
   getBudgetResolution: (month: string) => Promise<any>
   getBudgetVersions: () => Promise<any>
   saveBudget: (month: string, payload: Record<string, unknown>) => Promise<void>
@@ -396,6 +398,8 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     createFund: (input: CreateFundRequest) => runEncrypted((deps) => createEncryptedFund(deps, input)),
     updateFund: (fundId: string, input: UpdateFundRequest) => runEncrypted((deps) => updateEncryptedFund(deps, fundId, input)),
     setFundStatus: (fundId: string, status: "active" | "archived") => runEncrypted((deps) => setEncryptedFundStatus(deps, fundId, status)),
+    moveFundMoney: (fromId: string, toId: string, amount: string) => runEncrypted((deps) => moveEncryptedFundMoney(deps, fromId, toId, amount)),
+    dismissFundDone: (fundId: string, key: string) => runEncrypted((deps) => dismissEncryptedFundDone(deps, fundId, key)),
     createFundEntry: (fundId: string, input: CreateFundEntryRequest) => runEncrypted((deps) => createEncryptedFundEntry(deps, fundId, input)),
     getFunds: (filters?: { status?: "active" | "archived" | "all" }) => runEncrypted((deps) => getEncryptedFunds(deps, filters)),
     updateFundEntry: (fundId: string, entry: FundEntry, input: UpdateFundEntryRequest) => runEncrypted((deps) => updateEncryptedFundEntry(deps, fundId, entry, input)),

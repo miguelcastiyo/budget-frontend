@@ -162,8 +162,10 @@ function GoalsSection({ funds, plan, today }: { funds: FundListItem[]; plan: Sav
   const goals = funds.filter((fund) => fund.goal_amount != null)
   if (goals.length === 0) return null
   const views = goals.map((fund) => ({ fund, view: fundRowView(fund, plannedFor(plan, fund.id), today) }))
-  const working = sortWorkingFunds(views.filter((item) => item.view.pace.status !== "reached").map((item) => item.fund))
-  const ordered = [...working.map((fund) => views.find((item) => item.fund.id === fund.id)!), ...views.filter((item) => item.view.pace.status === "reached")]
+  // Reached and spent goals need nothing more, so they follow the ones still being saved for.
+  const done = (status: string) => status === "reached" || status === "spent"
+  const working = sortWorkingFunds(views.filter((item) => !done(item.view.pace.status)).map((item) => item.fund))
+  const ordered = [...working.map((fund) => views.find((item) => item.fund.id === fund.id)!), ...views.filter((item) => done(item.view.pace.status))]
   return (
     <FundSection title="Goals" aside={goals.length}>
       <ul>
@@ -172,9 +174,9 @@ function GoalsSection({ funds, plan, today }: { funds: FundListItem[]; plan: Sav
             <Link href={`/funds/${fund.id}`} aria-label={`Open ${fund.name}`} className="block py-3">
               <span className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0 truncate text-[15px] font-semibold">{fund.name}</span>
-                <span className="shrink-0 text-[15px] font-semibold tabular-nums">{money(view.balanceCents)}<span className="font-normal text-muted-foreground"> of {money(view.goalCents ?? 0)}</span></span>
+                <span className="shrink-0 text-[15px] font-semibold tabular-nums">{money(view.balanceCents)}<span className="font-normal text-muted-foreground">{view.spent ? " left" : ` of ${money(view.goalCents ?? 0)}`}</span></span>
               </span>
-              <span className="my-2 block"><GoalBar label={`${fund.name}: ${view.percent} percent funded`} percent={view.percent} markerPercent={view.markerPercent} /></span>
+              <span className="my-2 block"><GoalBar label={view.spent ? `${fund.name}: ${view.percent} percent of what was saved spent` : `${fund.name}: ${view.percent} percent funded`} percent={view.percent} markerPercent={view.markerPercent} tone={view.spent ? "savings" : "primary"} /></span>
               <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
                 <span className="min-w-0 truncate">{view.meta}</span>
                 <FundStatus text={view.status} behind={view.behind} className="shrink-0" />

@@ -164,4 +164,55 @@ const entry = (amount, extra = {}) => ({ id: extra.id ?? `e${amount}`, fund_id: 
   assert.deepEqual(savings.splitSavings(5000, []), {})
 }
 
+// --- Spent as planned, moving money, archiving ----------------------------------------------
+{
+  const ledger = (fundId, direction, cents, sourceType, extra = {}) => ({ id: `${fundId}${direction}${cents}${sourceType}`, fundId, entryType: direction === "in" ? "contribution" : "withdrawal", direction, amountCents: cents, sourceType, sourceTransactionId: null, sourceCloseoutId: null, entryDate: "2026-10-01", isVoided: false, isDeleted: false, ...extra })
+  const entries = [
+    ledger("trip", "in", 300000, "starting_balance"), ledger("trip", "in", 50000, "transaction"),
+    ledger("trip", "out", 346608, "transaction"), ledger("trip", "out", 10000, "transaction", { isVoided: true }),
+    ledger("trip", "out", 1000, "manual"),
+  ]
+  const flows = funds.fundFlows(entries, "trip")
+  assert.deepEqual(flows, { savedInCents: 350000, purchasesPaidCents: 346608 }, "voided and fund-only uses don't count as purchases")
+  assert.equal(funds.isFundSpent(350000, flows), true)
+  assert.equal(funds.isFundSpent(400000, flows), false, "not saved to the goal yet")
+  assert.equal(funds.isFundSpent(null, flows), false, "open-ended funds are never spent")
+  assert.equal(funds.isFundSpent(350000, { savedInCents: 350000, purchasesPaidCents: 0 }), false, "reached but unused")
+  assert.equal(funds.fundPace({ balanceCents: 3392, goalCents: 350000, targetMonth: "2026-10", startDate: "2026-01-01", today: "2026-12-11", monthlyCents: 0, spent: true }).status, "spent", "a spent fund is never behind")
+  assert.equal(funds.sourceBreakdown([ledger("trip", "in", 500, "transfer")], "trip").transfer, "5.00")
+
+  const spent = fund("Japan vacation", "33.92", "3500", { id: "trip", saved_in_amount: "3500.00", purchases_paid_amount: "3466.08", purchases_paid_count: 18, purchases_context: "Japan 2026", is_spent: true, target_month: "2026-10", current_balance: "33.92" })
+  const row = copy.fundRowView(spent, 0, "2026-12-11")
+  assert.equal(row.status, "Spent as planned")
+  assert.equal(row.meta, "Paid $3,466.08 for Japan 2026")
+  assert.equal(row.behind, false)
+  assert.equal(row.percent, 99, "the bar shows how much of what was saved was spent")
+  assert.equal(row.markerPercent, null)
+  assert.equal(copy.fundSummary(row, 0, "2026-10"), "Saved $3,500 of $3,500 · paid $3,466.08 for Japan 2026")
+  assert.equal(copy.fundRowView({ ...spent, purchases_context: null, purchases_paid_count: 3 }, 0, "2026-12-11").meta, "Paid $3,466.08 for 3 purchases")
+
+  assert.equal(copy.doneKey(spent), "3466.08:33.92")
+  assert.equal(copy.showDoneCard(spent), true)
+  assert.equal(copy.showDoneCard({ ...spent, done_dismissed_key: "3466.08:33.92" }), false, "Not yet hides it")
+  assert.equal(copy.showDoneCard({ ...spent, done_dismissed_key: "3466.08:50.00" }), true, "and it comes back once the fund changes")
+  assert.equal(copy.showDoneCard({ ...spent, status: "archived" }), false)
+  assert.equal(copy.doneCardText("Japan vacation", 3392), "Move the $33.92 left to another fund, then archive Japan vacation. It stays in your history.")
+  assert.equal(copy.doneCardText("Japan vacation", 0), "Nothing’s left in Japan vacation. Archive it to tidy up your funds. It stays in your history.")
+  assert.deepEqual(copy.moveEffect("Japan vacation", 3392, "Emergency Fund", 1477392, 3392), ["Japan vacation goes to $0", "Emergency Fund goes up to $14,807.84"])
+  assert.equal(copy.moveButtonLabel(3392, "Emergency Fund"), "Move $33.92 to Emergency Fund")
+  assert.equal(copy.moveButtonLabel(0, "Emergency Fund"), "Move money")
+  const question = copy.archiveQuestionCopy("Japan vacation", 3392, 1725784)
+  assert.equal(question.intro, "$33.92 is still in Japan vacation. What should happen to it?")
+  assert.equal(question.keep.label, "Archive with $33.92 in it")
+  assert.equal(question.keep.effect, "Total in funds goes down to $17,257.84")
+
+  const moved = entry("33.92", { source_type: "transfer", direction: "out", entry_type: "withdrawal", entry_date: "2026-10-20", transfer_fund_name: "Emergency Fund" })
+  assert.deepEqual(copy.entryView(moved), { title: "Moved to Emergency Fund", meta: "Oct 20 · between funds", amountCents: -3392, linked: false })
+  assert.equal(copy.entryView({ ...moved, direction: "in", transfer_fund_name: "Japan vacation" }).title, "Moved from Japan vacation")
+  assert.equal(copy.addedInMonth([{ ...moved, direction: "in", entry_date: "2026-12-02" }, entry("10.00", { entry_date: "2026-12-03" })], "2026-12"), 1000, "a move in isn't money added this month")
+  assert.equal(view.canEditEntry(moved), false)
+  assert.equal(view.canDeleteEntry(moved), true, "a move can only be deleted")
+  assert.equal(view.canDeleteEntry(entry("5.00", { source_type: "transaction" })), false)
+}
+
 console.log("Funds checks passed")

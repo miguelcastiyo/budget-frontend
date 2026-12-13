@@ -55,6 +55,11 @@ export function canEditEntry(entry: FundEntry): boolean {
   return entry.source_type === "manual" || entry.source_type === "starting_balance" || entry.source_type === "correction"
 }
 
+/** Entries with a menu: the editable ones, and moves between funds, which can only be deleted (both sides go). */
+export function canDeleteEntry(entry: FundEntry): boolean {
+  return canEditEntry(entry) || entry.source_type === "transfer"
+}
+
 /** The Savings transaction Add money logs when it counts in the budget. */
 export function addMoneyPayload(values: EntryFormState, fundName: string, tagId: string): CreateFundEntryRequest {
   return {

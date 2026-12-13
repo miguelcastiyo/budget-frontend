@@ -1,8 +1,9 @@
 import type { CreateFundEntryRequest, CreateFundRequest, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Transaction, UpdateFundEntryRequest, UpdateFundRequest } from "@/lib/domain/financial/app-types"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
+import { formatCurrencyCents } from "@/lib/formatters"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { fundVMFromState, transactionsPageFromState } from "@/lib/domain/financial/view-models"
-import { ledgerBalance, sourceBreakdown, type Fund, type FundLedgerEntry } from "@/lib/domain/financial/funds"
+import { fundFlows, isFundSpent, ledgerBalance, sourceBreakdown, type Fund, type FundLedgerEntry } from "@/lib/domain/financial/funds"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { fundEntryFromData, fundEntrySourceId, requireEncryptedAuthority, resolveFundEntryRecord, resolveRecord, sameReference, transactionData, type EncryptedOperationDependencies } from "./authority-adapters"
 import { createTransaction } from "@/lib/domain/financial/transactions"
@@ -237,7 +238,11 @@ export async function getEncryptedFunds(deps: EncryptedOperationDependencies, fi
     const breakdown = sourceBreakdown(entries, fund.id)
     const balanceCents = ledgerBalance(entries, fund.id)
     const source = state.funds.find((item) => String(item.id ?? "") === fund.id)
-    return { id: view.id, name: view.name, fund_type: view.fundType as FundListItem["fund_type"], goal_amount: view.goalAmount, target_month: source?.target_month == null ? null : String(source.target_month), notes: source?.notes == null ? null : String(source.notes), status: view.status, sort_order: view.sortOrder, current_balance: view.balance, remaining_amount: view.remaining, percent_funded: view.goalAmount === null ? null : formatMoneyCents(Math.round((balanceCents * 10000) / (fund.goalAmountCents ?? 1))), is_goal_met: view.isGoalMet, created_at: "", updated_at: "", archived_at: null, entries_count: entries.filter((entry) => entry.fundId === fund.id && !entry.isVoided && !entry.isDeleted).length, first_entry_date: activeEntryDates(entries, fund.id)[0] ?? null, ...breakdown }
+    const flows = fundFlows(entries, fund.id)
+    const purchases = purchasesPaid(authority, fund.id)
+    return { id: view.id, name: view.name, fund_type: view.fundType as FundListItem["fund_type"], goal_amount: view.goalAmount, target_month: source?.target_month == null ? null : String(source.target_month), notes: source?.notes == null ? null : String(source.notes), status: view.status, sort_order: view.sortOrder, current_balance: view.balance, remaining_amount: view.remaining, percent_funded: view.goalAmount === null ? null : formatMoneyCents(Math.round((balanceCents * 10000) / (fund.goalAmountCents ?? 1))), is_goal_met: view.isGoalMet, created_at: "", updated_at: "", archived_at: null, entries_count: entries.filter((entry) => entry.fundId === fund.id && !entry.isVoided && !entry.isDeleted).length, first_entry_date: activeEntryDates(entries, fund.id)[0] ?? null, ...breakdown,
+      saved_in_amount: formatMoneyCents(flows.savedInCents), purchases_paid_amount: formatMoneyCents(flows.purchasesPaidCents), purchases_paid_count: purchases.count, purchases_context: purchases.context,
+      is_spent: isFundSpent(fund.goalAmountCents, flows), done_dismissed_key: source?.done_dismissed_key == null ? null : String(source.done_dismissed_key) }
   })
   return { items }
 }
@@ -248,6 +253,7 @@ export async function updateEncryptedFundEntry(deps: EncryptedOperationDependenc
   if (!current) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
   if (String(current.data.fund_id ?? "") !== fundId) throw new Error("Fund entry does not belong to this fund.")
   if (current.data.source_type === "transaction" || current.data.source_type === "closeout") throw new Error("Linked fund entries cannot be edited directly.")
+  if (current.data.source_type === "transfer") throw new Error("A move between funds can only be deleted.")
   if (input.amount !== undefined && parseMoneyCents(input.amount) <= 0) throw new Error("Amount must be greater than zero.")
   const data = { ...current.data, entry_date: input.entry_date ?? current.data.entry_date, entry_type: input.entry_type ?? current.data.entry_type, direction: input.direction ?? current.data.direction, amount_cents: input.amount === undefined ? current.data.amount_cents : parseMoneyCents(input.amount), note: input.note === undefined ? current.data.note : input.note }
   const recordId = current.envelope.record_id
@@ -263,7 +269,62 @@ export async function deleteEncryptedFundEntry(deps: EncryptedOperationDependenc
   if (!current) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
   if (String(current.data.fund_id ?? "") !== fundId) throw new Error("Fund entry does not belong to this fund.")
   if (current.data.source_type === "transaction" || current.data.source_type === "closeout") throw new Error("Linked fund entries cannot be deleted directly.")
-  await authority.commitSourceDiff({ creates: [], updates: [], tombstones: [{ id: current.envelope.record_id, family: "fund_ledger_entry", data: current.data }] })
+  // A move between funds goes as a pair, so the two funds never drift apart.
+  const pair = current.data.source_type === "transfer" && current.data.transfer_id != null
+    ? authority.store.values().filter((record) => record.family === "fund_ledger_entry" && record.envelope.record_id !== current.envelope.record_id && record.data.transfer_id === current.data.transfer_id)
+    : []
+  await authority.commitSourceDiff({ creates: [], updates: [], tombstones: [current, ...pair].map((record) => ({ id: record.envelope.record_id, family: "fund_ledger_entry", data: record.data })) })
+}
+
+/** How many purchases the fund paid, and the context they all share, if they share one. */
+function purchasesPaid(authority: ReturnType<typeof requireEncryptedAuthority>, fundId: string): { count: number; context: string | null } {
+  const state = authority.getState()
+  const contexts = new Set<string | null>()
+  let count = 0
+  for (const raw of state.fundLedgerEntries) {
+    if (String(raw.fund_id ?? "") !== fundId || raw.is_voided === true || raw.is_deleted === true || raw.direction !== "out" || raw.source_type !== "transaction" || raw.source_transaction_id == null) continue
+    count += 1
+    const linked = resolveRecord(authority, "transaction", String(raw.source_transaction_id))
+    const transaction = linked ? state.transactions.find((item) => sameReference(item.id, linked.sourceId)) : undefined
+    const context = transaction?.contextId ? state.contexts.find((item) => sameReference(item.id, transaction.contextId!)) : undefined
+    contexts.add(context?.name ?? null)
+  }
+  const only = contexts.size === 1 ? [...contexts][0] : null
+  return { count, context: only ?? null }
+}
+
+/**
+ * Move money from one fund to another: one write, an entry out of one and an entry into the other, sharing
+ * a `transfer_id`. Only the funds change; nothing reaches Activity or the budget. Both funds must be active
+ * and the amount no more than the first fund holds.
+ */
+export async function moveEncryptedFundMoney(deps: EncryptedOperationDependencies, fromId: string, toId: string, amount: string, entryDate: string = getLocalDateKey()): Promise<{ transferId: string }> {
+  const authority = requireEncryptedAuthority(deps)
+  const from = fundRecord(authority, fromId)
+  const to = fundRecord(authority, toId)
+  const active = (record: typeof from) => Boolean(record) && (record!.data.status ?? "active") === "active" && record!.data.is_deleted !== true
+  if (!active(from)) throw new Error("Move money from an active fund.")
+  if (fromId === toId) throw new Error("Choose another fund to move the money to.")
+  if (!active(to)) throw new Error("Choose an active fund to move the money to.")
+  const amountCents = parseMoneyCents(amount)
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) throw new Error("Amount must be greater than zero.")
+  const balance = ledgerBalance(ledgerEntriesFromState(deps), fromId)
+  if (amountCents > balance) throw new Error(`${String(from!.data.name ?? "This fund")} has only ${formatCurrencyCents(Math.max(balance, 0))}.`)
+  const transferId = createEncryptedRecordId()
+  const entry = (fundId: string, otherId: string, direction: "in" | "out") => {
+    const id = createEncryptedRecordId()
+    return { id, family: "fund_ledger_entry", data: { id, fund_id: fundId, entry_date: entryDate, entry_type: direction === "out" ? "withdrawal" : "contribution", direction, amount_cents: amountCents, source_type: "transfer", source_transaction_id: null, source_closeout_id: null, transfer_id: transferId, transfer_fund_id: otherId, note: null, is_voided: false, is_deleted: false } }
+  }
+  await authority.commitSourceDiff({ creates: [entry(fromId, toId, "out"), entry(toId, fromId, "in")], updates: [], tombstones: [] })
+  return { transferId }
+}
+
+/** "Not yet" on "The trip’s done": remembered on the fund, so it holds on every device until the fund changes. */
+export async function dismissEncryptedFundDone(deps: EncryptedOperationDependencies, fundId: string, key: string): Promise<void> {
+  const authority = requireEncryptedAuthority(deps)
+  const current = fundRecord(authority, fundId)
+  if (!current) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
+  await authority.commitSourceDiff({ creates: [], updates: [{ id: current.envelope.record_id, family: "fund", data: { ...current.data, done_dismissed_key: key } }], tombstones: [] })
 }
 
 function activeEntryDates(entries: FundLedgerEntry[], fundId: string): string[] {
@@ -279,7 +340,9 @@ function describedEntries(authority: ReturnType<typeof requireEncryptedAuthority
     const linked = entry.source_transaction_id ? resolveRecord(authority, "transaction", entry.source_transaction_id) : undefined
     const transaction = linked ? state.transactions.find((item) => sameReference(item.id, linked.sourceId)) : undefined
     const context = transaction?.contextId ? state.contexts.find((item) => sameReference(item.id, transaction.contextId!)) : undefined
-    return { ...entry, source_month: closeout?.month == null ? null : String(closeout.month).slice(0, 7), transaction_expense: transaction?.expense ?? null, transaction_date: transaction?.date ?? null, transaction_context: context ? { id: context.id, name: context.name } : null }
+    const otherFund = raw.transfer_fund_id == null ? undefined : state.funds.find((item) => String(item.id ?? "") === String(raw.transfer_fund_id))
+    const transfer = raw.source_type === "transfer" ? { transfer_id: raw.transfer_id == null ? null : String(raw.transfer_id), transfer_fund_id: raw.transfer_fund_id == null ? null : String(raw.transfer_fund_id), transfer_fund_name: otherFund?.name == null ? null : String(otherFund.name) } : {}
+    return { ...entry, ...transfer, source_month: closeout?.month == null ? null : String(closeout.month).slice(0, 7), transaction_expense: transaction?.expense ?? null, transaction_date: transaction?.date ?? null, transaction_context: context ? { id: context.id, name: context.name } : null }
   })
 }
 

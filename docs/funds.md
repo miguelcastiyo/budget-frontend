@@ -17,7 +17,7 @@ Funds is reached from the Funds row on Overview and the Funds link row on Insigh
 
 - Header: "Funds" and a New fund button.
 - **Total in funds**: the total of active funds, then the current month's Savings budget: "$X of $Y to save", a bar, what is still to put away, and **Plan**, which opens the plan sheet. With no Savings budget for the month it says so and links to Set budget.
-- **Goals**: goal funds sorted by target month (none last). Each row shows balance of goal, a bar, and a status line. When this month has a plan for the fund, the bar carries a marker at where the balance would be once the plan is saved (hidden at 0% or once the goal is reached).
+- **Goals**: goal funds sorted by target month (none last), then reached and spent goals. A spent goal shows "$20 left", "Paid $380 for Japan 2026" and "Spent as planned", and its bar shows how much of what was saved was spent. Each row shows balance of goal, a bar, and a status line. When this month has a plan for the fund, the bar carries a marker at where the balance would be once the plan is saved (hidden at 0% or once the goal is reached).
 - **Open-ended**: funds without a goal, with their balance and this month's plan.
 - **Archived · N** links to the archived view.
 - Empty state: "Give your savings a job", one-tap starters (Emergency fund and others in `QUICK_START_FUNDS`) that open the create dialog with the name filled in, and New fund.
@@ -27,6 +27,7 @@ Funds is reached from the Funds row on Overview and the Funds link row on Insigh
 `fundPace` in `lib/domain/financial/funds.ts` gives each goal fund a status:
 
 - `open_ended`: no goal. `no_target`: a goal without a target month. `reached`: balance at or above the goal.
+- `spent`: a goal fund that was saved to its goal and then paid for purchases (`isFundSpent`, from `fundFlows`: everything put in, a move from another fund included, and what it paid for purchases). It is never behind; see "When the trip's done".
 - `on_track` or `behind`. The pace line runs from the 1st of the month of the fund's first entry to the end of the target month. It is checked at the start of the current month, so a fund is never behind in the month it starts. Behind means at least $1 short; the gap is rounded up to whole dollars.
 - `neededPerMonthCents`: what is left of the goal divided by the months left, this month included, rounded up to whole dollars. `finishMonth`: when this month's plan would reach the goal if kept up.
 
@@ -34,10 +35,12 @@ Funds is reached from the Funds row on Overview and the Funds link row on Insigh
 
 ## Fund page
 
-- Back link to Funds, and a "Fund options for <name>" menu: Edit fund, Archive fund or Restore fund.
+- Back link to Funds, and a "Fund options for <name>" menu (below).
 - **Balance**: name (Archived badge when archived), balance, "of $goal goal · N%", a bar, a status with the pace sentence, and Add money and Use money (disabled while archived).
 - **This month** (active funds): "$X of $Y planned" with Change, or "$X added · nothing planned" with Plan. Both open the plan sheet. The starting balance doesn't count as added.
-- **Activity**: every entry, newest first. Entries made from a transaction show the transaction's description and "Savings transaction" or "not in the budget", with a link icon. Two or more purchases the fund paid that share a context fold into one row ("Japan 2026", "Oct 2 – Oct 9 · 18 purchases · not in the budget") placed where its newest purchase sits; it links to `/transactions?context_id=…&when=all` (`activityRows` in `fund-copy.ts`); closeout entries read "November leftover" with "from closing November"; the rest say "fund only". Manual, starting-balance and correction entries have an "Entry actions" menu (edit, delete). Entries made from a transaction or a closeout change with their source and have no menu.
+- Spent goal funds: a "Spent as planned" badge, "$20 left", "Saved $400 of $400 · paid $380 for Japan 2026" (the context the purchases share, else "for 3 purchases"), and no This month section. **The trip’s done** card follows (see below).
+- Options menu: Edit fund, **Move money** (active funds with money in them), Archive fund or Restore fund.
+- **Activity**: every entry, newest first. Entries made from a transaction show the transaction's description and "Savings transaction" or "not in the budget", with a link icon. Two or more purchases the fund paid that share a context fold into one row ("Japan 2026", "Oct 2 – Oct 9 · 18 purchases · not in the budget") placed where its newest purchase sits; it links to `/transactions?context_id=…&when=all` (`activityRows` in `fund-copy.ts`); closeout entries read "November leftover" with "from closing November"; the rest say "fund only". Manual, starting-balance and correction entries have an "Entry actions" menu (edit, delete). Moves between funds read "Moved to <fund>" or "Moved from <fund>" with "between funds", and their menu has only Delete, which deletes both sides. Entries made from a transaction or a closeout change with their source and have no menu.
 
 ## Add money and Use money
 
@@ -83,13 +86,21 @@ A withdrawal lowered to nothing is voided. Other edits ask nothing; a date chang
 
 **On screen.** Activity rows carry a piggy-bank mark ("Paid from a fund") and the filter sheet's Marked group has "Paid from a fund". The plain month view shows a **Paid from funds** row ("N purchases · not in <Month>’s budget") under the month card; tapping it filters to the mark. The transaction detail shows what the fund paid, what stays in the budget, and what was paid back to you.
 
+## When the trip's done
+
+On an active spent fund, **The trip’s done** card says "Move the $20 left to another fund, then archive Japan vacation. It stays in your history." with **Move $20** and **Archive**, or, with nothing left, "Nothing’s left in Japan vacation…" with **Archive Japan vacation**. **Not yet** stores the fund's state (`doneKey`: what it paid and what it holds) on the fund record as `done_dismissed_key`, so the card stays hidden on every device until that changes (`showDoneCard`).
+
+**Move money** (`move-money-sheet.tsx`, from the card or the options menu): From (the fund and its balance), Amount (starts at the whole balance; "All of it" fills it; more than the balance says "<Fund> has only $X."), To (other active funds), and both balances after the move. The button reads "Move $20 to Emergency Fund". Saving is one write (`moveEncryptedFundMoney`): an entry out of one fund and one into the other, both `source_type: "transfer"` with a shared `transfer_id` and the other fund in `transfer_fund_id`. Only the funds change: nothing reaches Activity or the budget, and a move in doesn't count as money added this month. Moves can't be edited; deleting either side deletes both (`deleteEncryptedFundEntry`).
+
+**Archiving with money left** (the card's Archive or the menu's Archive fund) asks "Archive <fund>?": **Move it to another fund first** (the default) opens Move money and archives the fund once the move is saved; **Archive with $X in it** archives it as before, and the money leaves Total in funds until the fund is restored. A fund at $0 or less archives without asking.
+
 ## Plan sheet
 
 `plan-sheet.tsx`, opened from the list's Plan and the fund page's Plan or Change. It plans the current month only.
 
 - **Savings budget**: "$X of $Y assigned" with a bar and what is left. Unassigned savings stays in the budget.
-- One row per active fund (earliest target month first) with its need ("Needs $215 a month for Jun 2027", "No target month", "No goal", "Goal reached", "Target month passed"), − and + buttons that step by $25, and a typed amount. A warning dot marks funds planned below their need.
-- **Split it for me** (`splitSavings` in `lib/domain/financial/savings.ts`): covers each fund's need in order until the budget runs out, then spreads the remaining whole dollars evenly, extra dollars to the first funds.
+- One row per active fund (earliest target month first) with its need ("Needs $215 a month for Jun 2027", "No target month", "No goal", "Goal reached", "Spent as planned", "Target month passed"), − and + buttons that step by $25, and a typed amount. A warning dot marks funds planned below their need.
+- **Split it for me** (`splitSavings` in `lib/domain/financial/savings.ts`): covers each fund's need in order until the budget runs out, then spreads the remaining whole dollars evenly, extra dollars to the first funds. Spent funds get nothing.
 - Over the budget, the sheet shows "$N over your <Month> Savings budget" and Save plan is disabled. Without a Savings budget it links to Set budget; a closed month is read-only.
 - A plan is a target. It never moves money.
 
@@ -124,16 +135,16 @@ Every closeout write carries the month's budget record, unchanged, as a compare-
 ## Code
 
 - Routes: `app/funds/page.tsx`, `app/funds/[fundId]/page.tsx`.
-- `app/funds/_components/`: `funds-list-page`, `fund-detail-page`, `fund-parts` (card, section, goal bar, status), `fund-dialog` (create and edit), `fund-target-month-picker`, `fund-entry-dialog`, `plan-sheet`, `fund-shell`.
+- `app/funds/_components/`: `funds-list-page`, `fund-detail-page`, `move-money-sheet` (Move money and the archive question), `fund-parts` (card, section, goal bar, status), `fund-dialog` (create and edit), `fund-target-month-picker`, `fund-entry-dialog`, `plan-sheet`, `fund-shell`.
 - `app/funds/_lib/fund-copy.ts`: money and month formatting, row and entry views, and the pace sentences. `fund-view.ts`: amount parsing, sorting, entry form state and payloads, `lastTagFor`. `fund-actions.ts`: archive, restore, delete entry.
 - `components/budget/transaction-fund-field.tsx`: the Fund row and `useTransactionFund`. `components/budget/fund-change-question.tsx`: the amount-change question.
 - `app/transactions/_components/pay-from-fund-sheet.tsx`: Pay from a fund.
-- Domain and records: `lib/domain/financial/funds.ts` (`fundPace`), `lib/domain/financial/savings.ts` (`splitSavings`), `lib/privacy/encrypted-authority/fund-operations.ts` (`prepareFundSpending`, `transactionFundLink`, `setEncryptedFundPayments`), `lib/domain/financial/fund-paid.ts` (the budget rule, `fitPicks`, the edit question), `transaction-operations.ts` (fund links on transactions), `savings-plan-operations.ts`.
+- Domain and records: `lib/domain/financial/funds.ts` (`fundPace`, `fundFlows`, `isFundSpent`), `lib/domain/financial/savings.ts` (`splitSavings`), `lib/privacy/encrypted-authority/fund-operations.ts` (`prepareFundSpending`, `transactionFundLink`, `setEncryptedFundPayments`, `moveEncryptedFundMoney`, `dismissEncryptedFundDone`), `lib/domain/financial/fund-paid.ts` (the budget rule, `fitPicks`, the edit question), `transaction-operations.ts` (fund links on transactions), `savings-plan-operations.ts`.
 
 ## Tests
 
-- `npm run test:funds` (`scripts/test-funds.cjs`): pace, the screen sentences, entry views, payloads, `lastTagFor`, `splitSavings`.
+- `npm run test:funds` (`scripts/test-funds.cjs`): pace (spent included), the screen sentences, entry views (moves included), payloads, `lastTagFor`, `splitSavings`, the trip's-done card, Move money and archive copy.
 - `npm run test:closeouts`: closing, editing (allocations and fund entries replaced, snapshot kept), changed-since-closing reasons and Keep current closeout, rollovers (validation, next month's budget, savings plan, Settings, editing, reopening, older rollovers), and conflicts when two devices close the same month or the budget changes first, against an in-memory backend that enforces revisions.
 - `npm run test:fund-paid` (`scripts/test-fund-paid.cjs`): the budget rule in Overview, Insights and Activity, `applyFundWithdrawals`, `fitPicks`, the edit question and its words, and the fund page's context rows.
-- `npm run test:authority-operations`: fund spending; creating, keeping, moving and removing a transaction's fund; the amount-change answers; Pay from a fund (one write, Change, refusals); and both delete answers.
-- `tests/e2e/funds.spec.ts` (in `test:e2e:ui`): the redirects; the list (empty state, goals and open-ended, archive, restore, edit); the fund page (every Add and Use mode, balance and pace copy, editing and deleting entries); the Fund row in the transaction sheet; the plan sheet. `tests/e2e/fund-paid.spec.ts` (in `test:e2e:ui`): paying a context's purchases from a fund, the month total and Paid from funds row, Change, the fund page's context row, the payback question and the delete question. `tests/e2e/review.spec.ts` covers filing a capture into a fund; `test:pending-rollout` and `test:pending-lifecycle` cover the finalize batch.
+- `npm run test:authority-operations`: fund spending; creating, keeping, moving and removing a transaction's fund; the amount-change answers; Pay from a fund (one write, Change, refusals); both delete answers; a spent fund's fields, Not yet, and moving money (one write, refusals, deleting the pair).
+- `tests/e2e/funds.spec.ts` (in `test:e2e:ui`): the redirects; the list (empty state, goals and open-ended, archive, restore, edit); the fund page (every Add and Use mode, balance and pace copy, editing and deleting entries); the Fund row in the transaction sheet; the plan sheet. `tests/e2e/fund-paid.spec.ts` (in `test:e2e:ui`): paying a context's purchases from a fund, the month total and Paid from funds row, Change, the fund page's context row, the payback question and the delete question; and a goal fund that paid for a trip reading spent, Not yet, the archive question, Move money and deleting the move. `tests/e2e/review.spec.ts` covers filing a capture into a fund; `test:pending-rollout` and `test:pending-lifecycle` cover the finalize batch.

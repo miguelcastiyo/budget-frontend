@@ -333,5 +333,57 @@ function makeAuthority(initialRecords = []) {
     assert(pay.records.get(returnedEntry).data.is_voided === true, "\"Yes\" voids the withdrawal so the money is back in the fund")
   }
 
+  // The trip's done: a spent goal fund, moving what's left, Not yet, and deleting a move.
+  {
+    const { setEncryptedFundPayments, moveEncryptedFundMoney, dismissEncryptedFundDone, getEncryptedFunds, getEncryptedFundEntries, deleteEncryptedFundEntry, updateEncryptedFundEntry, updateEncryptedFund } = require("../lib/privacy/encrypted-authority/fund-operations.ts")
+    const entryRecord = (id, fundId, direction, cents, sourceType = "manual") => makeRecord(id, "fund_ledger_entry", { fund_id: fundId, entry_date: "2026-09-01", entry_type: direction === "in" ? "contribution" : "withdrawal", direction, amount_cents: cents, source_type: sourceType, source_transaction_id: null, source_closeout_id: null, note: null, is_voided: false, is_deleted: false })
+    const done = makeAuthority([
+      makeRecord("trip", "fund", { name: "Japan vacation", status: "active", goal_amount_cents: 40000, target_month: "2026-10" }),
+      makeRecord("ef", "fund", { name: "Emergency Fund", status: "active" }),
+      makeRecord("old", "fund", { name: "Old", status: "archived" }),
+      makeRecord("ctx_japan", "taxonomy_context", { name: "Japan 2026" }),
+      entryRecord("e_trip", "trip", "in", 40000, "starting_balance"),
+      entryRecord("e_ef", "ef", "in", 100000, "starting_balance"),
+      makeRecord("tx_hotel", "transaction", { date: "2026-10-03", expense: "Hotel", amountCents: 30000, amount_cents: 30000, category: "wants", contextId: "ctx_japan", isDeleted: false, source: "manual", notes: null }),
+      makeRecord("tx_train", "transaction", { date: "2026-10-04", expense: "Train", amountCents: 8000, amount_cents: 8000, category: "wants", contextId: "ctx_japan", isDeleted: false, source: "manual", notes: null }),
+    ])
+    const fundsNow = async () => (await getEncryptedFunds(deps(done.authority), { status: "all" })).items
+    let trip = (await fundsNow()).find((item) => item.id === "trip")
+    assert(trip.is_spent === false && trip.saved_in_amount === "400.00", "saved to the goal but unused is not spent")
+    await setEncryptedFundPayments(deps(done.authority), "trip", { candidates: ["tx_hotel", "tx_train"], payments: [{ transaction_id: "tx_hotel", amount: "300.00" }, { transaction_id: "tx_train", amount: "80.00" }] })
+    trip = (await fundsNow()).find((item) => item.id === "trip")
+    assert(trip.is_spent === true && trip.purchases_paid_amount === "380.00" && trip.purchases_paid_count === 2 && trip.purchases_context === "Japan 2026" && trip.current_balance === "20.00", "paying for the trip makes the fund spent, with what it paid and for what")
+
+    // Not yet is kept on the fund, and an edit of the fund keeps it.
+    await dismissEncryptedFundDone(deps(done.authority), "trip", "380.00:20.00")
+    await updateEncryptedFund(deps(done.authority), "trip", { name: "Japan vacation", goal_amount: "400.00", target_month: "2026-10", notes: null })
+    assert((await fundsNow()).find((item) => item.id === "trip").done_dismissed_key === "380.00:20.00", "Not yet is remembered on the fund")
+
+    // Refusals write nothing.
+    let commits = 0
+    const commit = done.authority.commitSourceDiff
+    done.authority.commitSourceDiff = async (diff) => { commits += 1; return commit(diff) }
+    for (const [from, to, amount, message] of [["trip", "trip", "5.00", /another fund/], ["trip", "old", "5.00", /active fund/], ["old", "ef", "5.00", /active fund/], ["trip", "ef", "20.01", /has only \$20\.00/], ["trip", "ef", "0", /greater than zero/]]) {
+      await require("node:assert/strict").rejects(() => moveEncryptedFundMoney(deps(done.authority), from, to, amount), message)
+    }
+    assert(commits === 0, "refused moves write nothing")
+
+    const { transferId } = await moveEncryptedFundMoney(deps(done.authority), "trip", "ef", "20.00", "2026-10-20")
+    assert(commits === 1, "a move is one write")
+    const pair = [...done.records.values()].filter((record) => record.data.transfer_id === transferId)
+    assert(pair.length === 2 && pair.every((record) => record.data.source_type === "transfer" && record.data.amount_cents === 2000 && record.data.entry_date === "2026-10-20"), "two entries share the move")
+    const after = await fundsNow()
+    assert(after.find((item) => item.id === "trip").current_balance === "0.00" && after.find((item) => item.id === "ef").current_balance === "1020.00", "the money moves between the funds")
+    assert(after.find((item) => item.id === "trip").is_spent === true, "a fund still reads spent after moving what's left")
+    const efEntries = (await getEncryptedFundEntries(deps(done.authority), "ef")).items
+    const movedIn = efEntries.find((item) => item.source_type === "transfer")
+    assert(movedIn.direction === "in" && movedIn.transfer_fund_name === "Japan vacation", "each side names the other fund")
+    await require("node:assert/strict").rejects(() => updateEncryptedFundEntry(deps(done.authority), "ef", movedIn, { amount: "10.00" }), /only be deleted/)
+    await deleteEncryptedFundEntry(deps(done.authority), "ef", movedIn)
+    assert([...done.records.values()].filter((record) => record.data.transfer_id === transferId).length === 0, "deleting one side deletes both")
+    const restored = await fundsNow()
+    assert(restored.find((item) => item.id === "trip").current_balance === "20.00" && restored.find((item) => item.id === "ef").current_balance === "1000.00", "and both funds go back")
+  }
+
   console.log("Encrypted authority operation tests passed")
 })().catch((error) => { console.error(error); process.exitCode = 1 })

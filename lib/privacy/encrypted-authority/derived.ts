@@ -9,7 +9,7 @@ import { budgetCents } from "@/lib/domain/financial/fund-paid"
 import { detectSubscriptions, groupSpending, monthsFrom, spendingByMonth, tagDetail, TAG_MONTHS_SHOWN } from "@/lib/domain/financial/insights-history"
 import { resolveRules, dueDate, generatedTransaction, recurringRuleFromRaw, type RecurringOccurrence } from "@/lib/domain/financial/recurring"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
-import { ledgerBalance, type Fund, type FundLedgerEntry } from "@/lib/domain/financial/funds"
+import { fundFlows, isFundSpent, ledgerBalance, type Fund, type FundLedgerEntry } from "@/lib/domain/financial/funds"
 import { planSummary, type SavingsPlan } from "@/lib/domain/financial/savings"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { dailyAllowanceCents } from "@/lib/domain/financial/pace"
@@ -351,6 +351,8 @@ export function encryptedSavingsPlan(state: RehydratedFinancialState, month: str
     let pace: any = { status: "unavailable", planning_basis_balance: null, goal_shortfall: null, months_remaining: null, recommended_amount: null }
     if (fund.status !== "active") pace = { status: "unavailable", planning_basis_balance: null, goal_shortfall: null, months_remaining: null, recommended_amount: null }
     else if (goal == null) pace = { status: "no_goal", planning_basis_balance: null, goal_shortfall: null, months_remaining: null, recommended_amount: null }
+    // Saved to its goal and used: it needs nothing more.
+    else if (isFundSpent(goal, fundFlows(entries, fund.id))) pace = { status: "spent", planning_basis_balance: formatMoneyCents(basis), goal_shortfall: "0.00", months_remaining: null, recommended_amount: "0.00" }
     else if (targetMonth == null) pace = { status: "no_target", planning_basis_balance: null, goal_shortfall: null, months_remaining: null, recommended_amount: null }
     else if (targetMonth < month) pace = { status: "overdue", planning_basis_balance: formatMoneyCents(basis), goal_shortfall: formatMoneyCents(shortfall ?? 0), months_remaining: null, recommended_amount: null }
     else {
