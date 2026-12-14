@@ -12,7 +12,7 @@ Last reviewed: 2026-12-12
 - **Planning**: Budget (`/settings/budget`), Recurring (`/recurring`).
 - **Organize**: Tags, Contexts ("Trips, events, and projects"), Cards.
 - **Privacy & data**: Privacy & Vault (`/settings/vault`), Import & export (`/settings/data`).
-- **Account**: People (`/settings/invites`, owners only), Appearance, Log out.
+- **Account**: People (`/settings/invites`, owners only, "Invite people to use Budget"), Appearance, Log out.
 - A closing line: "Your financial data is encrypted on this device before it's saved."
 
 Every link row uses `SettingsRow` from `app/settings/_components/settings-row.tsx`: a 52 px row (60 px with a second line) with an icon, label, optional value and a chevron. Groups use `SettingsGroup`, which puts the group's name above a bordered card.

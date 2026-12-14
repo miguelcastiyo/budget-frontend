@@ -48,7 +48,7 @@ Current users:
 - Settings -> Recurring detail flow
 - Settings profile edit flow
 - Settings -> Tags create/edit flows
-- Settings -> Invites create flow
+- Settings -> People: the invite sheet and the person sheet
 - Activity -> Filters (mobile)
 
 ## Mobile Bottom Navigation

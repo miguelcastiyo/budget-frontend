@@ -221,7 +221,7 @@ export default function SettingsPage() {
 
         <SettingsGroup title="Account">
           {isOwner && (
-            <SettingsRow icon={<Users />} label="People" description="Invite others to your budget" href="/settings/invites" />
+            <SettingsRow icon={<Users />} label="People" description="Invite people to use Budget" href="/settings/invites" />
           )}
           <div className="px-4 pb-3 pt-2">
             <div className="flex min-h-10 items-center gap-3">
