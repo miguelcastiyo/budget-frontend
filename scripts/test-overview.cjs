@@ -116,6 +116,8 @@ assert.deepEqual(view.todoItems({ ...none, setupStatus }).map((item) => item.tas
 assert.deepEqual(view.todoItems({ ...none, setupStatus, setupDismissed: true }), [], "the old progress-card dismissal still hides setup")
 assert.deepEqual(view.todoItems({ ...none, setupStatus: { ...setupStatus, onboarding_dismissed: true } }), [])
 assert.deepEqual(view.todoItems({ ...none, pendingCount: 3, reviewEnabled: false }), [], "review needs pending capture")
+assert.deepEqual(view.todoItems({ ...none, owed: { totalCents: 45620, count: 2, oldestDays: 14 } }), [{ kind: "owed", totalCents: 45620, count: 2 }], "money owed on splits is a to-do")
+assert.deepEqual(view.todoItems({ ...none, owed: { totalCents: 0, count: 0, oldestDays: 0 } }), [], "nothing owed, no to-do")
 assert.deepEqual(view.todoItems({ ...none, previousCloseout: { month: "2026-11", status: "closed", is_closeable: false, computed, closeout: saved } }), [])
 
 // Funds: active funds only.

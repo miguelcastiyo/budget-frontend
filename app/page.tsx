@@ -25,6 +25,7 @@ import { FundsRow } from "./_components/funds-row"
 import { RecurringRow } from "./_components/recurring-row"
 import { OverviewSkeleton } from "./_components/overview-skeleton"
 import { formatSavingsCurrency } from "@/lib/formatters"
+import type { OwedSummary } from "@/lib/domain/financial/split"
 
 /** Set by the first-run progress card this page used to show; it still hides the setup steps. */
 const FIRST_MONTH_PROGRESS_DISMISSED_KEY = "budget-first-month-progress-dismissed"
@@ -35,6 +36,7 @@ export default function OverviewPage() {
   const authority = useFinancialAuthority()
   const [currentMonth, setCurrentMonth] = useState(getCurrentMonthKey())
   const [setupDismissed, setSetupDismissed] = useState(false)
+  const [owed, setOwed] = useState<OwedSummary | null>(null)
   const [isCloseoutTrayOpen, setIsCloseoutTrayOpen] = useState(false)
   const [closeoutTrayMode, setCloseoutTrayMode] = useState<MonthCloseoutTrayMode>("close")
   const data = useOverviewData(currentMonth)
@@ -54,6 +56,13 @@ export default function OverviewPage() {
 
   const summary = useMemo(() => overview ? summaryView(overview, closeout) : null, [overview, closeout])
   const rows = useMemo(() => overview ? budgetRows(overview, (cents) => formatSavingsCurrency(cents / 100)) : [], [overview])
+  // Owed to you on split purchases: read from the Vault after each load of the month.
+  useEffect(() => {
+    if (!vaultReady) return
+    let current = true
+    authority.getOwedSplits().then((result) => { if (current) setOwed(result.summary) }).catch(() => { if (current) setOwed(null) })
+    return () => { current = false }
+  }, [authority, vaultReady, overview])
   const todo = todoItems({
     pendingCount: authority.pendingGlobalCount,
     reviewEnabled,
@@ -61,6 +70,7 @@ export default function OverviewPage() {
     recurringFailed: data.recurringFailed,
     setupStatus: setupStatus ?? null,
     setupDismissed,
+    owed: vaultReady ? owed : null,
   })
   const pendingMonth = reviewEnabled ? authority.getPendingMonthSummary(currentMonth) : null
   const marker = summary?.kind === "current" && summary.pace ? summary.elapsedPercent : null

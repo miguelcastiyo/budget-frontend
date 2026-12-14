@@ -1,12 +1,11 @@
-import { Checkbox } from "@/components/ui/checkbox"
+import { SplitField } from "@/components/budget/split-field"
 import { TransactionNotesField } from "@/components/budget/transaction-notes-field"
 import type { RecurringBillingType } from "@/lib/domain/financial/app-types"
 import type { RecurringEditScope } from "./transaction-editor-types"
 import { TransactionRecurringControls } from "./transaction-recurring-controls"
 
 interface TransactionDetailsSectionProps {
-  isSplit: boolean
-  onSplitChange: (value: boolean) => void
+  split: React.ComponentProps<typeof SplitField>
   notes: string
   notesError: string | null
   onNotesChange: (value: string) => void
@@ -27,20 +26,12 @@ interface TransactionDetailsSectionProps {
 }
 
 export function TransactionDetailsSection({
-  isSplit, onSplitChange, notes, notesError, onNotesChange,
+  split, notes, notesError, onNotesChange,
   ...recurringProps
 }: TransactionDetailsSectionProps) {
   return (
     <>
-      <div className="rounded-xl border border-border/60 p-3">
-        <label className="flex cursor-pointer items-center gap-3">
-          <Checkbox checked={isSplit} onCheckedChange={(checked) => onSplitChange(Boolean(checked))} />
-          <div>
-            <p className="text-sm font-medium">Split expense</p>
-            <p className="text-xs text-muted-foreground">Marks this transaction as your portion of a shared expense.</p>
-          </div>
-        </label>
-      </div>
+      <SplitField {...split} />
       <TransactionRecurringControls {...recurringProps} />
       <div className="space-y-2">
         <TransactionNotesField value={notes} onChange={onNotesChange} error={notesError} />

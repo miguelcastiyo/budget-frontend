@@ -1,7 +1,8 @@
 "use client"
 import { useEffect, useState } from "react"
 
-const CLIENT_VERSION = 1
+// 2: split purchases (split_total_cents and friends in transaction records).
+const CLIENT_VERSION = 2
 export function ClientUpdateNotice() {
   const [required, setRequired] = useState(false)
   useEffect(() => {

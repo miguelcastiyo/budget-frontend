@@ -1,6 +1,8 @@
 import { useRef, useState } from "react"
 import type { Category, Card as CardType, Context, RecurringBillingType, Tag, Transaction, TransactionSuggestion } from "@/lib/domain/financial/app-types"
 import type { RecurringEditScope } from "./transaction-editor-types"
+import type { SplitShareMode } from "./split-field"
+import type { SplitSettle } from "@/lib/domain/financial/split"
 
 export function useTransactionEditor({
   mode,
@@ -14,6 +16,9 @@ export function useTransactionEditor({
   const [amount, setAmount] = useState("")
   const [category, setCategory] = useState<Category>("needs")
   const [isSplit, setIsSplit] = useState(false)
+  const [splitShareMode, setSplitShareMode] = useState<SplitShareMode>("half")
+  const [splitOtherShare, setSplitOtherShare] = useState("")
+  const [splitSettle, setSplitSettle] = useState<SplitSettle>("owed")
   const [tagId, setTagId] = useState("")
   const [cardId, setCardId] = useState("")
   const [notes, setNotes] = useState("")
@@ -59,7 +64,7 @@ export function useTransactionEditor({
 
   return {
     date, setDate, expense, setExpense, amount, setAmount, category, setCategory,
-    isSplit, setIsSplit, tagId, setTagId, cardId, setCardId, notes, setNotes,
+    isSplit, setIsSplit, splitShareMode, setSplitShareMode, splitOtherShare, setSplitOtherShare, splitSettle, setSplitSettle, tagId, setTagId, cardId, setCardId, notes, setNotes,
     makeRecurring, setMakeRecurring, recurringEditScope, setRecurringEditScope,
     recurringBillingType, setRecurringBillingType, recurringBillingDay, setRecurringBillingDay,
     tags, setTags, quickPickTags, setQuickPickTags, cards, setCards, contexts, setContexts,

@@ -450,5 +450,76 @@ function makeAuthority(initialRecords = []) {
     assert(withdrawal().amount_cents === 9000, "past what the fund paid, only the extra $10 is asked about and taken from the fund")
   }
 
+  // Split purchases: the amount is your share; paying back can go into the fund that paid. Each is one write.
+  {
+    const { setEncryptedFundPayments } = require("../lib/privacy/encrypted-authority/fund-operations.ts")
+    const { uiTransaction } = require("../lib/privacy/encrypted-authority/authority-adapters.ts")
+    const { markEncryptedSplitPaidBack, markEncryptedSplitsPaidBack } = require("../lib/privacy/encrypted-authority/transaction-operations.ts")
+    const strict = require("node:assert/strict")
+    const trip = makeAuthority([
+      makeRecord("tag_t", "taxonomy_tag", { name: "Travel", icon_key: null, is_deleted: false }),
+      makeRecord("fund_t", "fund", { name: "Emergency Fund", status: "active" }),
+      makeRecord("tx_old", "transaction", { date: "2026-09-01", expense: "Dinner", amount_cents: 5000, category: "wants", is_split: true, tag_id: "tag_t", is_deleted: false, source: "manual", notes: "still not split" }),
+    ])
+    let writes = 0
+    const commit = trip.authority.commitSourceDiff
+    trip.authority.commitSourceDiff = async (diff) => { writes++; return commit(diff) }
+    const ui = (id) => uiTransaction(trip.authority, trip.records.get(id))
+    const withdrawal = (id) => [...trip.records.values()].find((record) => record.family === "fund_ledger_entry" && record.data.source_transaction_id === id)?.data
+    const hotel = await createEncryptedTransaction(deps(trip.authority), { date: "2026-10-14", expense: "Hotel", amount: "456.20", category: "wants", tag_id: "tag_t", split: { total: "912.40", settle: "owed" } })
+    strict.equal(hotel.amount, "456.20", "the amount is your share")
+    strict.deepEqual(hotel.split, { status: "owed", total: "912.40", owed: "456.20", paid_back: "0.00", paid_back_on: null, settle: "owed" })
+    strict.equal(hotel.is_split, true)
+    strict.equal(trip.records.get(hotel.id).data.split_total_cents, 91240)
+    await strict.rejects(() => createEncryptedTransaction(deps(trip.authority), { date: "2026-10-14", expense: "Hotel", amount: "999.00", category: "wants", tag_id: "tag_t", split: { total: "912.40", settle: "owed" } }), /Request validation failed/)
+
+    // A fund pays the whole charge while half is owed.
+    await setEncryptedFundPayments(deps(trip.authority), "fund_t", { candidates: [hotel.id], payments: [{ transaction_id: hotel.id, amount: "912.40" }] })
+    strict.equal(withdrawal(hotel.id).amount_cents, 91240, "a fund can pay all of an owed split")
+    const renamed = await updateEncryptedTransaction(deps(trip.authority), ui(hotel.id), { expense: "Hotel Gracery" })
+    strict.equal(renamed.split.total, "912.40", "an edit without a split keeps it")
+    strict.equal(withdrawal(hotel.id).amount_cents, 91240)
+
+    // Partly paid back into the fund, then the rest kept.
+    writes = 0
+    await strict.rejects(() => markEncryptedSplitPaidBack(deps(trip.authority), ui(hotel.id), { amount: "200.00", date: "2026-10-20" }), /FUND_CHANGE_REQUIRED/)
+    const partly = await markEncryptedSplitPaidBack(deps(trip.authority), ui(hotel.id), { amount: "200.00", date: "2026-10-20", fund_change: "fund" })
+    strict.equal(writes, 1, "a payback is one write")
+    strict.equal(partly.split.owed, "256.20")
+    strict.equal(partly.split.paid_back_on, "2026-10-20")
+    strict.equal(withdrawal(hotel.id).amount_cents, 71240, "back into the fund: the fund paid that much less")
+    await strict.rejects(() => markEncryptedSplitPaidBack(deps(trip.authority), ui(hotel.id), { amount: "300.00", date: "2026-10-21", fund_change: "fund" }), /Request validation failed/)
+    const done = await markEncryptedSplitPaidBack(deps(trip.authority), ui(hotel.id), { amount: "256.20", date: "2026-10-28", fund_change: "elsewhere" })
+    strict.equal(done.split.status, "settled")
+    strict.equal(done.split.paid_back, "456.20")
+    strict.equal(withdrawal(hotel.id).amount_cents, 71240, "kept: the withdrawal stays as the bank shows")
+
+    // Turning Split on for a fund-paid purchase asks nothing: the owed half hasn't come back yet.
+    const ramen = await createEncryptedTransaction(deps(trip.authority), { date: "2026-10-15", expense: "Ramen", amount: "40.00", category: "wants", tag_id: "tag_t" })
+    await setEncryptedFundPayments(deps(trip.authority), "fund_t", { candidates: [ramen.id], payments: [{ transaction_id: ramen.id, amount: "40.00" }] })
+    const halved = await updateEncryptedTransaction(deps(trip.authority), ui(ramen.id), { amount: "20.00", split: { total: "40.00", settle: "owed" } })
+    strict.equal(halved.split.owed, "20.00")
+    strict.equal(withdrawal(ramen.id).amount_cents, 4000)
+    const unsplit = await updateEncryptedTransaction(deps(trip.authority), ui(ramen.id), { amount: "40.00", is_split: false })
+    strict.equal(unsplit.split, null, "Split off clears it")
+
+    // Several at once: full amounts, one date, one write; the fund-paid one goes back into the fund.
+    const taxi = await createEncryptedTransaction(deps(trip.authority), { date: "2026-10-16", expense: "Taxi", amount: "15.00", category: "wants", tag_id: "tag_t", split: { total: "30.00", settle: "owed" } })
+    const sushi = await createEncryptedTransaction(deps(trip.authority), { date: "2026-10-17", expense: "Sushi", amount: "60.00", category: "wants", tag_id: "tag_t", split: { total: "120.00", settle: "owed" } })
+    await setEncryptedFundPayments(deps(trip.authority), "fund_t", { candidates: [sushi.id], payments: [{ transaction_id: sushi.id, amount: "120.00" }] })
+    writes = 0
+    await markEncryptedSplitsPaidBack(deps(trip.authority), [ui(taxi.id), ui(sushi.id), ui(hotel.id)], "2026-10-30")
+    strict.equal(writes, 1, "several paybacks are one write")
+    strict.equal(ui(taxi.id).split.status, "settled")
+    strict.equal(ui(sushi.id).split.paid_back_on, "2026-10-30")
+    strict.equal(withdrawal(sushi.id).amount_cents, 6000)
+
+    // An old-style split is left as it was.
+    const old = await updateEncryptedTransaction(deps(trip.authority), ui("tx_old"), { expense: "Dinner out" })
+    strict.equal(old.is_split, true)
+    strict.equal(old.split.status, "legacy")
+    strict.equal(trip.records.get("tx_old").data.split_total_cents, null)
+  }
+
   console.log("Encrypted authority operation tests passed")
 })().catch((error) => { console.error(error); process.exitCode = 1 })

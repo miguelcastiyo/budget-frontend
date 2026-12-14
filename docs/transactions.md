@@ -9,7 +9,8 @@ Last reviewed: 2026-12-13
 
 - **Month view**: the default. The viewed month, no filters, no search.
 - **Coming up**: recurring bills due in the viewed month that are not logged yet ("projected" items, `is_projected`).
-- **Marks**: split, has a note, recurring, imported and paid from a fund. They show as small icons on a row and can be filtered on.
+- **Marks**: split, owed to you, has a note, recurring, imported and paid from a fund. They show as small icons on a row and can be filtered on.
+- **Split purchase**: a purchase shared with someone. Its amount is your share; what you paid is kept beside it, and the rest is either owed to you or already settled. See [Split purchases](#split-purchases).
 
 ## Opening the page
 
@@ -54,7 +55,7 @@ Totals by day, month and part come from the page's summary over every match (`tr
 `_components/filter-sheet.tsx`, one sheet on every screen size (a bottom sheet on phones, a dialog on wider screens), titled "Filters":
 
 - **When**: This month (the viewed month), Last 30 days, This year, All time, **Pick dates…** (From and To, and the order: Newest first or Oldest first). Every other range lists newest first.
-- **Category**, **Tag** (most used first; six, then "All N"), **Card**, **Context**, **Marked** (Split, Has a note, Recurring, Imported, Paid from a fund).
+- **Category**, **Tag** (most used first; six, then "All N"), **Card**, **Context**, **Marked** (Split, Owed to you, Has a note, Recurring, Imported, Paid from a fund).
 - Within a group a transaction matches any choice; groups narrow together.
 - Changes stay in the sheet until its button, which says what you'll get: "Show 6 · $265.30", or "No matches". **Clear all** resets the sheet.
 
@@ -63,7 +64,8 @@ Totals by day, month and part come from the page's summary over every match (`tr
 `components/budget/transaction-detail-sheet.tsx`. Tapping a row opens it; editing is one step further.
 
 - The tag tile, the description (the dialog's name), the amount and the full date.
-- Category, Tag, Card, Context, Split. **Tag** and **Card** filter to themselves.
+- Category, Tag, Card, Context, and Split (Yes or No) for a purchase that isn't split with a share. **Tag** and **Card** filter to themselves.
+- **Split** card for a split purchase: You paid, Your share, Owed to you (or Paid back, or "The rest: Settled"), "Waiting · 14 days" while money is owed, **Mark paid back** while it is, and **Change split** (opens the editor). The amount at the top is your share, with "of $912.40" under it.
 - **Recurring**: "Logs on the 27th" (or "on the last day"), linking to Recurring. **Added: Imported** for an imported one.
 - **Paid from a fund** card for a purchase a fund paid: what the fund paid, what stays in the budget when it paid only part, and what was paid back to you when the amount was lowered after.
 - The note, then **More like this**: "Dining out · 6 this month · $265.30", filtering to the tag for the month.
@@ -79,6 +81,27 @@ Totals by day, month and part come from the page's summary over every match (`tr
 - Changes are saved one transaction at a time, newest first, with "Changing 2 of 4…". A transaction that already has what was picked is not written again. The first failure stops the run: the ones before it stay changed and the rest are untouched. The message says so ("Changed 2 of 4, then stopped: …"), and the ones not changed stay selected so the change can be retried. When all succeed, select mode ends with "Changed the tag on 4 transactions." or "Deleted 4 transactions."
 - Each change is the same update the edit sheet makes for one field (`updateTransaction`, `deleteTransaction`), so a Savings transaction's fund link follows the same rules as a single edit.
 
+## Split purchases
+
+The model, in `lib/domain/financial/split.ts`:
+
+- The record's amount (`amount_cents`) is **your share**, so every budget, Overview, Insights, context and tag count uses the share with no special case. What you paid is `split_total_cents`. `split_settle` is `owed` or `settled`; `split_paid_back_cents` adds up every payback and `split_paid_back_on` is the date of the last one. All of these live inside the encrypted record; the backend sees none of them.
+- States (`splitState`): **none**; **legacy** (marked Split before shares: `is_split` with no total; left as it was); **owed** (something is still owed: `total − share − paid back > 0`); **settled** (nothing owed, from the start or once it all came back).
+- Half gives you the odd cent (`halfShareCents`). Your share can't be more than what you paid, and what you paid can't drop below your share plus what already came back.
+- An edit that doesn't send `split` keeps it. Turning Split off clears it.
+
+**Adding one.** The Split field (`components/budget/split-field.tsx`, under More details) has a **Split it** switch, **Your share** (Half · $456.20, or Other amount) and **The rest** (They’ll pay me back, the default, or Already settled), with a line such as "Your $456.20 share counts toward December. $456.20 is owed to you." While split, the amount field reads **Amount you paid**; the sheet sends the share as `amount` and `split: { total, settle }`. A suggestion that was split turns Split on at Half. Editing an old-style split shows the switch on with no share picked until you pick one.
+
+**On screen.** A split row shows the share, "of $912.40" under it, and an amber **Owed $456.20** chip, or a green **Paid back Dec 9** chip once it all came back. In the month view, an **Owed to you** row ("2 splits waiting · oldest 27 days", the total across months) links to the Owed to you page; Overview's To do adds "Owed to you · $X" when anything is owed.
+
+**Mark paid back** (`components/budget/mark-paid-back-sheet.tsx`): how much (the amount owed, or part of it: the rest stays owed), when (Today, Yesterday, Pick a date), and, for a purchase a fund paid, where it went (see `docs/funds.md`). One write (`markEncryptedSplitPaidBack`).
+
+**Owed to you** (`/transactions/owed`): the total, the purchases still owed (oldest first, each with **Paid back**), and what came back in the last 30 days. **Select several** marks the picked ones paid back in full today, in one write (`markEncryptedSplitsPaidBack`); a fund-paid one sends its payback back into the fund.
+
+Older app versions: `CLIENT_VERSION` is 2 since split purchases. Older clients keep unknown fields when they edit a record, but they show the share as a plain amount. To ask them to update, raise `BUDGET_MIN_CLIENT_VERSION` to 2 once this client is live.
+
+Not yet: split recurring bills (rent), a page to finish old-style splits, CSV columns and Review's Split switch.
+
 ## Code
 
 - `app/transactions/page.tsx`: state, loading, the saved view.
@@ -86,4 +109,5 @@ Totals by day, month and part come from the page's summary over every match (`tr
 - `lib/domain/financial/transactions.ts`: `filterTransactions` (with `marks`), `transactionSummary`.
 - `lib/domain/financial/view-models.ts`: `transactionsPageFromState`, with projected items included, left out or alone.
 - Each page entry runs `materializeRecurring` once per month before reading, so bills due by today are written; after an add it runs again.
-- Browser tests: `tests/e2e/activity.spec.ts`, `transactions.spec.ts`, `responsive-trays.spec.ts`.
+- `lib/domain/financial/split.ts`: split states, owed amounts, paybacks and their words (`npm run test:split`). `transaction-operations.ts`: `markEncryptedSplitPaidBack`, `markEncryptedSplitsPaidBack`. `view-models.ts`: `owedSplitsFromState`. `app/transactions/owed/page.tsx`: Owed to you.
+- Browser tests: `tests/e2e/activity.spec.ts`, `transactions.spec.ts`, `responsive-trays.spec.ts`, `split.spec.ts`.

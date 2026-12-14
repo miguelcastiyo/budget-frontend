@@ -1,4 +1,5 @@
 import { fundPaidView } from "@/lib/domain/financial/fund-paid"
+import { splitView } from "@/lib/domain/financial/split"
 import type { FundEntry, Transaction } from "@/lib/domain/financial/app-types"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import { EncryptedFinancialAuthority } from "./authority"
@@ -35,11 +36,15 @@ export function resolveFundEntryRecord(authority: EncryptedFinancialAuthority, e
   return resolveRecord(authority, "fund_ledger_entry", entry.id)
 }
 
-export function transactionData(record: { amountCents: number; isSplit: boolean; tagId: string | null; contextId: string | null; cardId: string | null; recurringExpenseId: string | null; importFingerprint: string | null; isDeleted: boolean }): Record<string, unknown> {
+export function transactionData(record: { amountCents: number; isSplit: boolean; splitTotalCents?: number | null; splitSettle?: string | null; splitPaidBackCents?: number | null; splitPaidBackOn?: string | null; tagId: string | null; contextId: string | null; cardId: string | null; recurringExpenseId: string | null; importFingerprint: string | null; isDeleted: boolean }): Record<string, unknown> {
   return {
     ...record,
     amount_cents: record.amountCents,
     is_split: record.isSplit,
+    split_total_cents: record.splitTotalCents ?? null,
+    split_settle: record.splitTotalCents == null ? null : record.splitSettle ?? "settled",
+    split_paid_back_cents: record.splitTotalCents == null ? null : record.splitPaidBackCents ?? null,
+    split_paid_back_on: record.splitTotalCents == null ? null : record.splitPaidBackOn ?? null,
     tag_id: record.tagId,
     context_id: record.contextId,
     card_id: record.cardId,
@@ -73,7 +78,7 @@ export function uiTransaction(authority: EncryptedFinancialAuthority, record: { 
     card: cardId == null ? null : { id: cardId, name: card?.name ?? "", is_favorite: card?.isFavorite ?? false },
     created_at: "",
     updated_at: "",
-    fund_paid: (() => { const item = state.transactions.find((candidate) => candidate.id === record.sourceId); return item ? fundPaidView(item, state.funds) : null })(),
+    ...(() => { const item = state.transactions.find((candidate) => candidate.id === record.sourceId); return { fund_paid: item ? fundPaidView(item, state.funds) : null, split: item ? splitView(item) : null } })(),
   }
 }
 

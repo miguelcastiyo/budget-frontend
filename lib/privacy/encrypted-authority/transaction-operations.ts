@@ -7,6 +7,20 @@ import { transactionData, resolveTransactionRecord, requireEncryptedAuthority, u
 import { updateEncryptedRecurringTransaction } from "./recurring-commands"
 import { transactionSuggestionsFromState } from "@/lib/domain/financial/view-models"
 import { amountChangeQuestion, withdrawalAfterChange, type FundChange, type FundDelete } from "@/lib/domain/financial/fund-paid"
+import { cashCents, markPaidBack, type SplitInput } from "@/lib/domain/financial/split"
+import type { SplitRequest } from "@/lib/domain/financial/app-types"
+import { splitValues } from "./rehydrate"
+
+/** A request's split as the domain takes it: undefined keeps, null clears. */
+function splitInput(split: SplitRequest | null | undefined): SplitInput | null | undefined {
+  if (split == null) return split
+  return { totalCents: parseMoneyCents(split.total), settle: split.settle }
+}
+
+/** The money that moved for a record: what you paid when it is split. */
+function recordCash(data: Record<string, unknown>): number {
+  return cashCents({ amountCents: Number(data.amount_cents ?? 0), splitTotalCents: splitValues(data).splitTotalCents })
+}
 
 function currentTransactionRecord(current: Transaction, deps: EncryptedOperationDependencies) {
   const authority = requireEncryptedAuthority(deps)
@@ -31,8 +45,9 @@ function linkedEntryChange(authority: ReturnType<typeof requireEncryptedAuthorit
   if (entry.data.direction === "out") {
     if (nextData.category === "savings") throw new Error("Spending paid from a fund must stay in Needs or Wants.")
     // What the fund paid only changes when the person says the difference went through the fund.
-    const oldCents = Number(record.data.amount_cents ?? 0)
-    const newCents = Number(nextData.amount_cents ?? 0)
+    // A split compares what you paid, not your share: money still owed to you hasn't come back yet.
+    const oldCents = recordCash(record.data)
+    const newCents = recordCash(nextData)
     let paid = Number(entry.data.amount_cents ?? 0)
     if (amountChangeQuestion(paid, oldCents, newCents)) {
       if (!fundChange) throw new Error("FUND_CHANGE_REQUIRED")
@@ -87,6 +102,7 @@ function nextTransaction(current: Transaction, input: UpdateTransactionRequest, 
     cardId: current.card?.id ?? null,
     isDeleted: false,
     createdSequence: Number(data.createdSequence ?? data.created_sequence ?? 0),
+    ...splitValues(data),
   }, {
     date: input.date,
     expense: input.expense,
@@ -97,6 +113,7 @@ function nextTransaction(current: Transaction, input: UpdateTransactionRequest, 
     tagId: input.tag_id,
     contextId: input.context_id,
     cardId: input.card_id,
+    split: splitInput(input.split),
   })
 }
 
@@ -115,6 +132,7 @@ export async function createEncryptedTransaction(deps: EncryptedOperationDepende
     tagId: input.tag_id ?? null,
     contextId: input.context_id ?? null,
     cardId: input.card_id ?? null,
+    split: splitInput(input.split) ?? undefined,
   })
   const data = transactionData(record)
   if (input.fund_id) {
@@ -154,6 +172,57 @@ export async function updateEncryptedRecurringTransactionScope(deps: EncryptedOp
   const saved = authority.store.get(record.envelope.record_id)
   if (!saved) throw new Error("ENCRYPTED_AUTHORITY_STATE_INVALID")
   return uiTransaction(authority, saved)
+}
+
+export interface SplitPaidBackInput {
+  /** What came back, as money ("456.20"). */
+  amount: string
+  date: string
+  /** Paid from a fund: whether the money went back into the fund ("fund") or you kept it ("elsewhere"). */
+  fund_change?: FundChange
+}
+
+/** The transaction and fund changes for one payback, without saving them. */
+function paidBackDiff(authority: ReturnType<typeof requireEncryptedAuthority>, current: Transaction, input: SplitPaidBackInput): SourceMutationDiff {
+  const record = resolveTransactionRecord(authority, current)
+  if (!record) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
+  const cents = parseMoneyCents(input.amount)
+  const split = markPaidBack({ amountCents: Number(record.data.amount_cents ?? 0), isSplit: true, ...splitValues(record.data) }, cents, input.date)
+  // Records written by transactionData also carry the camelCase copies; keep them in step.
+  const nextData = { ...record.data, splitPaidBackCents: split.splitPaidBackCents, splitPaidBackOn: split.splitPaidBackOn, split_paid_back_cents: split.splitPaidBackCents, split_paid_back_on: split.splitPaidBackOn }
+  const entry = linkedFundEntry(authority, record)
+  let linked: { previous: { id: string; family: string; data: Record<string, unknown> }; next: { id: string; family: string; data: Record<string, unknown> } } | null = null
+  if (entry && entry.data.direction === "out") {
+    if (!input.fund_change) throw new Error("FUND_CHANGE_REQUIRED")
+    const previous = { id: entry.envelope.record_id, family: entry.family, data: entry.data }
+    // Back into the fund: the fund paid that much less. Kept: the fund still paid it all, as the bank shows.
+    const paid = input.fund_change === "fund" ? Math.max(Number(entry.data.amount_cents ?? 0) - cents, 0) : Number(entry.data.amount_cents ?? 0)
+    linked = { previous, next: paid <= 0 ? { ...previous, data: { ...entry.data, is_voided: true, void_reason: "returned_to_fund" } } : { ...previous, data: { ...entry.data, amount_cents: paid } } }
+  }
+  const recordId = record.envelope.record_id
+  return transactionFundDiff(transactionFundState({ id: recordId, family: "transaction", data: record.data }, linked?.previous), transactionFundState({ id: recordId, family: "transaction", data: nextData }, linked?.next))
+}
+
+/** Records money paid back on a split purchase, and, when a fund paid and it went back there, the fund side. One write. */
+export async function markEncryptedSplitPaidBack(deps: EncryptedOperationDependencies, current: Transaction, input: SplitPaidBackInput): Promise<Transaction> {
+  const authority = requireEncryptedAuthority(deps)
+  await authority.commitSourceDiff(paidBackDiff(authority, current, input))
+  const record = resolveTransactionRecord(authority, current)
+  if (!record) throw new Error("ENCRYPTED_AUTHORITY_STATE_INVALID")
+  return uiTransaction(authority, record)
+}
+
+/** Marks several splits paid back in full on one date. A purchase a fund paid sends its payback back into the fund. One write. */
+export async function markEncryptedSplitsPaidBack(deps: EncryptedOperationDependencies, items: Transaction[], date: string): Promise<void> {
+  const authority = requireEncryptedAuthority(deps)
+  const diff: SourceMutationDiff = { creates: [], updates: [], tombstones: [] }
+  for (const item of items) {
+    if (!item.split || item.split.status !== "owed") continue
+    const part = paidBackDiff(authority, item, { amount: item.split.owed, date, fund_change: "fund" })
+    diff.creates.push(...part.creates); diff.updates.push(...part.updates); diff.tombstones.push(...part.tombstones)
+  }
+  if (diff.updates.length === 0) return
+  await authority.commitSourceDiff(diff)
 }
 
 export function prepareTransactionDeletion(deps: EncryptedOperationDependencies, current: Transaction): SourceMutationDiff {

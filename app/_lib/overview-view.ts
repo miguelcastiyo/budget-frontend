@@ -2,6 +2,7 @@ import type { SetupStatus, SetupTask } from "@/lib/api/types"
 import type { Category, FundListItem, MonthCloseoutAllocation, MonthCloseoutResponse, MonthCloseoutResultType, MonthOverviewCategoryItem, MonthOverviewResponse } from "@/lib/domain/financial/app-types"
 import { monthPace, type PaceResult } from "@/lib/domain/financial/pace"
 import { parseDisplayMoney } from "@/lib/domain/financial/money"
+import type { OwedSummary } from "@/lib/domain/financial/split"
 
 /** Pure view models for the Overview screen. Formatting stays in the components. */
 
@@ -144,6 +145,7 @@ export type TodoItem =
   | { kind: "review"; count: number }
   | { kind: "close_previous"; month: string; result: MonthResult | null }
   | { kind: "recurring_failed" }
+  | { kind: "owed"; totalCents: number; count: number }
   | { kind: "setup"; task: SetupTask }
 
 export interface TodoInput {
@@ -154,6 +156,8 @@ export interface TodoInput {
   recurringFailed: boolean
   setupStatus: SetupStatus | null
   setupDismissed: boolean
+  /** Money owed to you on split purchases, across months. */
+  owed?: OwedSummary | null
 }
 
 export const TODO_LIMIT = 4
@@ -167,6 +171,7 @@ export function todoItems(input: TodoInput): TodoItem[] {
     items.push({ kind: "close_previous", month: previous.month, result: resultFrom(previous.computed) })
   }
   if (input.recurringFailed) items.push({ kind: "recurring_failed" })
+  if (input.owed && input.owed.count > 0) items.push({ kind: "owed", totalCents: input.owed.totalCents, count: input.owed.count })
   const setup = input.setupStatus
   if (setup?.budget_profile_complete && !setup.onboarding_dismissed && !input.setupDismissed) {
     for (const task of setup.setup_tasks) if (!task.completed) items.push({ kind: "setup", task })

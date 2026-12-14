@@ -40,7 +40,9 @@ import {
 import type { Card, Category, Context, MonthOverviewResponse, RecurringExpense, RecurringExpensesResponse, Tag, Transaction, TransactionSummary, TransactionsPage as TransactionsPageResult } from "@/lib/domain/financial/app-types"
 import { ReviewEntryRow } from "./_components/review-entry-row"
 import { ActivityList } from "./_components/activity-list"
-import { ContextFundBlock, FilteredSummaryCard, FundPaidRow, MonthSummaryCard } from "./_components/activity-summary"
+import { ContextFundBlock, FilteredSummaryCard, FundPaidRow, MonthSummaryCard, OwedRow } from "./_components/activity-summary"
+import { MarkPaidBackSheet } from "@/components/budget/mark-paid-back-sheet"
+import type { OwedSummary } from "@/lib/domain/financial/split"
 import { PayFromFundSheet } from "./_components/pay-from-fund-sheet"
 import type { FundDelete } from "@/lib/domain/financial/fund-paid"
 import { ComingUpRow } from "./_components/coming-up-row"
@@ -123,6 +125,9 @@ export default function TransactionsPage() {
   const [bulkProgress, setBulkProgress] = useState<number | null>(null)
   const [bulkMessage, setBulkMessage] = useState<{ text: string; failed: boolean } | null>(null)
   const [payFromFundOpen, setPayFromFundOpen] = useState(false)
+  // Split purchases: what is owed across months, and the purchase being marked paid back.
+  const [owed, setOwed] = useState<OwedSummary | null>(null)
+  const [paidBackFor, setPaidBackFor] = useState<Transaction | null>(null)
 
   // One materialization per month and session of the page; cleared after a change so the next load writes due bills.
   const materialized = useRef(new Map<string, Promise<void>>())
@@ -268,6 +273,12 @@ export default function TransactionsPage() {
   useEffect(() => { void loadReferences() }, [loadReferences])
   useEffect(() => { if (ready) void loadList() }, [loadList, ready])
   useEffect(() => { if (ready) void loadMonthContext(month) }, [contextReload, loadMonthContext, month, ready])
+  useEffect(() => {
+    if (!ready) return
+    let current = true
+    financialAuthority.getOwedSplits().then((result) => { if (current) setOwed(result.summary) }).catch(() => { if (current) setOwed(null) })
+    return () => { current = false }
+  }, [contextReload, financialAuthority, ready])
 
   const refreshAll = useCallback(async () => {
     materialized.current.clear()
@@ -542,6 +553,7 @@ export default function TransactionsPage() {
             />
           )
         )}
+        {plainMonth && owed && owed.count > 0 && <OwedRow summary={owed} />}
         {plainMonth && (summary.fund_paid_count ?? 0) > 0 && (
           <FundPaidRow total={summary.fund_paid_total ?? "0.00"} count={summary.fund_paid_count ?? 0} monthWord={monthWord} onSelect={() => setFilters((current) => ({ ...current, marks: ["fund"] }))} />
         )}
@@ -654,6 +666,18 @@ export default function TransactionsPage() {
           onSelect: () => showOnly({ tagIds: [selectedTransaction.tag.id] }),
         } : null}
         recurringLine={recurringScheduleLine(recurringRule)}
+        onMarkPaidBack={(transaction) => { setSelectedTransaction(null); setPaidBackFor(transaction) }}
+      />
+
+      <MarkPaidBackSheet
+        transaction={paidBackFor}
+        open={!!paidBackFor}
+        onOpenChange={(open) => { if (!open) setPaidBackFor(null) }}
+        today={today}
+        onDone={(updated) => {
+          setBulkMessage({ text: `${updated.expense} marked paid back`, failed: false })
+          handleUpdated(updated)
+        }}
       />
     </div>
   )

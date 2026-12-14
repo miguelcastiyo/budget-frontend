@@ -1,6 +1,7 @@
 "use client"
 
-import { Check, FileDown, FileText, PiggyBank, Repeat, Split } from "lucide-react"
+import { Check, FileDown, FileText, HandCoins, PiggyBank, Repeat, Split } from "lucide-react"
+import { SplitChip, SplitOfLine } from "@/components/budget/split-chip"
 import { formatCurrency, getCategoryColorClass } from "@/lib/formatters"
 import { getTagIcon } from "@/lib/tag-icons"
 import { dayLabel, groupTotal, monthName, shortDate } from "@/lib/domain/financial/activity"
@@ -13,6 +14,7 @@ const MARK_ICONS: Record<TransactionMark, { icon: typeof Repeat; label: string }
   note: { icon: FileText, label: "Has a note" },
   imported: { icon: FileDown, label: "Imported" },
   fund: { icon: PiggyBank, label: "Paid from a fund" },
+  owed: { icon: HandCoins, label: "Owed to you" },
 }
 
 export function transactionMarks(transaction: Transaction): TransactionMark[] {
@@ -77,9 +79,13 @@ export function ActivityRow({ transaction, withDate = false, onSelect, selection
         <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           <span className="truncate">{rowMeta(transaction, withDate)}</span>
           <TransactionMarks transaction={transaction} />
+          <SplitChip split={transaction.split} />
         </span>
       </span>
-      <span className="shrink-0 text-[15px] font-semibold tabular-nums">{formatCurrency(transaction.amount)}</span>
+      <span className="shrink-0 text-right text-[15px] font-semibold tabular-nums">
+        {formatCurrency(transaction.amount)}
+        <SplitOfLine split={transaction.split} />
+      </span>
     </button>
   )
 }

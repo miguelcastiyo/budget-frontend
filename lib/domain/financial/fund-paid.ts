@@ -2,17 +2,22 @@
 // linked to it; the month's budget counts only the part the fund didn't pay. The money still shows as
 // spending in Activity and Insights. Pure; money in cents.
 import { formatCurrencyCents } from "@/lib/formatters"
+import { owedCents, type SplitFields } from "./split"
 
-export interface FundPaidAmounts { amountCents: number; fundPaidCents?: number }
+export interface FundPaidAmounts extends Partial<Omit<SplitFields, "amountCents">> { amountCents: number; fundPaidCents?: number }
 
 /** What a purchase puts on its month's budget: the part no fund paid. */
 export function budgetCents(record: FundPaidAmounts): number {
   return Math.max(record.amountCents - (record.fundPaidCents ?? 0), 0)
 }
 
-/** A purchase paid back to you after the fund paid it: what the fund paid beyond your share. */
+/**
+ * A purchase paid back to you after the fund paid it: what the fund paid beyond your share. For a split,
+ * the part still owed to you hasn't come back yet, so it isn't counted as paid back.
+ */
 export function paidBackCents(record: FundPaidAmounts): number {
-  return Math.max((record.fundPaidCents ?? 0) - record.amountCents, 0)
+  const owed = record.splitTotalCents == null ? 0 : owedCents({ isSplit: true, ...record })
+  return Math.max((record.fundPaidCents ?? 0) - record.amountCents - owed, 0)
 }
 
 /**
@@ -95,8 +100,10 @@ export function withdrawalAfterChange(fundPaidCents: number, oldCents: number, n
  * What the fund pays for a purchase picked in Pay from a fund: what it pays already, when this fund pays it
  * (a partial payment or a payback stays as it is), otherwise the whole purchase.
  */
-export function payPickCents(purchase: { amountCents: number; fundPaidCents?: number; fundPaidFundId?: string | null }, fundId: string): number {
-  return purchase.fundPaidFundId === fundId && (purchase.fundPaidCents ?? 0) > 0 ? purchase.fundPaidCents! : purchase.amountCents
+export function payPickCents(purchase: { amountCents: number; fundPaidCents?: number; fundPaidFundId?: string | null; splitTotalCents?: number | null; splitSettle?: string | null }, fundId: string): number {
+  if (purchase.fundPaidFundId === fundId && (purchase.fundPaidCents ?? 0) > 0) return purchase.fundPaidCents!
+  // A split still owed to you: the whole charge left your account, so the fund can pay all of it.
+  return purchase.splitTotalCents != null && purchase.splitSettle === "owed" ? purchase.splitTotalCents : purchase.amountCents
 }
 
 /** Deleting a fund-paid purchase: the money came back to the fund (or it never happened), or it is gone. */

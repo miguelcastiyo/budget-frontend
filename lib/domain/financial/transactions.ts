@@ -2,6 +2,7 @@ import { budgetRecords } from "./fund-paid"
 import { dateOnly } from "./clock"
 import { FinancialDomainError } from "./errors"
 import { formatMoneyCents, parseMoneyCents } from "./money"
+import { owedCents, splitFields, type SplitInput } from "./split"
 import type { FinancialCategory, TransactionRecord } from "./types"
 
 const categories: FinancialCategory[] = ["needs", "wants", "savings"]
@@ -10,6 +11,8 @@ export interface TransactionCommand {
   id: string; userId: string; date: string; expense: string; amount: string | number; category: string
   isSplit?: boolean; notes?: string | null; source?: TransactionRecord["source"]; recurringExpenseId?: string | null
   importFingerprint?: string | null; tagId?: string | null; contextId?: string | null; cardId?: string | null; sequence?: number
+  /** Set a split (null clears it). Leaving it out keeps the current one on an update. */
+  split?: SplitInput | null
 }
 
 function validate(command: TransactionCommand): { amountCents: number; category: FinancialCategory } {
@@ -22,14 +25,15 @@ function validate(command: TransactionCommand): { amountCents: number; category:
   return { amountCents, category: command.category as FinancialCategory }
 }
 
-export function createTransaction(command: TransactionCommand): TransactionRecord {
+export function createTransaction(command: TransactionCommand, current: Partial<TransactionRecord> = {}): TransactionRecord {
   const { amountCents, category } = validate(command)
-  return { id: command.id, userId: command.userId, date: command.date, expense: command.expense.trim(), amountCents, category, isSplit: command.isSplit === true, notes: command.notes?.trim() || null, source: command.source ?? "manual", recurringExpenseId: command.recurringExpenseId ?? null, importFingerprint: command.importFingerprint ?? null, tagId: command.tagId ?? null, contextId: command.contextId ?? null, cardId: command.cardId ?? null, isDeleted: false, createdSequence: command.sequence ?? 0 }
+  const split = splitFields(amountCents, command.split, current)
+  return { id: command.id, userId: command.userId, date: command.date, expense: command.expense.trim(), amountCents, category, isSplit: split.splitTotalCents != null || command.isSplit === true, notes: command.notes?.trim() || null, source: command.source ?? "manual", recurringExpenseId: command.recurringExpenseId ?? null, importFingerprint: command.importFingerprint ?? null, tagId: command.tagId ?? null, contextId: command.contextId ?? null, cardId: command.cardId ?? null, isDeleted: false, createdSequence: command.sequence ?? 0, ...split }
 }
 
 export function updateTransaction(current: TransactionRecord, command: Partial<TransactionCommand>): TransactionRecord {
   if (current.isDeleted) throw new FinancialDomainError("REFERENCE_NOT_FOUND")
-  return createTransaction({ id: current.id, userId: current.userId, date: command.date ?? current.date, expense: command.expense ?? current.expense, amount: command.amount ?? formatMoneyCents(current.amountCents), category: command.category ?? current.category, isSplit: command.isSplit ?? current.isSplit, notes: command.notes === undefined ? current.notes : command.notes, source: command.source ?? current.source, recurringExpenseId: command.recurringExpenseId === undefined ? current.recurringExpenseId : command.recurringExpenseId, importFingerprint: command.importFingerprint === undefined ? current.importFingerprint : command.importFingerprint, tagId: command.tagId === undefined ? current.tagId : command.tagId, contextId: command.contextId === undefined ? current.contextId : command.contextId, cardId: command.cardId === undefined ? current.cardId : command.cardId, sequence: current.createdSequence })
+  return createTransaction({ id: current.id, userId: current.userId, date: command.date ?? current.date, expense: command.expense ?? current.expense, amount: command.amount ?? formatMoneyCents(current.amountCents), category: command.category ?? current.category, isSplit: command.isSplit ?? current.isSplit, notes: command.notes === undefined ? current.notes : command.notes, source: command.source ?? current.source, recurringExpenseId: command.recurringExpenseId === undefined ? current.recurringExpenseId : command.recurringExpenseId, importFingerprint: command.importFingerprint === undefined ? current.importFingerprint : command.importFingerprint, tagId: command.tagId === undefined ? current.tagId : command.tagId, contextId: command.contextId === undefined ? current.contextId : command.contextId, cardId: command.cardId === undefined ? current.cardId : command.cardId, sequence: current.createdSequence, split: command.split === undefined && command.isSplit === false ? null : command.split }, current)
 }
 
 export function deleteTransaction(current: TransactionRecord): TransactionRecord { return { ...current, isDeleted: true } }
@@ -55,13 +59,14 @@ export function visibleTransactions(records: TransactionRecord[]): TransactionRe
 }
 
 /** Marks a transaction can carry. A filter on several marks keeps a transaction with any of them. */
-export type TransactionMark = "split" | "note" | "recurring" | "imported" | "fund"
+export type TransactionMark = "split" | "note" | "recurring" | "imported" | "fund" | "owed"
 
 export function hasMark(record: TransactionRecord, mark: TransactionMark): boolean {
   if (mark === "split") return record.isSplit
   if (mark === "note") return Boolean(record.notes?.trim())
   if (mark === "recurring") return record.source === "recurring" || Boolean(record.recurringExpenseId)
   if (mark === "fund") return (record.fundPaidCents ?? 0) > 0
+  if (mark === "owed") return owedCents(record) > 0
   return record.source === "import"
 }
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { SplitChip, SplitOfLine, splitChipText } from "@/components/budget/split-chip"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import type { ReactNode } from "react"
@@ -200,11 +201,12 @@ export function TransactionList({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
                           <p className="font-medium text-sm truncate">{transaction.expense}</p>
-                          {transaction.is_split && (
+                          {transaction.is_split && !splitChipText(transaction.split) && (
                             <span className="inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
                               Split
                             </span>
                           )}
+                          <SplitChip split={transaction.split} />
                         </div>
                         <div className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
                           <span className="min-w-0 truncate">{transaction.tag.name}</span>
@@ -225,6 +227,7 @@ export function TransactionList({
                         <p className="font-semibold text-sm whitespace-nowrap">
                           -{formatCurrency(transaction.amount)}
                         </p>
+                        <SplitOfLine split={transaction.split} />
                       </div>
                       
                       <ChevronRight className="w-4 h-4 text-muted-foreground/40 flex-shrink-0" />
@@ -242,11 +245,12 @@ export function TransactionList({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
                           <p className="font-medium text-sm truncate">{transaction.expense}</p>
-                          {transaction.is_split && (
+                          {transaction.is_split && !splitChipText(transaction.split) && (
                             <span className="inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
                               Split
                             </span>
                           )}
+                          <SplitChip split={transaction.split} />
                         </div>
                         <div className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
                           <span className="min-w-0 truncate">{transaction.tag.name}</span>
@@ -267,6 +271,7 @@ export function TransactionList({
                         <p className="font-semibold text-sm whitespace-nowrap">
                           -{formatCurrency(transaction.amount)}
                         </p>
+                        <SplitOfLine split={transaction.split} />
                       </div>
                     </div>
                   )

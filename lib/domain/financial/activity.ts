@@ -24,8 +24,8 @@ export const EMPTY_ACTIVITY_FILTERS: ActivityFilters = { when: "month", custom: 
 
 export const CATEGORIES: Category[] = ["needs", "wants", "savings"]
 export const CATEGORY_LABELS: Record<Category, string> = { needs: "Needs", wants: "Wants", savings: "Savings" }
-export const MARKS: TransactionMark[] = ["split", "note", "recurring", "imported", "fund"]
-export const MARK_LABELS: Record<TransactionMark, string> = { split: "Split", note: "Has a note", recurring: "Recurring", imported: "Imported", fund: "Paid from a fund" }
+export const MARKS: TransactionMark[] = ["split", "owed", "note", "recurring", "imported", "fund"]
+export const MARK_LABELS: Record<TransactionMark, string> = { split: "Split", note: "Has a note", recurring: "Recurring", imported: "Imported", fund: "Paid from a fund", owed: "Owed to you" }
 
 export interface ActivityReferences {
   tags: Array<{ id: string; name: string }>

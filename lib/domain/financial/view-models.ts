@@ -1,4 +1,5 @@
 import { fundPaidView } from "./fund-paid"
+import { daysBetween, owedSummary, splitState, splitView, type OwedSummary } from "./split"
 import type { Card, Context, Tag, Transaction, TransactionsPage, TransactionSuggestion, TransactionSuggestionsResponse } from "./app-types"
 import { formatMoneyCents } from "./money"
 import { paginateTransactions, transactionSummary, type TransactionFilter } from "./transactions"
@@ -78,8 +79,31 @@ export function transactionsPageFromState(state: RehydratedFinancialState, filte
   const visibleState = { ...state, transactions: sourceRecords }
   const page = paginateTransactions(visibleState.transactions, filter)
   const summary = transactionSummary(visibleState.transactions, filter)
-  return { items: page.items.map((record) => ({ id: record.id, date: record.date, expense: record.expense, amount: formatMoneyCents(record.amountCents), category: record.category, is_split: record.isSplit, notes: record.notes, source: record.source === "import" ? "import" : "manual", recurring_expense_id: record.recurringExpenseId, tag: tagFromState(state, record.tagId), context: contextFromState(state, record.contextId), card: cardFromState(state, record.cardId), created_at: "", updated_at: "", is_projected: record.id.startsWith("projected:"), fund_paid: fundPaidView(record, state.funds) })), page: page.page, page_size: page.pageSize, total_items: page.totalItems, summary: { total_spent: summary.totalSpent, count: summary.count, avg_transaction: summary.avgTransaction, split_count: summary.splitCount, first_date: summary.firstDate, by_day: summary.byDay, by_month: summary.byMonth, by_category: summary.byCategory, budget_total: summary.budgetTotal, budget_by_category: summary.budgetByCategory, fund_paid_total: summary.fundPaidTotal, fund_paid_count: summary.fundPaidCount, fund_paid_funds: summary.fundPaidFundIds.map((id) => String(state.funds.find((fund) => String(fund.id ?? "") === id)?.name ?? "a fund")) } }
+  return { items: page.items.map((record) => transactionFromState(state, record)), page: page.page, page_size: page.pageSize, total_items: page.totalItems, summary: { total_spent: summary.totalSpent, count: summary.count, avg_transaction: summary.avgTransaction, split_count: summary.splitCount, first_date: summary.firstDate, by_day: summary.byDay, by_month: summary.byMonth, by_category: summary.byCategory, budget_total: summary.budgetTotal, budget_by_category: summary.budgetByCategory, fund_paid_total: summary.fundPaidTotal, fund_paid_count: summary.fundPaidCount, fund_paid_funds: summary.fundPaidFundIds.map((id) => String(state.funds.find((fund) => String(fund.id ?? "") === id)?.name ?? "a fund")) } }
 }
 export function taxonomyFromState(state: RehydratedFinancialState) { return { tags: state.tags.filter((item) => !item.isDeleted).map((item) => ({ id: item.id, name: item.name, icon_key: item.iconKey })), contexts: state.contexts.filter((item) => !item.isDeleted).map((item) => ({ id: item.id, name: item.name, icon_key: item.iconKey })), cards: state.cards.filter((item) => !item.isDeleted).map((item) => ({ id: item.id, name: item.name, is_favorite: item.isFavorite })) } }
 export function tagQuickPicksFromState(state: RehydratedFinancialState, limit = 5): Tag[] { const usage = new Map<string, { count: number; lastUsedAt: string }>(); for (const transaction of state.transactions) { if (transaction.isDeleted || transaction.tagId == null) continue; const current = usage.get(transaction.tagId) ?? { count: 0, lastUsedAt: "" }; current.count++; if (transaction.date > current.lastUsedAt) current.lastUsedAt = transaction.date; usage.set(transaction.tagId, current) }; const tags = state.tags.filter((item) => !item.isDeleted).map((item) => ({ tag: { id: item.id, name: item.name, icon_key: item.iconKey }, usage: usage.get(item.id) ?? { count: 0, lastUsedAt: "" } })); tags.sort((a, b) => b.usage.count - a.usage.count || b.usage.lastUsedAt.localeCompare(a.usage.lastUsedAt) || a.tag.name.localeCompare(b.tag.name, "en-US")); return tags.slice(0, Math.max(0, limit)).map((item) => item.tag) }
 export function fundVMFromState(fund: Fund, entries: FundLedgerEntry[]): FundVM { const balance = ledgerBalance(entries, fund.id); return { id: fund.id, name: fund.name, fundType: fund.fundType, goalAmount: fund.goalAmountCents === null ? null : formatMoneyCents(fund.goalAmountCents), status: fund.status, sortOrder: fund.sortOrder, balance: formatMoneyCents(balance), remaining: fund.goalAmountCents === null ? null : formatMoneyCents(Math.max(0, fund.goalAmountCents - balance)), isGoalMet: fund.goalAmountCents !== null && balance >= fund.goalAmountCents } }
+
+/** One record as the screens read it: names for its tag, context and card, and its fund and split sides. */
+export function transactionFromState(state: RehydratedFinancialState, record: TransactionRecord): Transaction {
+  return { id: record.id, date: record.date, expense: record.expense, amount: formatMoneyCents(record.amountCents), category: record.category, is_split: record.isSplit, notes: record.notes, source: record.source === "import" ? "import" : "manual", recurring_expense_id: record.recurringExpenseId, tag: tagFromState(state, record.tagId), context: contextFromState(state, record.contextId), card: cardFromState(state, record.cardId), created_at: "", updated_at: "", is_projected: record.id.startsWith("projected:"), fund_paid: fundPaidView(record, state.funds), split: splitView(record) }
+}
+
+export interface OwedSplits {
+  summary: OwedSummary
+  /** Still owed to you, oldest first. */
+  waiting: Transaction[]
+  /** Paid back in the last 30 days, newest first. */
+  recent: Transaction[]
+}
+
+/** Everything owed to you across months, and what came back recently. */
+export function owedSplitsFromState(state: RehydratedFinancialState, today: string): OwedSplits {
+  const records = state.transactions.filter((record) => !record.isDeleted)
+  const waiting = records.filter((record) => splitState(record) === "owed").sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  const recent = records
+    .filter((record) => splitState(record) === "settled" && record.splitPaidBackOn && daysBetween(record.splitPaidBackOn, today) <= 30)
+    .sort((a, b) => (b.splitPaidBackOn ?? "").localeCompare(a.splitPaidBackOn ?? "") || a.id.localeCompare(b.id))
+  return { summary: owedSummary(records, today), waiting: waiting.map((record) => transactionFromState(state, record)), recent: recent.map((record) => transactionFromState(state, record)) }
+}

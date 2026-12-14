@@ -16,7 +16,8 @@ import { InlineCreateCardControl, InlineCreateTagControl } from "@/components/bu
 import { ContextPickerSheet } from "@/components/budget/context-picker-sheet"
 import { FundChangeQuestion, type FundChangeQuestionState } from "@/components/budget/fund-change-question"
 import { amountChangeQuestion, type FundChange } from "@/lib/domain/financial/fund-paid"
-import { parseMoneyCents } from "@/lib/domain/financial/money"
+import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
+import { halfShareCents } from "@/lib/domain/financial/split"
 import {
   Popover,
   PopoverContent,
@@ -64,6 +65,7 @@ export function TransactionEditorForm({
   const editor = useTransactionEditor({ mode, transaction })
   const {
     date, setDate, expense, setExpense, amount, setAmount, category, setCategory, isSplit, setIsSplit,
+    splitShareMode, setSplitShareMode, splitOtherShare, setSplitOtherShare, splitSettle, setSplitSettle,
     tagId, setTagId, cardId, setCardId, notes, setNotes, makeRecurring, setMakeRecurring,
     recurringEditScope, setRecurringEditScope, recurringBillingType, setRecurringBillingType,
     recurringBillingDay, setRecurringBillingDay, tags, setTags, quickPickTags, setQuickPickTags,
@@ -260,9 +262,14 @@ export function TransactionEditorForm({
     if (isEditMode && transaction) {
       setDate(parseTransactionDate(transaction.date))
       setExpense(transaction.expense)
-      setAmount(transaction.amount)
+      // A split edits what you paid in the amount, and your share beside it.
+      const split = transaction.split && transaction.split.status !== "legacy" ? transaction.split : null
+      setAmount(split ? split.total : transaction.amount)
       setCategory(transaction.category)
       setIsSplit(transaction.is_split)
+      setSplitShareMode(!transaction.is_split ? "half" : !split ? "unset" : parseMoneyCents(transaction.amount) === halfShareCents(parseMoneyCents(split.total)) ? "half" : "other")
+      setSplitOtherShare(split ? transaction.amount : "")
+      setSplitSettle(split?.settle ?? "owed")
       setTagId(transaction.tag.id)
       setCardId(transaction.card?.id ?? "")
       setContextId(transaction.context?.id ?? "")
@@ -356,6 +363,9 @@ export function TransactionEditorForm({
     setAmount("")
     setCategory("needs")
     setIsSplit(false)
+    setSplitShareMode("half")
+    setSplitOtherShare("")
+    setSplitSettle("owed")
     setTagId("")
     setCardId("")
     setContextId("")
@@ -389,6 +399,8 @@ export function TransactionEditorForm({
     setCategory(suggestion.category)
     setCardId(suggestion.card?.id ?? "")
     setIsSplit(suggestion.is_split)
+    setSplitShareMode("half")
+    setSplitSettle("owed")
     setShowMoreDetails(false)
     setSuggestions([])
     if (shouldFocusAmount) {
@@ -485,12 +497,24 @@ export function TransactionEditorForm({
   const normalizedDate = format(date, "yyyy-MM-dd")
   const normalizedExpense = expense.trim()
   const normalizedAmount = normalizeAmount(amount)
+  // Split: the amount field holds what you paid; the record's amount is your share.
+  const splitActive = isSplit && splitShareMode !== "unset"
+  const totalCents = normalizedAmount ? parseMoneyCents(normalizedAmount) : 0
+  const normalizedOtherShare = normalizeAmount(splitOtherShare)
+  const shareCents = !splitActive ? null : splitShareMode === "half" ? (totalCents > 0 ? halfShareCents(totalCents) : null) : normalizedOtherShare ? parseMoneyCents(normalizedOtherShare) : null
+  const shareError = splitActive && splitShareMode === "other" && totalCents > 0 && shareCents != null && shareCents > totalCents ? "Your share can’t be more than what you paid." : null
+  const splitIncomplete = splitActive && (shareCents == null || shareCents <= 0)
+  const savedAmount = splitActive && shareCents != null ? formatMoneyCents(shareCents) : normalizedAmount
+  const savedSplit = splitActive && normalizedAmount ? { total: normalizedAmount, settle: splitSettle } : null
+  const baselineSplit = transaction?.split && transaction.split.status !== "legacy" ? { total: canonicalMoney(transaction.split.total), settle: transaction.split.settle } : null
   const normalizedTransactionSnapshot = {
     date: canonicalIsoDate(normalizedDate),
     expense: canonicalText(normalizedExpense),
-    amount: canonicalMoney(normalizedAmount),
+    amount: canonicalMoney(savedAmount),
     category,
     is_split: isSplit,
+    split_total: splitActive ? canonicalMoney(normalizedAmount) : baselineSplit && isSplit ? baselineSplit.total : null,
+    split_settle: splitActive ? splitSettle : baselineSplit && isSplit ? baselineSplit.settle : null,
     notes: normalizeTransactionNotesForSubmit(notes),
     tag_id: canonicalNullableId(tagId),
     card_id: canonicalNullableId(cardId),
@@ -503,6 +527,8 @@ export function TransactionEditorForm({
       amount: canonicalMoney(transaction.amount),
       category: transaction.category,
       is_split: transaction.is_split,
+      split_total: baselineSplit?.total ?? null,
+      split_settle: baselineSplit?.settle ?? null,
       notes: normalizeTransactionNotesForSubmit(transaction.notes ?? ""),
       tag_id: canonicalNullableId(transaction.tag.id),
       card_id: canonicalNullableId(transaction.card?.id),
@@ -522,7 +548,7 @@ export function TransactionEditorForm({
   // Changing the amount of a purchase a fund paid asks where the difference went before saving.
   const hasValidRecurringConfig = hasRecurringSchedule(makeRecurring, recurringBillingType, recurringBillingDay)
   /** What the save button allows; Enter and every other way of saving follow the same rule. */
-  const canSave = !isSubmitting && !isLoadingTaxonomy && hasValidRecurringConfig && (!isEditMode || hasEditChanges)
+  const canSave = !isSubmitting && !isLoadingTaxonomy && hasValidRecurringConfig && !shareError && (!isEditMode || hasEditChanges)
   const [fundQuestion, setFundQuestion] = useState<FundChangeQuestionState | null>(null)
   const fundChangeRef = useRef<FundChange | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
@@ -532,7 +558,8 @@ export function TransactionEditorForm({
     // Asked for every scope: "this and future" changes this purchase too.
     const fundPaid = isEditMode ? transaction?.fund_paid : null
     if (!fundPaid || !transaction || !normalizedAmount || fundChangeRef.current) return null
-    const oldCents = parseMoneyCents(transaction.amount)
+    // A split compares what you paid: the part owed to you hasn't come back yet.
+    const oldCents = parseMoneyCents(baselineSplit?.total ?? transaction.amount)
     const newCents = parseMoneyCents(normalizedAmount)
     const paidCents = parseMoneyCents(fundPaid.amount)
     const kind = amountChangeQuestion(paidCents, oldCents, newCents)
@@ -572,6 +599,12 @@ export function TransactionEditorForm({
       return
     }
 
+    if (splitIncomplete) {
+      setError("Enter your share of what you paid")
+      return
+    }
+    const amountToSave = splitActive && shareCents != null ? formatMoneyCents(shareCents) : normalizedAmount
+
     const fundNeed = fundChangeNeeded()
     if (fundNeed) {
       await askFundChange(fundNeed)
@@ -590,9 +623,10 @@ export function TransactionEditorForm({
         const payload: UpdateTransactionRequest = {
           date: normalizedDate,
           expense: expense.trim(),
-          amount: normalizedAmount,
+          amount: amountToSave,
           category,
           is_split: isSplit,
+          ...(savedSplit ? { split: savedSplit } : {}),
           notes: normalizedNotes,
           tag_id: tagId,
           card_id: cardId || undefined,
@@ -611,7 +645,7 @@ export function TransactionEditorForm({
 
           await financialAuthority.createRecurringExpense({
             expense: expense.trim(),
-            amount: normalizedAmount,
+            amount: amountToSave,
             category,
             tag_id: tagId,
             card_id: cardId || null,
@@ -627,9 +661,10 @@ export function TransactionEditorForm({
         const payload: CreateTransactionRequest = {
           date: normalizedDate,
           expense: expense.trim(),
-          amount: normalizedAmount,
+          amount: amountToSave,
           category,
           is_split: isSplit,
+          ...(savedSplit ? { split: savedSplit } : {}),
           tag_id: tagId,
         }
 
@@ -655,7 +690,7 @@ export function TransactionEditorForm({
           try {
             await financialAuthority.createRecurringExpense({
               expense: expense.trim(),
-              amount: normalizedAmount,
+              amount: amountToSave,
               category,
               tag_id: tagId,
               card_id: cardId || null,
@@ -755,8 +790,23 @@ export function TransactionEditorForm({
   // The keyboard is up when the visible viewport is clearly shorter than the window.
   const keyboardOpen = Boolean(visibleViewport?.mobile && typeof window !== "undefined" && window.innerHeight - visibleViewport.height > 120)
   const detailControls = <TransactionDetailsSection
-    isSplit={isSplit}
-    onSplitChange={setIsSplit}
+    split={{
+      isSplit,
+      onSplitChange: (value) => {
+        setIsSplit(value)
+        if (value && splitShareMode === "unset" && !(transaction?.is_split)) setSplitShareMode("half")
+      },
+      totalCents,
+      shareMode: splitShareMode,
+      onShareModeChange: setSplitShareMode,
+      otherShare: splitOtherShare,
+      onOtherShareChange: setSplitOtherShare,
+      shareCents,
+      settle: splitSettle,
+      onSettleChange: setSplitSettle,
+      shareError,
+      monthName: format(date, "MMMM"),
+    }}
     notes={notes}
     notesError={notesError}
     onNotesChange={(value) => {
@@ -841,6 +891,7 @@ export function TransactionEditorForm({
                 name="transaction_amount"
                 value={amount}
                 onValueChange={setAmount}
+                label={splitActive ? "Amount you paid" : "Amount"}
                 onEnter={focusExpenseInput}
                 onFocus={() => setFocusedField("amount")}
                 onBlur={() => setFocusedField((current) => current === "amount" ? null : current)}

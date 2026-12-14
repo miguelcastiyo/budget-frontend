@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button"
 import { formatCurrency, formatCategory, getCategoryColorClass } from "@/lib/formatters"
 import { getTagIcon } from "@/lib/tag-icons"
 import type { Card, Tag, Transaction } from "@/lib/domain/financial/app-types"
-import { ChevronRight, Pencil, PiggyBank, Trash2, X } from "lucide-react"
+import { ChevronRight, HandCoins, Pencil, PiggyBank, Trash2, X } from "lucide-react"
+import { SplitChip, SplitOfLine } from "@/components/budget/split-chip"
+import { waitingText } from "@/lib/domain/financial/split"
+import { getLocalDateKey } from "@/lib/date-filters"
 import type { FundDelete } from "@/lib/domain/financial/fund-paid"
 import { formatDateValue } from "@/lib/date-filters"
 import { cn } from "@/lib/utils"
@@ -28,6 +31,8 @@ interface TransactionDetailSheetProps {
   moreLikeThis?: { line: string; onSelect: () => void } | null
   /** "Logs on the 27th", for a recurring one; links to Recurring. */
   recurringLine?: string | null
+  /** For a split with money owed: opens Mark paid back. */
+  onMarkPaidBack?: (transaction: Transaction) => void
 }
 
 function formatDate(dateStr: string): string {
@@ -66,6 +71,7 @@ export function TransactionDetailSheet({
   onFilterCard,
   moreLikeThis,
   recurringLine,
+  onMarkPaidBack,
 }: TransactionDetailSheetProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   // The id of the transaction whose delete is being confirmed, so the confirm step never carries over to another one.
@@ -83,6 +89,7 @@ export function TransactionDetailSheet({
   const isRecurring = Boolean(transaction.recurring_expense_id) || transaction.source === "recurring"
 
   const fundPaid = transaction.fund_paid ?? null
+  const hasSplitShare = Boolean(transaction.split && transaction.split.status !== "legacy")
   const handleDelete = () => {
     onDelete(transaction.id, fundPaid ? fundDelete : undefined)
     handleOpenChange(false)
@@ -114,6 +121,7 @@ export function TransactionDetailSheet({
           </div>
           <DialogTitle className="mt-3 text-[17px] font-semibold">{transaction.expense}</DialogTitle>
           <p className="mt-0.5 text-[36px] font-bold leading-10 tracking-tight tabular-nums">{formatCurrency(transaction.amount)}</p>
+          <SplitOfLine split={transaction.split} className="text-[13px]" />
           <p className="mt-1 text-[13px] text-muted-foreground">{formatDate(transaction.date)}</p>
         </div>
 
@@ -123,10 +131,12 @@ export function TransactionDetailSheet({
             <Field label="Tag" onClick={onFilterTag ? () => onFilterTag(transaction.tag) : undefined}>{transaction.tag.name}</Field>
             <Field label="Card" onClick={transaction.card && onFilterCard ? () => onFilterCard(transaction.card!) : undefined}>{transaction.card?.name ?? "None"}</Field>
             <Field label="Context">{transaction.context?.name ?? "None"}</Field>
-            <Field label="Split">{transaction.is_split ? "Yes" : "No"}</Field>
+            {!hasSplitShare && <Field label="Split">{transaction.is_split ? "Yes" : "No"}</Field>}
             {isRecurring && <Field label="Recurring" href="/recurring">{recurringLine ?? "Recurring bill"}</Field>}
             {transaction.source === "import" && <Field label="Added">Imported</Field>}
           </div>
+
+          {hasSplitShare && <SplitCard transaction={transaction} onMarkPaidBack={onMarkPaidBack} onChange={onEdit} />}
 
           {fundPaid && <FundPaidCard transaction={transaction} />}
 
@@ -200,6 +210,34 @@ export function TransactionDetailSheet({
         </div>
       </div>
     </ResponsiveDialogFrame>
+  )
+}
+
+/** A split: what you paid, your share, what's owed and the way to mark it paid back. */
+function SplitCard({ transaction, onMarkPaidBack, onChange }: { transaction: Transaction; onMarkPaidBack?: (transaction: Transaction) => void; onChange?: (transaction: Transaction) => void }) {
+  const split = transaction.split!
+  const owed = split.status === "owed"
+  const paidBack = Number(split.paid_back) > 0
+  return (
+    <section aria-label="Split" className="rounded-2xl border border-border/70 bg-card px-4 pt-3" data-testid="transaction-split">
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground"><HandCoins className="size-3.5" aria-hidden="true" />Split</p>
+        {owed ? <span className="text-xs text-muted-foreground">{waitingText(transaction.date, getLocalDateKey())}</span> : <SplitChip split={split} />}
+      </div>
+      <div className="divide-y divide-border/70">
+        <Field label="You paid">{formatCurrency(split.total)}</Field>
+        <Field label="Your share">{formatCurrency(transaction.amount)}</Field>
+        {owed && <Field label="Owed to you">{formatCurrency(split.owed)}</Field>}
+        {paidBack && <Field label="Paid back">{formatCurrency(split.paid_back)}</Field>}
+        {!owed && !paidBack && <Field label="The rest">Settled</Field>}
+      </div>
+      {!transaction.is_projected && (
+        <div className="flex gap-2 pb-3 pt-1">
+          {owed && onMarkPaidBack && <Button type="button" className="h-10 flex-1 rounded-full font-semibold" onClick={() => onMarkPaidBack(transaction)}>Mark paid back</Button>}
+          {onChange && <Button type="button" variant="outline" className="h-10 flex-1 rounded-full bg-card font-semibold" onClick={() => onChange(transaction)}>Change split</Button>}
+        </div>
+      )}
+    </section>
   )
 }
 

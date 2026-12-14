@@ -71,7 +71,7 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
   const targetCents = statement.trim() ? cents(statement) : null
   // A purchase this fund pays already keeps what it pays (a partial payment, or a payback), so Change only
   // adds and removes purchases.
-  const pickCents = (item: Transaction) => payPickCents({ amountCents: cents(item.amount), fundPaidCents: item.fund_paid ? cents(item.fund_paid.amount) : undefined, fundPaidFundId: item.fund_paid?.fund_id ?? null }, fundId)
+  const pickCents = (item: Transaction) => payPickCents({ amountCents: cents(item.amount), fundPaidCents: item.fund_paid ? cents(item.fund_paid.amount) : undefined, fundPaidFundId: item.fund_paid?.fund_id ?? null, splitTotalCents: item.split?.total ? cents(item.split.total) : null, splitSettle: item.split?.status === "owed" ? "owed" : null }, fundId)
   const result = fitPicks(eligible.filter((item) => picked.has(item.id)).map((item) => ({ id: item.id, date: item.date, amountCents: pickCents(item) })), targetCents)
   const names = Object.fromEntries(purchases.map((item) => [item.id, item.expense]))
   const status = pickStatusLine(result, names)

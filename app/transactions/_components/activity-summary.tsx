@@ -2,7 +2,9 @@
 
 import Link from "next/link"
 import type { ReactNode } from "react"
-import { ChevronRight, PiggyBank } from "lucide-react"
+import { ChevronRight, HandCoins, PiggyBank } from "lucide-react"
+import { owedSummaryLine, type OwedSummary } from "@/lib/domain/financial/split"
+import { formatCurrencyCents } from "@/lib/formatters"
 import { formatCurrency } from "@/lib/formatters"
 import { countLabel, type PartRow } from "@/lib/domain/financial/activity"
 import type { Category } from "@/lib/domain/financial/app-types"
@@ -109,5 +111,20 @@ export function ContextFundBlock({ total, fundPaidTotal, fundPaidCount, fundName
         <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
       </button>
     </div>
+  )
+}
+
+/** Money owed to you on split purchases, across months: opens Owed to you. */
+export function OwedRow({ summary }: { summary: OwedSummary }) {
+  return (
+    <Link href="/transactions/owed" aria-label="Owed to you" className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-border/70 bg-card px-3 py-2.5 text-left" data-testid="activity-owed">
+      <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200"><HandCoins className="size-[17px]" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold">Owed to you</span>
+        <span className="block text-xs text-muted-foreground">{owedSummaryLine(summary)}</span>
+      </span>
+      <span className="text-[15px] font-semibold tabular-nums">{formatCurrencyCents(summary.totalCents)}</span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </Link>
   )
 }

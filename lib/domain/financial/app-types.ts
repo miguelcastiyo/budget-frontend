@@ -194,6 +194,26 @@ export interface Transaction {
   is_projected?: boolean
   /** A fund paid all or part of it: that part stays out of the month's budget. */
   fund_paid?: TransactionFundPaid | null
+  /** A split purchase: `amount` is your share. Null when not split; status "legacy" for a split from before shares. */
+  split?: TransactionSplit | null
+}
+
+export interface TransactionSplit {
+  status: "legacy" | "owed" | "settled"
+  /** What you paid. Empty for a legacy split. */
+  total: string
+  /** Still owed to you. */
+  owed: string
+  /** Paid back so far, and the date of the last payback. */
+  paid_back: string
+  paid_back_on: string | null
+  settle: "owed" | "settled" | null
+}
+
+/** A split as the Add and Edit sheets send it; `amount` is your share. */
+export interface SplitRequest {
+  total: string
+  settle: "owed" | "settled"
 }
 
 export interface TransactionFundPaid {
@@ -220,6 +240,8 @@ export interface CreateTransactionRequest {
   card?: { name: string }
   /** Savings only: the fund this money goes to. Saved together with the fund entry. */
   fund_id?: string | null
+  /** A split: `amount` is then your share. */
+  split?: SplitRequest | null
 }
 
 export interface UpdateTransactionRequest {
@@ -239,6 +261,8 @@ export interface UpdateTransactionRequest {
   fund_id?: string | null
   /** Paid from a fund and the amount changed: whether the difference went through the fund ("fund") or not ("elsewhere"). */
   fund_change?: "fund" | "elsewhere"
+  /** Set a split, or clear it with null. Leave out to keep the current one. */
+  split?: SplitRequest | null
 }
 
 export interface TransactionsPage {
@@ -276,7 +300,7 @@ export interface TransactionSummary {
   fund_paid_funds?: string[]
 }
 
-export type TransactionMark = "split" | "note" | "recurring" | "imported" | "fund"
+export type TransactionMark = "split" | "note" | "recurring" | "imported" | "fund" | "owed"
 
 export interface TransactionFilters {
   date_from?: string

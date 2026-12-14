@@ -81,6 +81,7 @@ The create form moves the person from field to field, so the keyboard never stra
   - Done saves, under the same rule as the save button: not while a save is running, while tags load, with an invalid repeat schedule, or (editing) with nothing changed. Every way of saving goes through one guard, so pressing Enter twice saves once.
 - The "Use previous setup" suggestion has a fixed-height slot while Description has focus, so nothing below moves as suggestions come and go.
 - While the phone keyboard is up and another field has focus, the amount shrinks to one line (`AmountInput` `compact`) to leave room for Description and the suggestion. The keyboard counts as up when the visual viewport is more than 120px shorter than the window.
+- **Split it** under More details (`split-field.tsx`) turns the amount into **Amount you paid** and adds Your share and The rest; the save button stays off while Other amount is more than what you paid. See `docs/transactions.md`.
 - The save button names the first empty required field ("Enter amount", "Add description", "Choose tag", from `missingField` in `transaction-editor-types.ts`). Tapping it takes the person there instead of doing nothing.
 
 Pages must not render `TransactionEditorForm` themselves; `npm run test:shared-transaction-sheet` enforces this.

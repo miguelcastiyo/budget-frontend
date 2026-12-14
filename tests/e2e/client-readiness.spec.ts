@@ -9,7 +9,7 @@ test("required update is announced on foreground without discarding a draft", as
   await page.goto("/sign-in")
   await page.getByText("Sign in with email and password").click()
   await page.locator("#email").fill("draft@example.test")
-  minimum = 2
+  minimum = 3 // above this client's CLIENT_VERSION (2)
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
   await expect(page.getByText(/An update is required/)).toBeVisible()
   await expect(page.locator("#email")).toHaveValue("draft@example.test")

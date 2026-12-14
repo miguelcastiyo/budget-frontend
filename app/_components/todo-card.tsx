@@ -1,12 +1,12 @@
 "use client"
 
 import type { ComponentType } from "react"
-import { CalendarCheck, ChevronRight, Download, ListChecks, Plus, Repeat } from "lucide-react"
+import { CalendarCheck, ChevronRight, Download, HandCoins, ListChecks, Plus, Repeat } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { formatMonthValue } from "@/lib/date-filters"
-import { formatSavingsCurrency } from "@/lib/formatters"
+import { formatCurrencyCents, formatSavingsCurrency } from "@/lib/formatters"
 import type { SetupTask } from "@/lib/api/types"
 import type { TodoItem } from "../_lib/overview-view"
 
@@ -42,6 +42,10 @@ export function TodoCard({ items, isRetrying, onOpenMonth, onRetryRecurring, onS
                   chevron
                 />
               </button>
+            ) : item.kind === "owed" ? (
+              <Link href="/transactions/owed" className={ROW}>
+                <Row icon={HandCoins} title={`Owed to you · ${formatCurrencyCents(item.totalCents)}`} detail={`From ${item.count} ${item.count === 1 ? "split" : "splits"}`} chevron />
+              </Link>
             ) : item.kind === "recurring_failed" ? (
               <div className={ROW}>
                 <Row icon={Repeat} title="Recurring items couldn't post" detail="Showing the last saved totals" />

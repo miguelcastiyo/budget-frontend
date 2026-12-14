@@ -10,6 +10,8 @@ export interface TransactionRecord {
   isDeleted: boolean; createdSequence: number
   /** What a fund paid for this purchase (its linked withdrawals), and which fund. Set while loading the Vault. */
   fundPaidCents?: number; fundPaidFundId?: string | null
+  /** A split purchase: what you paid (amountCents is your share), whether the rest is owed or settled, and what came back. */
+  splitTotalCents?: number | null; splitSettle?: "owed" | "settled" | null; splitPaidBackCents?: number | null; splitPaidBackOn?: string | null
 }
 
 export interface TaxonomyRecord {

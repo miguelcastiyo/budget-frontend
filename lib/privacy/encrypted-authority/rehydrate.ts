@@ -60,7 +60,15 @@ function transaction(record: DecryptedFinancialRecord): TransactionRecord {
   const d = record.data
   const recurringExpenseId = relationshipId(d.recurring_expense_id ?? d.recurringExpenseId)
   const source = stringValue(d.source, "manual")
-  return { id: record.sourceId, userId: stringValue(d.user_id), date: stringValue(d.date ?? d.transaction_date), expense: stringValue(d.expense), amountCents: d.amount_cents !== undefined ? moneyCents(d.amount_cents, true) : moneyCents(d.amount, false), category: stringValue(d.category) as TransactionRecord["category"], isSplit: boolValue(d.is_split), notes: nullableString(d.notes), source: (source === "recurring" || recurringExpenseId !== null ? "recurring" : source === "import" ? "import" : "manual"), recurringExpenseId, importFingerprint: nullableString(d.import_fingerprint ?? d.importFingerprint), tagId: relationshipId(d.tag_id ?? d.tagId ?? d.tag), contextId: relationshipId(d.context_id ?? d.contextId ?? d.context), cardId: relationshipId(d.card_id ?? d.cardId ?? d.card), isDeleted: boolValue(d.is_deleted) || d.deleted_at != null, createdSequence: numberValue(d.created_sequence ?? d.id) }
+  return { id: record.sourceId, userId: stringValue(d.user_id), date: stringValue(d.date ?? d.transaction_date), expense: stringValue(d.expense), amountCents: d.amount_cents !== undefined ? moneyCents(d.amount_cents, true) : moneyCents(d.amount, false), category: stringValue(d.category) as TransactionRecord["category"], isSplit: boolValue(d.is_split), notes: nullableString(d.notes), source: (source === "recurring" || recurringExpenseId !== null ? "recurring" : source === "import" ? "import" : "manual"), recurringExpenseId, importFingerprint: nullableString(d.import_fingerprint ?? d.importFingerprint), tagId: relationshipId(d.tag_id ?? d.tagId ?? d.tag), contextId: relationshipId(d.context_id ?? d.contextId ?? d.context), cardId: relationshipId(d.card_id ?? d.cardId ?? d.card), isDeleted: boolValue(d.is_deleted) || d.deleted_at != null, createdSequence: numberValue(d.created_sequence ?? d.id), ...splitValues(d) }
+}
+
+/** A split purchase's fields; a record without a valid total is not split (or split from before shares). */
+export function splitValues(d: Record<string, unknown>): Pick<TransactionRecord, "splitTotalCents" | "splitSettle" | "splitPaidBackCents" | "splitPaidBackOn"> {
+  const total = Number(d.split_total_cents)
+  if (d.split_total_cents == null || !Number.isSafeInteger(total) || total <= 0) return {}
+  const paidBack = Number(d.split_paid_back_cents)
+  return { splitTotalCents: total, splitSettle: d.split_settle === "owed" ? "owed" : "settled", splitPaidBackCents: Number.isSafeInteger(paidBack) && paidBack > 0 ? paidBack : null, splitPaidBackOn: nullableString(d.split_paid_back_on) }
 }
 
 function budget(record: DecryptedFinancialRecord): BudgetSettingsRecord {
