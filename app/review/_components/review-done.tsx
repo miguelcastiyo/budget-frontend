@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { summarizeFiled } from "../_lib/review-draft"
 import type { FiledEntry } from "../_hooks/use-review-queue"
 import { CATEGORIES, money } from "./review-format"
+import { Amount } from "@/components/privacy/amount"
 
 interface Props {
   filed: FiledEntry[]
@@ -27,7 +28,7 @@ export function ReviewDone({ filed, skipped, onReviewSkipped }: Props) {
         <h2 className="mt-4 text-[26px] font-bold tracking-tight">{empty ? "Nothing to review yet." : skipped.length && !summary.count ? "You’ve reached the end of this pass." : "All caught up"}</h2>
         <p className="mt-1.5 max-w-xs text-[15px] text-muted-foreground tabular-nums">
           {empty ? "Tap + and pick Quick Add to capture an expense in a few taps, then sort it out here."
-            : summary.count ? <>You filed {summary.count} {summary.count === 1 ? "transaction" : "transactions"} worth <span className="font-semibold text-foreground">{money(summary.totalCents)}</span>.</>
+            : summary.count ? <>You filed {summary.count} {summary.count === 1 ? "transaction" : "transactions"} worth <span className="font-semibold text-foreground"><Amount>{money(summary.totalCents)}</Amount></span>.</>
             : "Everything left was skipped for now."}
         </p>
       </div>
@@ -41,7 +42,7 @@ export function ReviewDone({ filed, skipped, onReviewSkipped }: Props) {
                 <span className={cn("size-2.5 rounded-full", meta.dot)} aria-hidden="true" />
                 <span className="text-[15px] font-medium">{meta.label}</span>
                 <span className="text-xs text-muted-foreground">{row.count} {row.count === 1 ? "item" : "items"}</span>
-                <span className="ml-auto text-[15px] font-semibold tabular-nums">{money(row.totalCents)}</span>
+                <span className="ml-auto text-[15px] font-semibold tabular-nums"><Amount>{money(row.totalCents)}</Amount></span>
               </div>
             )
           })}

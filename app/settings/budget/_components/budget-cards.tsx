@@ -6,6 +6,7 @@ import type { BudgetSettingsResolvedResponse } from "@/lib/domain/financial/app-
 import type { ChangeRow } from "@/lib/domain/financial/budget-plan"
 import { formatMonthLabel } from "@/lib/date-filters"
 import { formatCurrency } from "@/lib/formatters"
+import { Amount } from "@/components/privacy/amount"
 
 export function RolloverCard({ rolloverIn }: { rolloverIn: NonNullable<BudgetSettingsResolvedResponse["rollover_in"]> }) {
   const parts = (["needs", "wants", "savings"] as const)
@@ -15,7 +16,7 @@ export function RolloverCard({ rolloverIn }: { rolloverIn: NonNullable<BudgetSet
     <section role="note" aria-label="Rolled over" className="rounded-2xl border border-border/70 bg-card px-4 py-3.5">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-[15px] font-semibold">Rolled over from {formatMonthLabel(rolloverIn.from_month) ?? rolloverIn.from_month}</p>
-        <p className="text-[15px] font-semibold tabular-nums">+{formatCurrency(Number(rolloverIn.total))}</p>
+        <p className="text-[15px] font-semibold tabular-nums">+<Amount>{formatCurrency(Number(rolloverIn.total))}</Amount></p>
       </div>
       <p className="mt-1 text-[13px] leading-[18px] text-muted-foreground">
         {parts.join(", ")}. Added on top of this month&apos;s budget; reopening that month takes it back out.
@@ -38,7 +39,7 @@ export function ChangesList({ rows }: { rows: ChangeRow[] }) {
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-medium">{row.label}</span>
-                <span className="mt-0.5 block truncate text-xs tabular-nums text-muted-foreground">{row.plan}</span>
+                <span className="mt-0.5 block truncate text-xs tabular-nums text-muted-foreground"><Amount>{row.plan}</Amount></span>
               </span>
               {row.tag && <StatusPill tone={row.tag === "Scheduled" ? "warn" : "ok"}>{row.tag}</StatusPill>}
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

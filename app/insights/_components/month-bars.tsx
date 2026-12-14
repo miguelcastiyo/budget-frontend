@@ -4,6 +4,8 @@ import { formatShortCurrency } from "@/lib/insights"
 import { cn } from "@/lib/utils"
 import { monthShortLabel } from "../_lib/insights-copy"
 import { amountOf, InsightsSection, money } from "./insights-section"
+import { Amount } from "@/components/privacy/amount"
+import { useHideAmounts } from "@/components/privacy/hide-amounts-provider"
 
 const CHART_HEIGHT = 128
 
@@ -12,6 +14,7 @@ const CHART_HEIGHT = 128
  * planned Needs + Wants. The month in progress is drawn lighter.
  */
 export function MonthBarsSection({ title, bars, onSeeMore }: { title: string; bars: InsightsMonthBar[]; onSeeMore?: () => void }) {
+  const { label } = useHideAmounts()
   const closed = bars.filter((bar) => !bar.in_progress)
   const totals = bars.map((bar) => amountOf(bar.needs) + amountOf(bar.wants))
   if (bars.length < 2 || totals.every((total) => total === 0)) return null
@@ -24,7 +27,7 @@ export function MonthBarsSection({ title, bars, onSeeMore }: { title: string; ba
 
   return (
     <InsightsSection title={title} aside={average != null ? `avg ${money(Math.round(average))}` : undefined}>
-      <div role="img" aria-label={`Spending by month: ${summary}`} className="mt-4">
+      <div role="img" aria-label={label(`Spending by month: ${summary}`)} className="mt-4">
         <div className={cn("grid items-end", bars.length > 8 ? "gap-1" : "gap-2.5")} style={{ ...columns, height: CHART_HEIGHT }}>
           {bars.map((bar, index) => {
             const needs = amountOf(bar.needs)
@@ -47,7 +50,7 @@ export function MonthBarsSection({ title, bars, onSeeMore }: { title: string; ba
           {bars.map((bar, index) => (
             <span key={bar.month} className={cn("text-center text-[11px] leading-[14px] tabular-nums", bar.in_progress ? "font-semibold text-foreground" : "text-muted-foreground")}>
               {monthShortLabel(bar.month)}
-              {bars.length <= 8 && <><br />{formatShortCurrency(totals[index])}</>}
+              {bars.length <= 8 && <><br /><Amount>{formatShortCurrency(totals[index])}</Amount></>}
             </span>
           ))}
         </div>

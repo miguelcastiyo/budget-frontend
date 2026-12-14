@@ -14,6 +14,7 @@ import { InsightSkeleton } from "../_components/insights-states"
 import { amountOf, InsightsSection, money } from "../_components/insights-section"
 import { ordinalDay } from "../_lib/insights-copy"
 import { recurringPrefillHref } from "@/lib/recurring-prefill"
+import { Amount } from "@/components/privacy/amount"
 
 /** What is committed every month: recurring bills, plus repeated charges that look like subscriptions. */
 export default function CommitmentsPage() {
@@ -59,9 +60,9 @@ export default function CommitmentsPage() {
           <>
             <Card role="region" aria-label="Committed every month" className="gap-0 border-0 p-5 shadow-sm">
               <p className="text-[13px] font-medium text-muted-foreground">Committed every month</p>
-              <p className="mt-1.5 text-4xl font-bold tracking-tight tabular-nums">{money(data.monthly_total)}</p>
+              <p className="mt-1.5 text-4xl font-bold tracking-tight tabular-nums"><Amount>{money(data.monthly_total)}</Amount></p>
               <p className="mt-1 text-[15px]">
-                <span className="font-semibold tabular-nums">{money(data.yearly_total)}</span> a year
+                <span className="font-semibold tabular-nums"><Amount>{money(data.yearly_total)}</Amount></span> a year
                 {data.percent_of_income != null && <> · <span className="font-semibold tabular-nums">{Math.round(amountOf(data.percent_of_income))}%</span> of your income</>}
               </p>
               {data.income != null && amountOf(data.income) > 0 && (
@@ -71,8 +72,8 @@ export default function CommitmentsPage() {
                     <span className="bg-wants" style={{ width: `${Math.min(100, (amountOf(data.subscriptions_total) / amountOf(data.income)) * 100)}%` }} />
                   </div>
                   <div className="mt-1.5 flex justify-between gap-3 text-xs tabular-nums text-muted-foreground">
-                    <span>Bills {money(data.bills_total)} + subscriptions {money(data.subscriptions_total)}</span>
-                    <span>of {money(data.income)}</span>
+                    <span>Bills <Amount>{money(data.bills_total)}</Amount> + subscriptions <Amount>{money(data.subscriptions_total)}</Amount></span>
+                    <span>of <Amount>{money(data.income)}</Amount></span>
                   </div>
                 </>
               )}
@@ -94,7 +95,7 @@ export default function CommitmentsPage() {
                         <span className="block truncate text-[15px] font-medium">{bill.expense}</span>
                         <span className="block text-xs text-muted-foreground">{bill.due_label}</span>
                       </span>
-                      <span className="shrink-0 text-[15px] font-semibold tabular-nums">{money(bill.amount)}</span>
+                      <span className="shrink-0 text-[15px] font-semibold tabular-nums"><Amount>{money(bill.amount)}</Amount></span>
                     </li>
                   ))}
                 </ul>
@@ -131,7 +132,7 @@ function SubscriptionRow({ item }: { item: DetectedSubscriptionItem }) {
         <span className="block text-xs text-muted-foreground">{detail}</span>
       </span>
       <span className="flex shrink-0 items-center gap-2">
-        <span className={item.active ? "text-[15px] font-semibold tabular-nums" : "text-[15px] tabular-nums text-muted-foreground"}>{money(item.amount)}</span>
+        <span className={item.active ? "text-[15px] font-semibold tabular-nums" : "text-[15px] tabular-nums text-muted-foreground"}><Amount>{money(item.amount)}</Amount></span>
         {item.active && (
           <Button asChild size="sm" variant="outline" className="h-11 rounded-full px-4">
             <Link href={recurringPrefillHref(item)} aria-label={`Set up ${item.expense} as a recurring bill`}>Set up</Link>

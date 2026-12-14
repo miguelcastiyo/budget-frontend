@@ -10,6 +10,7 @@ import {
   billingDayLabel, cents, changeLine, money, monthLabel, monthName, nextChargeLabel, percentLabel, shortDate, type SeriesDetail,
 } from "../_lib/recurring-view"
 import { CATEGORY_LABELS } from "./recurring-fields"
+import { Amount } from "@/components/privacy/amount"
 
 function scheduledNote(detail: SeriesDetail, month: string): string {
   const { current, next } = detail
@@ -83,12 +84,12 @@ export function RecurringDetailSheet({
     >
       <div className="space-y-4">
         <p className="text-[15px]">
-          <span className="text-[28px] font-bold tracking-tight tabular-nums">{amount}</span>
+          <span className="text-[28px] font-bold tracking-tight tabular-nums"><Amount>{amount}</Amount></span>
           <span className="text-muted-foreground"> every month {billingDayLabel(current)}</span>
         </p>
         {current.split && (
           <p className="-mt-2 text-[13px] text-muted-foreground" data-testid="recurring-split">
-            Your share of {money(cents(current.split.total))}
+            Your share of <Amount>{money(cents(current.split.total))}</Amount>
             {current.split.settle === "settled" ? " · the rest is settled" : current.split.paid_back_each_month ? " · the rest counts as paid back each month" : " · the rest is owed to you each month"}
           </p>
         )}
@@ -112,7 +113,7 @@ export function RecurringDetailSheet({
         {next && (
           <section aria-label="Scheduled change" className="flex items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-3">
             <div className="min-w-0">
-              <p className="text-sm font-semibold">{changeLine(current, next)}</p>
+              <p className="text-sm font-semibold"><Amount>{changeLine(current, next)}</Amount></p>
               <p className="text-[13px] text-muted-foreground">{scheduledNote(detail, month)}</p>
             </div>
             <Button variant="ghost" className="h-10 shrink-0 rounded-lg font-semibold" onClick={onUndo} disabled={busy}>Undo</Button>
@@ -134,7 +135,7 @@ export function RecurringDetailSheet({
                 <li key={step.label} className="flex items-center justify-between gap-3 border-b border-border/60 py-2.5 text-sm last:border-b-0">
                   <span className="text-muted-foreground">{step.label}</span>
                   <span className="flex items-baseline gap-2">
-                    <span className="font-semibold tabular-nums">{money(step.amountCents)}</span>
+                    <span className="font-semibold tabular-nums"><Amount>{money(step.amountCents)}</Amount></span>
                     {step.changePercent !== null && (
                       <span className={cn("text-xs tabular-nums", step.changePercent > 0 ? "text-warning" : "text-success")}>{percentLabel(step.changePercent)}</span>
                     )}
@@ -159,7 +160,7 @@ export function RecurringDetailSheet({
               {detail.logged.map((charge) => (
                 <li key={charge.transactionId} className="flex items-center justify-between border-b border-border/60 py-2.5 text-sm last:border-b-0">
                   <span className="text-muted-foreground">{shortDate(charge.date)}</span>
-                  <span className="font-semibold tabular-nums">{money(charge.amountCents)}</span>
+                  <span className="font-semibold tabular-nums"><Amount>{money(charge.amountCents)}</Amount></span>
                 </li>
               ))}
             </ul>

@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ChevronRight, Lock } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 const rowClass = "flex min-h-[52px] w-full items-center gap-3 px-4 py-1.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
 
@@ -32,11 +33,11 @@ export function SettingsRow({ icon, label, href, description, value, locked, tra
       <SettingsIcon>{icon}</SettingsIcon>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-medium leading-tight">{label}</span>
-        {description && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{description}</span>}
+        {description && <span className="mt-0.5 block truncate text-xs text-muted-foreground"><Amount>{description}</Amount></span>}
       </span>
       {trailing ?? (locked
         ? <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Locked" />
-        : value && <span className="shrink-0 text-sm tabular-nums text-muted-foreground" data-testid="settings-row-value">{value}</span>)}
+        : value && <span className="shrink-0 text-sm tabular-nums text-muted-foreground" data-testid="settings-row-value"><Amount>{value}</Amount></span>)}
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     </Link>
   )

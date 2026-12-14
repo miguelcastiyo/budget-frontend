@@ -21,6 +21,7 @@ import { eligibleSavingsTransactions, prepareFundSpending, prepareLinkedSavingsC
 import { cn } from "@/lib/utils"
 import { cents, dayLabel, money, monthName } from "../_lib/fund-copy"
 import { addMoneyPayload, getEntryFormState, lastTagFor, linkPayload, parseAmount, type EntryActionMode, type EntryFormState, type EntryIntent } from "../_lib/fund-view"
+import { Amount } from "@/components/privacy/amount"
 
 type Prepared = { authority: EncryptedFinancialAuthority; value: PreparedSavingsContribution; uncertain: boolean }
 
@@ -374,7 +375,7 @@ function LinkPicker({ fundName, transactions, visible, search, onSearch, selecte
                 <span className="block text-xs text-muted-foreground">{[dayLabel(transaction.date) + ` ${transaction.date.slice(0, 4)}`, transaction.tag.name].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="flex items-center gap-2">
-                <span className="text-[15px] font-semibold tabular-nums">{money(cents(transaction.amount))}</span>
+                <span className="text-[15px] font-semibold tabular-nums"><Amount>{money(cents(transaction.amount))}</Amount></span>
                 <span className={cn("size-4 rounded-full border", transaction.id === selectedId ? "border-[5px] border-primary" : "border-border")} aria-hidden="true" />
               </span>
             </button>

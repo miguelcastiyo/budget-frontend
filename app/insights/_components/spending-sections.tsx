@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { changeDetail } from "../_lib/insights-copy"
 import { amountOf, InsightsSection, money } from "./insights-section"
 import type { TagDetailTarget } from "./tag-detail-sheet"
+import { Amount } from "@/components/privacy/amount"
 
 const rowButton = "flex w-full cursor-pointer text-left transition-colors hover:bg-accent/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 
@@ -31,7 +32,7 @@ export function WhatChangedSection({ items, status, throughDay, onOpen }: { item
               <span className={cn("shrink-0 text-[15px] font-semibold tabular-nums", change > 0 ? "text-destructive" : "text-success")}>
                 <span className="sr-only">{change > 0 ? "More than usual by " : "Less than usual by "}</span>
                 <span aria-hidden="true">{change > 0 ? "+" : "−"}</span>
-                {money(Math.abs(change))}
+                <Amount>{money(Math.abs(change))}</Amount>
                 <ChevronRight className="ml-1 inline size-4 text-muted-foreground" aria-hidden="true" />
               </span>
               </button>
@@ -72,8 +73,8 @@ export function WhereMoneyWentSection({ tags, usualLabel, onOpen }: { tags: Insi
                   <div className="flex w-full min-w-0 items-center justify-between gap-3 text-sm">
                     <span className="truncate font-medium">{tag.tag_name}</span>
                     <span className="shrink-0 font-semibold tabular-nums">
-                      {money(tag.spend)}
-                      {usual != null && <span className="sr-only">, usually {money(usual)}</span>}
+                      <Amount>{money(tag.spend)}</Amount>
+                      {usual != null && <span className="sr-only">, usually <Amount>{money(usual)}</Amount></span>}
                     </span>
                   </div>
                   <div className="relative mt-1.5 h-1.5 w-full rounded-full bg-muted" aria-hidden="true">
@@ -120,7 +121,7 @@ export function HabitsSection({ flexible }: { flexible: InsightsFlexibleSpend })
 function Tile({ value, label }: { value: string; label: string }) {
   return (
     <div className="rounded-xl border border-border/60 bg-secondary/60 p-3">
-      <p className="text-[22px] font-bold leading-7 tabular-nums">{value}</p>
+      <p className="text-[22px] font-bold leading-7 tabular-nums"><Amount>{value}</Amount></p>
       <p className="mt-0.5 text-xs leading-4 text-muted-foreground">{label}</p>
     </div>
   )

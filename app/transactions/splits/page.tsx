@@ -16,6 +16,7 @@ import { parseMoneyCents } from "@/lib/domain/financial/money"
 import type { Transaction } from "@/lib/domain/financial/app-types"
 import { formatCurrency, formatCurrencyCents } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 function OldSplitRow({ transaction, busy, onFinish }: { transaction: Transaction; busy: boolean; onFinish: (choice: "half_owed" | "mine", removeNote: boolean) => void }) {
   const note = transaction.notes?.trim() ?? ""
@@ -30,12 +31,12 @@ function OldSplitRow({ transaction, busy, onFinish }: { transaction: Transaction
           <span className="block truncate text-[15px] font-medium">{transaction.expense}</span>
           <span className="block truncate text-xs text-muted-foreground">{[shortDate(transaction.date), transaction.tag.name, transaction.context?.name].filter(Boolean).join(" · ")}</span>
         </span>
-        <span className="shrink-0 text-[15px] font-semibold tabular-nums">{formatCurrency(transaction.amount)}</span>
+        <span className="shrink-0 text-[15px] font-semibold tabular-nums"><Amount>{formatCurrency(transaction.amount)}</Amount></span>
       </div>
       {note && <p className="rounded-lg bg-secondary/60 px-3 py-2 text-[13px] italic leading-[18px]">“{note}”</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" className="h-9 rounded-full" disabled={busy} onClick={() => onFinish("half_owed", Boolean(note) && removeNote)} aria-label={`${transaction.expense}: half is mine, ${formatCurrencyCents(paid - half)} owed`}>
-          Half is mine · {formatCurrencyCents(paid - half)} owed
+          Half is mine · <Amount>{formatCurrencyCents(paid - half)}</Amount> owed
         </Button>
         <Button type="button" size="sm" variant="outline" className="h-9 rounded-full bg-card" disabled={busy} onClick={() => onFinish("mine", false)} aria-label={`${transaction.expense}: already my share`}>
           Already my share

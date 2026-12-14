@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
 import { cn } from "@/lib/utils"
+import { AmountText } from "@/components/privacy/amount"
 
 interface ResponsiveConfirmDialogProps {
   open: boolean
@@ -67,10 +68,10 @@ export function ResponsiveConfirmDialog({
         <ResponsiveDialogHandle className="mb-3" />
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0">
-            <DialogTitle className="text-lg font-semibold sm:text-xl">{title}</DialogTitle>
+            <DialogTitle className="text-lg font-semibold sm:text-xl"><AmountText>{title}</AmountText></DialogTitle>
             {description && (
               <DialogDescription className="mt-0.5 text-sm text-muted-foreground">
-                {description}
+                <AmountText>{description}</AmountText>
               </DialogDescription>
             )}
           </div>

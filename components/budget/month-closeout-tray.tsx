@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils"
 import { readLastFund, rememberLastFund } from "@/components/budget/transaction-fund-field"
 import type { Category, FundListItem, MonthCloseoutAllocation, MonthCloseoutAllocationInput, MonthCloseoutAllocationType, MonthCloseoutComputed, MonthCloseoutResponse, MonthCloseoutResultType, MonthCloseoutSaved } from "@/lib/domain/financial/app-types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
+import { Amount } from "@/components/privacy/amount"
 
 export type MonthCloseoutTrayMode = "close" | "view" | "edit" | "review"
 
@@ -937,7 +938,7 @@ function CloseoutReceipt({
         <div>
           <p className="text-sm font-medium text-foreground">How {monthLabel} landed</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {formatCurrency(computed.actual.total)} spent from a {formatCurrency(computed.planned.total)} plan
+            <Amount>{formatCurrency(computed.actual.total)}</Amount> spent from a <Amount>{formatCurrency(computed.planned.total)}</Amount> plan
           </p>
         </div>
         {collapsible ? (
@@ -962,7 +963,7 @@ function CloseoutReceipt({
                 <div>
                   <p className="font-medium text-foreground">{row.label}</p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {formatCurrencyCents(row.actualCents)} of {formatCurrencyCents(row.plannedCents)}
+                    <Amount>{formatCurrencyCents(row.actualCents)}</Amount> of <Amount>{formatCurrencyCents(row.plannedCents)}</Amount>
                   </p>
                 </div>
                 <Badge
@@ -1021,7 +1022,7 @@ function ExtraMoneyDecision({
   return (
     <div className="rounded-[2rem] border border-border/60 bg-card p-5">
       <p className="text-sm font-medium text-foreground">Where should the extra go?</p>
-      <p className="mt-1 text-sm text-muted-foreground">Choose how to handle the {formatCurrencyCents(availableAllocationCents)} left from this month.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Choose how to handle the <Amount>{formatCurrencyCents(availableAllocationCents)}</Amount> left from this month.</p>
       <div className="mt-4 grid gap-3 lg:grid-cols-3" role="radiogroup" aria-label="Where should the extra go?">
         {options.map((option) => {
           const isSelected = decision === option.value
@@ -1094,9 +1095,9 @@ function AllocationEditor({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm font-medium text-foreground">Place the extra money</p>
-          <p className="mt-1 text-sm text-muted-foreground">Assign up to {formatCurrencyCents(maxAllocationAmountCents)}. Anything left becomes buffer.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Assign up to <Amount>{formatCurrencyCents(maxAllocationAmountCents)}</Amount>. Anything left becomes buffer.</p>
         </div>
-        <Badge variant="outline">{formatCurrencyCents(remainingAllocationCents)} left</Badge>
+        <Badge variant="outline"><Amount>{formatCurrencyCents(remainingAllocationCents)}</Amount> left</Badge>
       </div>
 
       <div className="space-y-4">
@@ -1300,9 +1301,9 @@ function ClosedMonthPanel({
         <div className="rounded-[2rem] border border-border/60 bg-card p-5">
           <p className="text-sm font-medium text-foreground">Saved totals</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Badge variant="outline">{formatCurrency(saved.allocated_amount)} assigned</Badge>
-            <Badge variant="outline">{formatCurrency(saved.unallocated_amount)} left unassigned</Badge>
-            {allocatedTotalCents > 0 ? <Badge variant="outline">{formatCurrencyCents(allocatedTotalCents)} recorded</Badge> : null}
+            <Badge variant="outline"><Amount>{formatCurrency(saved.allocated_amount)}</Amount> assigned</Badge>
+            <Badge variant="outline"><Amount>{formatCurrency(saved.unallocated_amount)}</Amount> left unassigned</Badge>
+            {allocatedTotalCents > 0 ? <Badge variant="outline"><Amount>{formatCurrencyCents(allocatedTotalCents)}</Amount> recorded</Badge> : null}
           </div>
         </div>
       ) : null}
@@ -1445,7 +1446,7 @@ function CloseoutLedger({ allocations }: { allocations: MonthCloseoutAllocation[
                   {allocation.target_month ? ` • ${allocation.target_month}` : ""}
                 </p>
               </div>
-              <p className="font-semibold text-foreground">{formatCurrency(allocation.amount)}</p>
+              <p className="font-semibold text-foreground"><Amount>{formatCurrency(allocation.amount)}</Amount></p>
             </div>
             {allocation.notes ? <p className="mt-2 text-sm text-muted-foreground">{allocation.notes}</p> : null}
           </div>

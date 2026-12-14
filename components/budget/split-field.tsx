@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch"
 import { formatCurrencyCents } from "@/lib/formatters"
 import { halfShareCents, recurringSplitSummaryLine, splitSummaryLine, type SplitRest } from "@/lib/domain/financial/split"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 /** How your share is picked: half of what you paid, another amount, or not yet (a Split from before shares). */
 export type SplitShareMode = "half" | "other" | "unset"
@@ -70,7 +71,7 @@ export function SplitField(props: SplitFieldProps) {
           <div className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground" id={`${idPrefix}-share-label`}>Your share</p>
             <div role="radiogroup" aria-labelledby={`${idPrefix}-share-label`} className="flex flex-wrap gap-2">
-              <Choice selected={shareMode === "half"} onSelect={() => onShareModeChange("half")} testId="split-half">{half == null ? "Half" : `Half · ${formatCurrencyCents(half)}`}</Choice>
+              <Choice selected={shareMode === "half"} onSelect={() => onShareModeChange("half")} testId="split-half"><Amount>{half == null ? "Half" : `Half · ${formatCurrencyCents(half)}`}</Amount></Choice>
               <Choice selected={shareMode === "other"} onSelect={() => onShareModeChange("other")} testId="split-other">Other amount</Choice>
             </div>
             {shareMode === "other" && (

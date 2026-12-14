@@ -6,6 +6,7 @@ import { GoogleOauthProvider } from '@/components/auth/google-oauth-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 import { FinancialAuthorityProvider } from '@/components/privacy/financial-authority-provider'
 import { EncryptedVaultBoundary } from '@/components/privacy/encrypted-vault-boundary'
+import { HideAmountsProvider } from '@/components/privacy/hide-amounts-provider'
 import { TransactionSheetProvider } from '@/components/budget/transaction-sheet-provider'
 import { ClientUpdateNotice } from '@/components/common/client-update-notice'
 import './globals.css'
@@ -63,7 +64,7 @@ export default function RootLayout({
           <GoogleOauthProvider>
             <AuthProvider>
               <GlobalErrorProvider>
-                <AuthGate><FinancialAuthorityProvider><EncryptedVaultBoundary><TransactionSheetProvider>{children}</TransactionSheetProvider></EncryptedVaultBoundary></FinancialAuthorityProvider></AuthGate>
+                <HideAmountsProvider><AuthGate><FinancialAuthorityProvider><EncryptedVaultBoundary><TransactionSheetProvider>{children}</TransactionSheetProvider></EncryptedVaultBoundary></FinancialAuthorityProvider></AuthGate></HideAmountsProvider>
               </GlobalErrorProvider>
             </AuthProvider>
           </GoogleOauthProvider>

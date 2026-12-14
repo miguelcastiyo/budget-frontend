@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { Header } from "@/components/layout/header"
+import { HideAmountsButton } from "@/components/privacy/amount"
 import { BottomNav, FloatingAddButton } from "@/components/layout/bottom-nav"
 import { useTransactionCreated, useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
 import { TransactionDetailSheet } from "@/components/budget/transaction-detail-sheet"
@@ -497,15 +498,20 @@ export default function TransactionsPage() {
           <h1 className="text-[28px] font-bold leading-[34px] tracking-tight">{isSearching ? "Search" : "Activity"}</h1>
           {isSearching ? (
             <button type="button" onClick={() => { setSearchQuery(""); setDebouncedSearchQuery("") }} className="h-11 cursor-pointer px-1 text-[15px] font-semibold">Done</button>
-          ) : showMonthPill ? (
-            <MonthPill
-              label={monthName(month).replace(/^(\w{3})\w*/, "$1")}
-              onPrevious={() => changeMonth(getPreviousMonthKey(month))}
-              onNext={() => changeMonth(getNextMonthKey(month))}
-              canGoNext={compareMonthKeys(getNextMonthKey(month), getCurrentMonthKey()) <= 0}
-            />
           ) : (
-            <span className="text-sm font-semibold text-muted-foreground">{whenLabel(filters.when, month, filters.custom, today)}</span>
+            <div className="-mr-2 flex items-center gap-1">
+              {showMonthPill ? (
+                <MonthPill
+                  label={monthName(month).replace(/^(\w{3})\w*/, "$1")}
+                  onPrevious={() => changeMonth(getPreviousMonthKey(month))}
+                  onNext={() => changeMonth(getNextMonthKey(month))}
+                  canGoNext={compareMonthKeys(getNextMonthKey(month), getCurrentMonthKey()) <= 0}
+                />
+              ) : (
+                <span className="text-sm font-semibold text-muted-foreground">{whenLabel(filters.when, month, filters.custom, today)}</span>
+              )}
+              <HideAmountsButton />
+            </div>
           )}
         </div>
         )}

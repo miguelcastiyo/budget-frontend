@@ -6,6 +6,7 @@ import type { BudgetAllocationFormState } from "@/lib/budget-allocation"
 import type { IncomeFormState } from "@/lib/income-breakdown"
 import { saveLabel, type StartOption } from "@/lib/domain/financial/budget-plan"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 function SheetSection({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
@@ -62,9 +63,9 @@ export function BudgetEditSheet({
       bodyClassName="px-4 pb-6 pt-3 sm:px-6"
       footer={
         <div className="space-y-2">
-          {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-center text-sm text-destructive"><Amount>{error}</Amount></p>}
           {!canSave && disabledReason && !isSaving && (
-            <p className="text-center text-[13px] font-semibold text-warning" data-testid="budget-save-reason">{disabledReason}</p>
+            <p className="text-center text-[13px] font-semibold text-warning" data-testid="budget-save-reason"><Amount>{disabledReason}</Amount></p>
           )}
           <div className="flex gap-2">
             <Button variant="ghost" className="h-12 flex-1 rounded-full" onClick={() => onOpenChange(false)} disabled={isSaving}>
@@ -114,7 +115,7 @@ export function BudgetEditSheet({
                   />
                   <span className="min-w-0">
                     <span className="block text-[15px] font-semibold">{option.label}</span>
-                    <span className="mt-0.5 block text-[13px] leading-[17px] text-muted-foreground">{option.description}</span>
+                    <span className="mt-0.5 block text-[13px] leading-[17px] text-muted-foreground"><Amount>{option.description}</Amount></span>
                   </span>
                 </label>
               )

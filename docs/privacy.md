@@ -236,6 +236,7 @@ credential from Apple, iCloud Keychain, or another credential manager.
   - **Passphrase** ("Change") opens the change-passphrase sheet.
   - **Recovery code** ("Replace") opens the replace-recovery sheet.
 - **Devices** ("Where you're signed in") shows the number of devices signed in now, from `GET /me/devices`. It is the page's only backend call.
+- **On this device:** three switches for [Hide amounts](#hide-amounts): Hide amounts, Start with amounts hidden, and Hide when you leave Budget. A line under them says that hiding amounts changes only the screen on this device, and that Lock now is what protects your data.
 - **How your privacy works:** three points on the page (Encrypted here; Only you hold the keys; Lose both, lose the data).
 - **No Vault yet:** the page shows the setup flow under the same header.
 
@@ -275,3 +276,41 @@ The pure rules (status line, device groups and every line of text) are in `app/s
   - the groups and signed-out sessions;
   - the remove sheet for this device.
 - Turning Quick Unlock on and off needs a platform authenticator, which headless browsers don't have, so it is checked by hand.
+
+## Hide amounts
+
+Hide amounts swaps every amount on screen for "••••", for when someone can see your screen (public transport, sharing a screen). It changes only what the screen shows, on this device. It is not protection: the data stays unlocked in memory. Lock now is what protects your data.
+
+- **Turning it on:** the eye button on Overview (next to the month) and on Activity (next to the month pill), or the **Hide amounts** switch in Privacy & Vault. All three are the same setting.
+- **Saved per device**, in `localStorage` under `budget.hide-amounts` as `{ hide, startHidden, hideOnLeave }`, all off by default. It holds no financial data. Tabs on the same device follow each other through the `storage` event.
+- **Start with amounts hidden:** each time Budget opens (a full page load), amounts start hidden.
+- **Hide when you leave Budget:** when the page goes to the background (`visibilitychange` to hidden, or `pagehide`), amounts are hidden again.
+- **Peek:** press and hold a hidden amount (350 ms) to see it; let go and it hides again. A peek doesn't count as a tap, so the row around it doesn't open. A quick tap still opens it.
+
+What stays visible:
+
+- signs ("-", "+") in front of an amount, so you can still see which way it moved;
+- percentages, counts, names and dates;
+- bar lengths in charts;
+- the numbers in fields while you edit (the amount field of a transaction shows the real number);
+- CSV export, which is unchanged.
+
+### How it works
+
+- `lib/privacy/hide-amounts.ts` holds the pure rules. Every amount Budget shows starts with `$` and a digit (`$1,234.56`, `$45`, `$1.2k`), and `AMOUNT_PATTERN` matches exactly that. A comma is part of the amount only with three digits after it, and a period only with a digit after it, so sentence punctuation stays outside.
+- `components/privacy/hide-amounts-provider.tsx` (`HideAmountsProvider` in `app/layout.tsx`) reads the setting on mount, before the Vault unlocks, and gives `useHideAmounts()`: `{ hidden, settings, setHidden, updateSettings, label }`.
+- Masking happens where text is rendered, never in the formatters, because CSV export and fields use them too:
+  - `<Amount>{text}</Amount>` (`components/privacy/amount.tsx`) renders text that holds amounts: a single amount or a whole sentence. While hidden, each amount becomes "••••" with "amount hidden" for screen readers (`data-hidden-amount` on the wrapper).
+  - `<AmountText>` does the same for a prop that may be text or an element. The responsive dialog and confirm dialog use it for their title and description.
+  - `label(text)` masks amounts in an `aria-label` or `title` ("Funds, amount hidden across 1 active").
+- New screens that show an amount must render it through one of these. `tests/e2e/hide-amounts.spec.ts` walks every screen with amounts hidden and fails on any `$` and digit in text, `aria-label`, `title`, `aria-valuetext` or `aria-description`, outside fields.
+
+### Tests
+
+- `scripts/test-hide-amounts.cjs` (`npm run test:hide-amounts`, part of `npm test`): the pattern, splitting, label masking, reading saved settings, and opening hidden.
+- `tests/e2e/hide-amounts.spec.ts` (in `test:e2e:ui`):
+  - the sweep of every screen;
+  - the eye, and the setting lasting after a reload;
+  - press and hold;
+  - fields and CSV export keeping real numbers;
+  - the Settings switches, start hidden and hide on leave.

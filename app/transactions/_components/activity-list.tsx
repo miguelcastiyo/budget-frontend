@@ -7,6 +7,7 @@ import { getTagIcon } from "@/lib/tag-icons"
 import { dayLabel, groupTotal, monthName, shortDate } from "@/lib/domain/financial/activity"
 import type { Transaction, TransactionMark, TransactionSummary } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 const MARK_ICONS: Record<TransactionMark, { icon: typeof Repeat; label: string }> = {
   recurring: { icon: Repeat, label: "Recurring" },
@@ -83,7 +84,7 @@ export function ActivityRow({ transaction, withDate = false, onSelect, selection
         </span>
       </span>
       <span className="shrink-0 text-right text-[15px] font-semibold tabular-nums">
-        {formatCurrency(transaction.amount)}
+        <Amount>{formatCurrency(transaction.amount)}</Amount>
         <SplitOfLine split={transaction.split} />
       </span>
     </button>
@@ -129,7 +130,7 @@ export function ActivityList({
             <div key={month} className={cn(index > 0 && "border-t border-border/70")}>
               <div className="flex items-baseline justify-between px-4 pb-1.5 pt-3">
                 <h3 className="text-[13px] font-semibold">{monthName(month)}</h3>
-                {total && <span className="text-xs tabular-nums text-muted-foreground">{total.count} · {formatCurrency(total.total)}</span>}
+                {total && <span className="text-xs tabular-nums text-muted-foreground">{total.count} · <Amount>{formatCurrency(total.total)}</Amount></span>}
               </div>
               {items.map((transaction) => <ActivityRow key={transaction.id} transaction={transaction} withDate onSelect={onSelect} selection={selection} className="min-h-14 py-2" />)}
             </div>
@@ -147,7 +148,7 @@ export function ActivityList({
           <div key={date}>
             <div className={cn("flex justify-between bg-secondary/40 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground", index > 0 && "border-t border-border/70")}>
               <h3>{dayLabel(date, today)}</h3>
-              {total && <span className="tabular-nums tracking-normal">{formatCurrency(total.total)}</span>}
+              {total && <span className="tabular-nums tracking-normal"><Amount>{formatCurrency(total.total)}</Amount></span>}
             </div>
             <div className="divide-y divide-border/70">
               {items.map((transaction) => <ActivityRow key={transaction.id} transaction={transaction} onSelect={onSelect} selection={selection} />)}

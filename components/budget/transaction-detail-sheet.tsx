@@ -15,6 +15,7 @@ import { getLocalDateKey } from "@/lib/date-filters"
 import type { FundDelete } from "@/lib/domain/financial/fund-paid"
 import { formatDateValue } from "@/lib/date-filters"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 interface TransactionDetailSheetProps {
   transaction: Transaction | null
@@ -120,7 +121,7 @@ export function TransactionDetailSheet({
             <TagIcon className="size-6 text-white" />
           </div>
           <DialogTitle className="mt-3 text-[17px] font-semibold">{transaction.expense}</DialogTitle>
-          <p className="mt-0.5 text-[36px] font-bold leading-10 tracking-tight tabular-nums">{formatCurrency(transaction.amount)}</p>
+          <p className="mt-0.5 text-[36px] font-bold leading-10 tracking-tight tabular-nums"><Amount>{formatCurrency(transaction.amount)}</Amount></p>
           <SplitOfLine split={transaction.split} className="text-[13px]" />
           <p className="mt-1 text-[13px] text-muted-foreground">{formatDate(transaction.date)}</p>
         </div>
@@ -151,7 +152,7 @@ export function TransactionDetailSheet({
             <button type="button" onClick={moreLikeThis.onSelect} className="flex min-h-[52px] w-full cursor-pointer items-center justify-between rounded-2xl border border-border/70 bg-card px-4 py-2 text-left">
               <span className="min-w-0">
                 <span className="block text-[15px] font-medium">More like this</span>
-                <span className="block truncate text-xs text-muted-foreground">{moreLikeThis.line}</span>
+                <span className="block truncate text-xs text-muted-foreground"><Amount>{moreLikeThis.line}</Amount></span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
@@ -169,7 +170,7 @@ export function TransactionDetailSheet({
               <div>
                 <p className="font-medium">Delete this transaction?</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {fundPaid ? `${fundPaid.fund_name} paid ${formatCurrency(fundPaid.amount)} for it. Did that money come back?` : "This permanently deletes it and cannot be undone."}
+                  <Amount>{fundPaid ? `${fundPaid.fund_name} paid ${formatCurrency(fundPaid.amount)} for it. Did that money come back?` : "This permanently deletes it and cannot be undone."}</Amount>
                 </p>
               </div>
               {fundPaid && (
@@ -225,10 +226,10 @@ function SplitCard({ transaction, onMarkPaidBack, onChange }: { transaction: Tra
         {owed ? <span className="text-xs text-muted-foreground">{waitingText(transaction.date, getLocalDateKey())}</span> : <SplitChip split={split} />}
       </div>
       <div className="divide-y divide-border/70">
-        <Field label="You paid">{formatCurrency(split.total)}</Field>
-        <Field label="Your share">{formatCurrency(transaction.amount)}</Field>
-        {owed && <Field label="Owed to you">{formatCurrency(split.owed)}</Field>}
-        {paidBack && <Field label="Paid back">{formatCurrency(split.paid_back)}</Field>}
+        <Field label="You paid"><Amount>{formatCurrency(split.total)}</Amount></Field>
+        <Field label="Your share"><Amount>{formatCurrency(transaction.amount)}</Amount></Field>
+        {owed && <Field label="Owed to you"><Amount>{formatCurrency(split.owed)}</Amount></Field>}
+        {paidBack && <Field label="Paid back"><Amount>{formatCurrency(split.paid_back)}</Amount></Field>}
         {!owed && !paidBack && <Field label="The rest">Settled</Field>}
       </div>
       {!transaction.is_projected && (
@@ -252,10 +253,10 @@ function FundPaidCard({ transaction }: { transaction: Transaction }) {
     <section aria-label={`Paid from ${fundPaid.fund_name}`} className="rounded-2xl border border-border/70 bg-card px-4 pt-3" data-testid="transaction-fund-paid">
       <p className="flex items-center gap-1.5 text-[13px] font-semibold text-savings"><PiggyBank className="size-3.5" aria-hidden="true" />Paid from {fundPaid.fund_name}</p>
       <div className="divide-y divide-border/70">
-        <Field label="The fund paid">{formatCurrency(fundPaid.amount)}</Field>
-        {inBudget > 0 && <Field label="In the budget">{formatCurrency(inBudget.toFixed(2))}</Field>}
-        {paidBack > 0 && <Field label="Your share">{formatCurrency(transaction.amount)}</Field>}
-        {paidBack > 0 && <Field label="Paid back to you">{formatCurrency(fundPaid.paid_back)}</Field>}
+        <Field label="The fund paid"><Amount>{formatCurrency(fundPaid.amount)}</Amount></Field>
+        {inBudget > 0 && <Field label="In the budget"><Amount>{formatCurrency(inBudget.toFixed(2))}</Amount></Field>}
+        {paidBack > 0 && <Field label="Your share"><Amount>{formatCurrency(transaction.amount)}</Amount></Field>}
+        {paidBack > 0 && <Field label="Paid back to you"><Amount>{formatCurrency(fundPaid.paid_back)}</Amount></Field>}
       </div>
       <p className="pb-3 text-xs text-muted-foreground">{inBudget > 0 ? "Only the part the fund didn’t pay counts toward the month’s budget." : "Not in the month’s budget. It still shows in Activity and Insights."}</p>
     </section>

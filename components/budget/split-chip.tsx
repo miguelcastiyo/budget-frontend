@@ -2,6 +2,7 @@ import { shortDate } from "@/lib/domain/financial/activity"
 import type { TransactionSplit } from "@/lib/domain/financial/app-types"
 import { formatCurrency } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 /** The chip's words for a split, as the list shows it: "Owed $456.20" or "Paid back Oct 9". */
 export function splitChipText(split: TransactionSplit | null | undefined): { tone: "owed" | "done"; text: string } | null {
@@ -24,7 +25,7 @@ export function SplitChip({ split, className }: { split: TransactionSplit | null
         className
       )}
     >
-      {chip.text}
+      <Amount>{chip.text}</Amount>
     </span>
   )
 }
@@ -32,5 +33,5 @@ export function SplitChip({ split, className }: { split: TransactionSplit | null
 /** "of $912.40" under a split's share. */
 export function SplitOfLine({ split, className }: { split: TransactionSplit | null | undefined; className?: string }) {
   if (!split || split.status === "legacy" || !split.total) return null
-  return <span className={cn("block text-[11px] font-normal tabular-nums text-muted-foreground", className)}>of {formatCurrency(split.total)}</span>
+  return <span className={cn("block text-[11px] font-normal tabular-nums text-muted-foreground", className)}>of <Amount>{formatCurrency(split.total)}</Amount></span>
 }

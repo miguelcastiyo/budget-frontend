@@ -5,6 +5,7 @@ import { createBudgetFormState, getAllocationPercent, getAllocationTarget, type 
 import { calculateMonthlyIncome } from "@/lib/income-breakdown"
 import { formatSavingsCurrency } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 const PARTS: { key: AllocationKey; label: string; color: string }[] = [
   { key: "needs", label: "Needs", color: "bg-needs" },
@@ -48,8 +49,8 @@ export function PlanCard({
         <h2 id="budget-plan-heading" className="text-[13px] font-medium text-muted-foreground">Monthly income</h2>
         {sinceMonth && <span className="text-xs text-muted-foreground">Since {longMonth(sinceMonth)}</span>}
       </div>
-      <p className="mt-1 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums" data-testid="budget-income">{formatSavingsCurrency(income)}</p>
-      <p className="mt-1 text-[13px] text-muted-foreground">{incomeSourcesLine(settings)}</p>
+      <p className="mt-1 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums" data-testid="budget-income"><Amount>{formatSavingsCurrency(income)}</Amount></p>
+      <p className="mt-1 text-[13px] text-muted-foreground"><Amount>{incomeSourcesLine(settings)}</Amount></p>
 
       <div aria-hidden="true" className="mb-1.5 mt-4 flex h-3 gap-[3px] overflow-hidden rounded-full bg-muted">
         {parts.map((part) => (
@@ -65,16 +66,16 @@ export function PlanCard({
               <span className="block text-[15px] font-semibold">
                 {part.label} <span className="font-medium text-muted-foreground">{percentText(part.percent)}</span>
               </span>
-              {part.recurring && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{part.recurring}</span>}
+              {part.recurring && <span className="mt-0.5 block truncate text-xs text-muted-foreground"><Amount>{part.recurring}</Amount></span>}
             </span>
-            <span className="text-base font-semibold tabular-nums">{formatSavingsCurrency(part.amount)}</span>
+            <span className="text-base font-semibold tabular-nums"><Amount>{formatSavingsCurrency(part.amount)}</Amount></span>
           </li>
         ))}
       </ul>
 
       <div className="mt-1 flex items-center gap-3 border-t border-border/70 pt-3.5">
         <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-warning" data-testid="budget-next-change">
-          {nextChange}
+          <Amount>{nextChange}</Amount>
         </p>
         <Button type="button" className="h-11 shrink-0 rounded-full px-5" onClick={onEdit}>Edit</Button>
       </div>

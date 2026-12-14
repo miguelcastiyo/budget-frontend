@@ -11,6 +11,7 @@ import type { FundListItem } from "@/lib/domain/financial/app-types"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { cn } from "@/lib/utils"
 import { cents, money, moveButtonLabel, moveEffect } from "../_lib/fund-copy"
+import { Amount } from "@/components/privacy/amount"
 
 const typedCents = (value: string) => {
   const clean = value.replace(/[$,\s]/g, "")
@@ -98,7 +99,7 @@ export function MoveMoneySheet({ open, onOpenChange, fund, onMoved }: { open: bo
             <span className="block text-xs text-muted-foreground">From</span>
             <span className="block truncate text-[15px] font-semibold">{fund.name}</span>
           </span>
-          <span className="text-[15px] font-semibold tabular-nums">{money(balanceCents)}</span>
+          <span className="text-[15px] font-semibold tabular-nums"><Amount>{money(balanceCents)}</Amount></span>
         </div>
         <label className="grid gap-1.5">
           <span className="px-1 text-[13px] font-semibold text-muted-foreground">Amount</span>
@@ -106,7 +107,7 @@ export function MoveMoneySheet({ open, onOpenChange, fund, onMoved }: { open: bo
             <Input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="$0.00" aria-label="Amount to move" aria-invalid={tooMuch} className="h-12 rounded-xl pr-24 text-base tabular-nums" />
             <button type="button" onClick={() => setAmount((balanceCents / 100).toFixed(2))} className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-xs font-semibold text-muted-foreground">All of it</button>
           </span>
-          {tooMuch && <span className="px-1 text-xs text-destructive">{fund.name} has only {money(balanceCents)}.</span>}
+          {tooMuch && <span className="px-1 text-xs text-destructive">{fund.name} has only <Amount>{money(balanceCents)}</Amount>.</span>}
         </label>
         {loading ? (
           <div aria-busy="true" aria-label="Loading" className="h-40 animate-pulse rounded-2xl bg-card" />
@@ -121,7 +122,7 @@ export function MoveMoneySheet({ open, onOpenChange, fund, onMoved }: { open: bo
                   <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-secondary/70"><PiggyBank className="size-[18px]" /></span>
                   <span className="min-w-0 flex-1">
                     <span className={cn("block truncate text-[15px]", toId === item.id ? "font-semibold" : "font-medium")}>{item.name}</span>
-                    <span className="block text-xs tabular-nums text-muted-foreground">{money(cents(item.current_balance))}{item.goal_amount ? ` of ${money(cents(item.goal_amount))}` : " · open-ended"}</span>
+                    <span className="block text-xs tabular-nums text-muted-foreground"><Amount>{money(cents(item.current_balance))}</Amount><Amount>{item.goal_amount ? ` of ${money(cents(item.goal_amount))}` : " · open-ended"}</Amount></span>
                   </span>
                   <input type="radio" name="move-to" checked={toId === item.id} onChange={() => setToId(item.id)} className="size-5 shrink-0 accent-primary" />
                 </label>

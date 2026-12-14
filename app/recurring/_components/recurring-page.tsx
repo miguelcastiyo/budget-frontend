@@ -25,6 +25,7 @@ import { DateTile, RecurringDetailSheet } from "./recurring-detail-sheet"
 import { RecurringEditSheet } from "./recurring-edit-sheet"
 import { RecurringNewSheet } from "./recurring-new-sheet"
 import { RecurringStopSheet } from "./recurring-stop-sheet"
+import { Amount } from "@/components/privacy/amount"
 
 const CARD = "rounded-2xl bg-card text-card-foreground shadow-sm"
 const CATEGORY_BAR: Record<Category, string> = { needs: "bg-needs", wants: "bg-wants", savings: "bg-savings" }
@@ -248,7 +249,7 @@ function RecurringHero({ view, month, income }: { view: RecurringMonthView; mont
   return (
     <section aria-label="Every month" className={cn(CARD, "p-5")}>
       <p className="text-[13px] font-medium text-muted-foreground">Every month</p>
-      <p className="mt-1.5 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums">{money(view.monthlyCents)}</p>
+      <p className="mt-1.5 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums"><Amount>{money(view.monthlyCents)}</Amount></p>
       <p className="mt-1 text-[13px] text-muted-foreground">{count}{share}</p>
       {view.monthlyCents > 0 && (
         <>
@@ -262,14 +263,14 @@ function RecurringHero({ view, month, income }: { view: RecurringMonthView; mont
               <li key={category} className="flex items-center gap-1.5">
                 <span className={cn("size-2 rounded-full", CATEGORY_BAR[category])} aria-hidden="true" />
                 <span className="text-muted-foreground">{CATEGORY_NAMES[category]}</span>
-                <span className="font-semibold tabular-nums">{money(view.byCategory[category])}</span>
+                <span className="font-semibold tabular-nums"><Amount>{money(view.byCategory[category])}</Amount></span>
               </li>
             ))}
           </ul>
           <div className="mt-4 border-t border-border/60 pt-3.5">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="font-semibold">{monthName(month)}</span>
-              <span className="tabular-nums"><span className="font-semibold">{money(view.paidCents)}</span><span className="text-muted-foreground"> paid · {money(view.toComeCents)} to come</span></span>
+              <span className="tabular-nums"><span className="font-semibold"><Amount>{money(view.paidCents)}</Amount></span><span className="text-muted-foreground"> paid · <Amount>{money(view.toComeCents)}</Amount> to come</span></span>
             </div>
             <div role="progressbar" aria-label={`${monthName(month)}: ${paidPercent} percent logged`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={paidPercent} className="mt-2 h-1.5 rounded-full bg-accent">
               <div className="h-full rounded-full bg-primary" style={{ width: `${paidPercent}%` }} />
@@ -286,7 +287,7 @@ function Section({ title, aside, children }: { title: string; aside?: string; ch
     <section aria-label={title} className={cn(CARD, "px-4 pb-1 pt-4")}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[15px] font-semibold">{title}</h2>
-        {aside && <span className="text-[13px] text-muted-foreground tabular-nums">{aside}</span>}
+        {aside && <span className="text-[13px] text-muted-foreground tabular-nums"><Amount>{aside}</Amount></span>}
       </div>
       <ul className="mt-1">{children}</ul>
     </section>
@@ -304,7 +305,7 @@ function ItemRow({ row, meta, note, muted = false, onOpen }: { row: RecurringRow
           {row.change && <span className="block truncate text-xs font-medium text-warning">{row.change}</span>}
         </span>
         <span className="shrink-0 text-right">
-          <span className={cn("block text-[15px] font-semibold tabular-nums", muted && "text-muted-foreground")}>{money(row.amountCents)}</span>
+          <span className={cn("block text-[15px] font-semibold tabular-nums", muted && "text-muted-foreground")}><Amount>{money(row.amountCents)}</Amount></span>
           {note && <span className="block text-[11px] text-muted-foreground">{note}</span>}
         </span>
       </button>
@@ -342,7 +343,7 @@ function LoggedRow({ view, month, onOpen }: { view: RecurringMonthView; month: s
           <span className="block text-[15px] font-semibold">Logged this month</span>
           <span className="block truncate text-xs text-muted-foreground">{namesLine(view.logged)}</span>
         </span>
-        <span className="text-[15px] font-semibold tabular-nums">{money(view.paidCents)}</span>
+        <span className="text-[15px] font-semibold tabular-nums"><Amount>{money(view.paidCents)}</Amount></span>
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
       {open && (
@@ -392,7 +393,7 @@ function SuggestionCard({ item, onAdd, onDismiss }: { item: DetectedSubscription
       <div className="mt-2 flex items-center gap-3">
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold">{item.expense}</span>
-          <span className="block truncate text-xs text-muted-foreground">{suggestionLine(item)}</span>
+          <span className="block truncate text-xs text-muted-foreground"><Amount>{suggestionLine(item)}</Amount></span>
         </span>
         <Button className="h-10 rounded-lg" onClick={() => onAdd(item)} aria-label={`Add ${item.expense}`}>Add</Button>
       </div>
@@ -418,7 +419,7 @@ function RecurringEmpty({ suggestions, onNew, onAdd }: { suggestions: DetectedSu
             <li key={item.key} className="flex items-center gap-3 border-b border-border/60 py-3 last:border-b-0">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold">{item.expense}</span>
-                <span className="block truncate text-xs text-muted-foreground">{suggestionLine(item)}</span>
+                <span className="block truncate text-xs text-muted-foreground"><Amount>{suggestionLine(item)}</Amount></span>
               </span>
               <Button variant="outline" className="h-10 rounded-lg" onClick={() => onAdd(item)} aria-label={`Add ${item.expense}`}>Add</Button>
             </li>

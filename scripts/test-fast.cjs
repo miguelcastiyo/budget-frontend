@@ -17,6 +17,7 @@ const checks = [
   ["Import & export", "test:import-flow"],
   ["People", "test:people"],
   ["Privacy & Vault", "test:vault-view"],
+  ["Hide amounts", "test:hide-amounts"],
   ["Recurring", "test:recurring"],
   ["Recurring commands", "test:recurring-commands"],
   ["Settings summary", "test:settings-summary"],

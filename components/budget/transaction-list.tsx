@@ -13,6 +13,7 @@ import { TransactionPresenceIndicators } from "@/components/budget/transaction-p
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/lib/domain/financial/app-types"
 import { ChevronRight, ChevronsDown } from "lucide-react"
+import { Amount } from "@/components/privacy/amount"
 
 interface TransactionListProps {
   transactions: Transaction[]
@@ -225,7 +226,7 @@ export function TransactionList({
                       
                       <div className="text-right shrink-0 ml-2">
                         <p className="font-semibold text-sm whitespace-nowrap">
-                          -{formatCurrency(transaction.amount)}
+                          -<Amount>{formatCurrency(transaction.amount)}</Amount>
                         </p>
                         <SplitOfLine split={transaction.split} />
                       </div>
@@ -269,7 +270,7 @@ export function TransactionList({
 
                       <div className="text-right shrink-0 ml-2">
                         <p className="font-semibold text-sm whitespace-nowrap">
-                          -{formatCurrency(transaction.amount)}
+                          -<Amount>{formatCurrency(transaction.amount)}</Amount>
                         </p>
                         <SplitOfLine split={transaction.split} />
                       </div>

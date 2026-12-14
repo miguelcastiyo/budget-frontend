@@ -4,6 +4,7 @@ import type { InsightsCardItem, InsightsContextItem, InsightsKeptMonth } from "@
 import { cn } from "@/lib/utils"
 import { monthLongLabel, tripDatesLabel } from "../_lib/insights-copy"
 import { amountOf, InsightsSection, money } from "./insights-section"
+import { Amount } from "@/components/privacy/amount"
 
 /** Income minus spending for each finished month, and where it went at closeout. */
 export function MoneyKeptSection({ months }: { months: InsightsKeptMonth[] }) {
@@ -13,7 +14,7 @@ export function MoneyKeptSection({ months }: { months: InsightsKeptMonth[] }) {
     <InsightsSection title="Money kept" description="Income minus spending, and where it went.">
       <div className="mt-2 flex items-baseline justify-between border-b border-border/60 pb-2.5">
         <span className="text-[13px] text-muted-foreground">Over {months.length === 1 ? "1 finished month" : `${months.length} finished months`}</span>
-        <span className={cn("text-[22px] font-bold tabular-nums", total < 0 && "text-destructive")}>{total < 0 ? `−${money(-total)}` : money(total)}</span>
+        <span className={cn("text-[22px] font-bold tabular-nums", total < 0 && "text-destructive")}><Amount>{total < 0 ? `−${money(-total)}` : money(total)}</Amount></span>
       </div>
       <ul>
         {months.map((month) => {
@@ -25,17 +26,17 @@ export function MoneyKeptSection({ months }: { months: InsightsKeptMonth[] }) {
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-[15px] font-semibold">{monthLongLabel(month.month)}</span>
                 <span className={cn("text-[15px] font-semibold tabular-nums", kept < 0 ? "text-destructive" : "text-success")}>
-                  {kept < 0 ? `−${money(-kept)}` : `+${money(kept)}`}
+                  <Amount>{kept < 0 ? `−${money(-kept)}` : `+${money(kept)}`}</Amount>
                 </span>
               </div>
-              <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{money(month.income)} in · {money(month.spend)} out</p>
+              <p className="mt-0.5 text-xs tabular-nums text-muted-foreground"><Amount>{money(month.income)}</Amount> in · <Amount>{money(month.spend)}</Amount> out</p>
               {kept > 0 && (
                 <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                   {month.destinations.map((item, index) => (
-                    <li key={`${item.name}-${index}`} className="flex justify-between gap-3"><span className="truncate">→ {item.name}</span><span className="tabular-nums">{money(item.amount)}</span></li>
+                    <li key={`${item.name}-${index}`} className="flex justify-between gap-3"><span className="truncate">→ {item.name}</span><span className="tabular-nums"><Amount>{money(item.amount)}</Amount></span></li>
                   ))}
                   {rest > 0 && (
-                    <li className="flex justify-between gap-3"><span>{month.closed ? "→ Not assigned" : "→ Month not closed yet"}</span><span className="tabular-nums">{money(rest)}</span></li>
+                    <li className="flex justify-between gap-3"><span>{month.closed ? "→ Not assigned" : "→ Month not closed yet"}</span><span className="tabular-nums"><Amount>{money(rest)}</Amount></span></li>
                   )}
                 </ul>
               )}
@@ -59,7 +60,7 @@ export function TripsSection({ items }: { items: InsightsContextItem[] }) {
           <li key={item.context_id} className="border-b border-border/60 py-3 last:border-b-0">
             <div className="flex items-baseline justify-between gap-3">
               <span className="truncate text-[15px] font-semibold">{item.name || "Unnamed"}</span>
-              <span className="shrink-0 text-[15px] font-semibold tabular-nums">{money(item.spend)}</span>
+              <span className="shrink-0 text-[15px] font-semibold tabular-nums"><Amount>{money(item.spend)}</Amount></span>
             </div>
             <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
               {tripDatesLabel(item.first_date, item.last_date)} · {item.transactions_count} transaction{item.transactions_count === 1 ? "" : "s"}
@@ -69,7 +70,7 @@ export function TripsSection({ items }: { items: InsightsContextItem[] }) {
             </div>
             {item.top_tags.length > 0 && (
               <p className="mt-1.5 truncate text-xs text-muted-foreground">
-                {item.top_tags.map((tag) => `${tag.tag_name} ${money(tag.spend)}`).join(" · ")}
+                <Amount>{item.top_tags.map((tag) => `${tag.tag_name} ${money(tag.spend)}`).join(" · ")}</Amount>
               </p>
             )}
           </li>
@@ -94,7 +95,7 @@ export function CardsSection({ items }: { items: InsightsCardItem[] }) {
                 <span className="truncate">{item.name}</span>
               </span>
               <span className="shrink-0 tabular-nums">
-                <span className="font-semibold">{money(item.spend)}</span>
+                <span className="font-semibold"><Amount>{money(item.spend)}</Amount></span>
                 <span className="text-muted-foreground"> · {Math.round(amountOf(item.percent_of_total_spend))}%</span>
               </span>
             </div>
@@ -123,7 +124,7 @@ export function CommitmentsRow({ monthly }: { monthly: string }) {
         <span className="block text-[15px] font-medium">Commitments</span>
         <span className="block text-xs text-muted-foreground">Bills and subscriptions</span>
       </span>
-      {amount > 0 && <span className="text-[15px] font-semibold tabular-nums">{money(monthly)}<span className="text-xs font-normal text-muted-foreground">/mo</span></span>}
+      {amount > 0 && <span className="text-[15px] font-semibold tabular-nums"><Amount>{money(monthly)}</Amount><span className="text-xs font-normal text-muted-foreground">/mo</span></span>}
       <ChevronRight className="size-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
     </Link>
   )

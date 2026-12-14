@@ -16,6 +16,7 @@ import {
 } from "../_lib/recurring-view"
 import { CardPicker, CATEGORY_LABELS, CategoryChips, ChoiceCards, DayGrid, FieldRow, TagPicker } from "./recurring-fields"
 import { MonthPicker } from "./month-picker"
+import { Amount } from "@/components/privacy/amount"
 
 type Row = "name" | "repeats" | "category" | "tag" | "card"
 
@@ -137,7 +138,7 @@ export function RecurringEditSheet({
 
         <div className="space-y-1 text-center">
           <AmountInput id="recurring-edit-amount" name="recurring_amount" label={values.split.on ? "Amount you pay" : "Amount"} value={values.amount} onValueChange={(amount) => set({ amount })} />
-          {amountChanged && <p className="text-[13px] text-muted-foreground">{values.split.on ? "Your share was" : "Was"} {money(cents(item.amount))}</p>}
+          {amountChanged && <p className="text-[13px] text-muted-foreground">{values.split.on ? "Your share was" : "Was"} <Amount>{money(cents(item.amount))}</Amount></p>}
         </div>
 
         <RecurringSplitField draft={values.split} totalCents={cents(values.amount)} shareCents={values.split.on ? saved.amountCents || null : null} error={saved.error} onChange={(split) => set({ split })} />
@@ -181,7 +182,7 @@ export function RecurringEditSheet({
                 {editPreview(item, { ...values, amount: saved.input.amount }, startMonth, month).map((line) => (
                   <li key={line.label} className="flex items-center justify-between py-2.5 text-sm">
                     <span className="text-muted-foreground">{line.label}</span>
-                    <span className="font-semibold tabular-nums">{money(line.amountCents)}</span>
+                    <span className="font-semibold tabular-nums"><Amount>{money(line.amountCents)}</Amount></span>
                   </li>
                 ))}
               </ul>

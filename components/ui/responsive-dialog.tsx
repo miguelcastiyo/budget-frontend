@@ -13,6 +13,7 @@ import {
 import { useSwipeDismiss } from "@/hooks/use-swipe-dismiss"
 import { mobileDrawerDialogClassName, mobileDrawerHandleClassName } from "@/lib/mobile-drawer"
 import { cn } from "@/lib/utils"
+import { AmountText } from "@/components/privacy/amount"
 
 interface ResponsiveDialogProps {
   open: boolean
@@ -151,10 +152,10 @@ export function ResponsiveDialog({
           )}
         >
           <div className="min-w-0">
-            <DialogTitle className="truncate text-lg font-semibold sm:text-xl">{title}</DialogTitle>
+            <DialogTitle className="truncate text-lg font-semibold sm:text-xl"><AmountText>{title}</AmountText></DialogTitle>
             {description && (
               <DialogDescription className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-                {description}
+                <AmountText>{description}</AmountText>
               </DialogDescription>
             )}
           </div>

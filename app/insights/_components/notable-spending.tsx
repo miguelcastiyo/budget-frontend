@@ -12,6 +12,8 @@ import { parseIsoDate } from "@/lib/date-filters"
 import { formatCurrency, getCategoryColorClass } from "@/lib/formatters"
 import { getTagIcon } from "@/lib/tag-icons"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
+import { useHideAmounts } from "@/components/privacy/hide-amounts-provider"
 
 export type NotableSpendingItem =
   | {
@@ -177,7 +179,7 @@ function SingleNotableSpendingRow({ item }: { item: InsightsLargestTransactionIt
           <TransactionPresenceIndicators hasNotes={Boolean(item.notes)} />
         </div>
       </div>
-      <p className="shrink-0 text-right text-sm font-semibold">-{formatMoney(item.amount)}</p>
+      <p className="shrink-0 text-right text-sm font-semibold">-<Amount>{formatMoney(item.amount)}</Amount></p>
     </div>
   )
 }
@@ -190,13 +192,14 @@ function GroupedNotableSpendingRow({
   onOpen: () => void
 }) {
   const TagIcon = getTagIcon(item.tag.name, item.tag.icon_key)
+  const { label } = useHideAmounts()
 
   return (
     <button
       type="button"
       onClick={onOpen}
     className="flex w-full min-w-0 cursor-pointer items-center gap-3 p-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-      aria-label={`Open details for ${item.expense}, ${item.count} payments totaling ${formatMoney(item.totalAmount)}`}
+      aria-label={label(`Open details for ${item.expense}, ${item.count} payments totaling ${formatMoney(item.totalAmount)}`)}
     >
       <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", getCategoryColorClass(item.category))}>
         <TagIcon className="h-4 w-4 text-white" />
@@ -211,7 +214,7 @@ function GroupedNotableSpendingRow({
         </div>
       </div>
       <p className="shrink-0 text-right text-sm font-semibold">
-        -{formatMoney(item.totalAmount)}
+        -<Amount>{formatMoney(item.totalAmount)}</Amount>
         <span className="block text-[10px] font-medium text-muted-foreground">total</span>
       </p>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/40" />
@@ -247,7 +250,7 @@ export function NotableSpendingGroupSheet({
       <div className="space-y-4">
         <div className="rounded-2xl bg-secondary/50 p-4">
           <p className="text-sm font-medium">
-            {group.count} payments · {formatMoney(group.amountEach)} each
+            {group.count} payments · <Amount>{formatMoney(group.amountEach)}</Amount> each
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {formatCompactDateRange(group.firstDate, group.lastDate)}
@@ -292,7 +295,7 @@ export function NotableSpendingGroupSheet({
                         />
                       </div>
                     </div>
-                    <p className="shrink-0 text-right text-sm font-semibold">-{formatMoney(transaction.amount)}</p>
+                    <p className="shrink-0 text-right text-sm font-semibold">-<Amount>{formatMoney(transaction.amount)}</Amount></p>
                   </div>
                 </div>
               )

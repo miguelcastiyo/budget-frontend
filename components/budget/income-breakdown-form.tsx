@@ -10,6 +10,7 @@ import {
   calculateMonthlyIncome,
   type IncomeFormState,
 } from "@/lib/income-breakdown"
+import { Amount } from "@/components/privacy/amount"
 
 interface IncomeBreakdownFormProps {
   value: IncomeFormState
@@ -151,11 +152,11 @@ export function IncomeBreakdownForm({
       <div className="rounded-2xl border border-border/70 bg-muted/50 p-4">
         <p className="text-sm font-medium text-muted-foreground">Estimated monthly income</p>
         <p className="mt-1 text-3xl font-bold tracking-tight">
-          {formatCurrency(monthlyTotal)} <span className="text-base font-medium text-muted-foreground">/ month</span>
+          <Amount>{formatCurrency(monthlyTotal)}</Amount> <span className="text-base font-medium text-muted-foreground">/ month</span>
         </p>
         {hasSideIncome && (
           <p className="mt-2 text-sm text-muted-foreground">
-            {formatCurrency(primaryMonthly)} main + {formatCurrency(sideMonthly)} extra.
+            <Amount>{formatCurrency(primaryMonthly)}</Amount> main + <Amount>{formatCurrency(sideMonthly)}</Amount> extra.
           </p>
         )}
         {usesHourlyIncome && (

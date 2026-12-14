@@ -7,6 +7,7 @@ import { comingUpLine, monthName } from "@/lib/domain/financial/activity"
 import type { Transaction } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { ActivityRow } from "./activity-list"
+import { Amount } from "@/components/privacy/amount"
 
 /**
  * Recurring bills due this month and not logged yet: one row with their total that opens into the bills,
@@ -32,7 +33,7 @@ export function ComingUpRow({ items, total, month, isCurrentMonth, onSelect }: {
           <span className="block text-[15px] font-semibold">{title}</span>
           <span className="mt-px block truncate text-xs text-muted-foreground">{comingUpLine(items.map((item) => item.expense))}</span>
         </span>
-        <span className="text-[15px] font-semibold tabular-nums">{formatCurrency(total)}</span>
+        <span className="text-[15px] font-semibold tabular-nums"><Amount>{formatCurrency(total)}</Amount></span>
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
       {open && (

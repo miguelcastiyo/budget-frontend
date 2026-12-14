@@ -19,6 +19,7 @@ import type { OwedSplits } from "@/lib/domain/financial/view-models"
 import type { Transaction } from "@/lib/domain/financial/app-types"
 import { formatCurrency, formatCurrencyCents } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 function OwedRowItem({ transaction, today, selecting, checked, onToggle, onPaidBack }: { transaction: Transaction; today: string; selecting: boolean; checked: boolean; onToggle: () => void; onPaidBack: () => void }) {
   const days = daysBetween(transaction.date, today)
@@ -30,8 +31,8 @@ function OwedRowItem({ transaction, today, selecting, checked, onToggle, onPaidB
         <span className="block truncate text-xs text-muted-foreground">{meta}</span>
       </span>
       <span className="shrink-0 text-right">
-        <span className="block text-[15px] font-semibold tabular-nums">{formatCurrency(transaction.split?.owed ?? "0.00")}</span>
-        <span className="block text-[11px] tabular-nums text-muted-foreground">of {formatCurrency(transaction.split?.total ?? "0.00")}</span>
+        <span className="block text-[15px] font-semibold tabular-nums"><Amount>{formatCurrency(transaction.split?.owed ?? "0.00")}</Amount></span>
+        <span className="block text-[11px] tabular-nums text-muted-foreground">of <Amount>{formatCurrency(transaction.split?.total ?? "0.00")}</Amount></span>
       </span>
     </>
   )
@@ -119,7 +120,7 @@ export default function OwedPage() {
         </div>
         <section aria-label="Owed to you" className="rounded-2xl border border-border/70 bg-card px-4 py-4" data-testid="owed-summary">
           <h1 className="text-[13px] font-medium text-muted-foreground">Owed to you</h1>
-          <p className="mt-1 text-[34px] font-bold leading-[38px] tracking-tight tabular-nums">{formatCurrencyCents(owed?.summary.totalCents ?? 0)}</p>
+          <p className="mt-1 text-[34px] font-bold leading-[38px] tracking-tight tabular-nums"><Amount>{formatCurrencyCents(owed?.summary.totalCents ?? 0)}</Amount></p>
           <p className="mt-1 text-[13px] text-muted-foreground">{owed && owed.summary.count > 0 ? owedSummaryLine(owed.summary) : "Nothing is waiting. Split a purchase to keep track of what you’re owed."}</p>
         </section>
 
@@ -153,7 +154,7 @@ export default function OwedPage() {
                 <div key={item.id} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium">{item.expense}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{shortDate(item.date)} · your share {formatCurrency(item.amount)}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{shortDate(item.date)} · your share <Amount>{formatCurrency(item.amount)}</Amount></span>
                   </span>
                   <SplitChip split={item.split} />
                 </div>
@@ -167,7 +168,7 @@ export default function OwedPage() {
       {selecting ? (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur">
           <div className="mx-auto flex max-w-lg items-center gap-3">
-            <p className="min-w-0 flex-1 text-sm text-muted-foreground">{picked.length ? `${picked.length} selected · ${formatCurrencyCents(pickedCents)}` : "Tap splits to select them"}</p>
+            <p className="min-w-0 flex-1 text-sm text-muted-foreground"><Amount>{picked.length ? `${picked.length} selected · ${formatCurrencyCents(pickedCents)}` : "Tap splits to select them"}</Amount></p>
             <Button type="button" className="h-11 rounded-full px-5 font-semibold" disabled={picked.length === 0 || saving} onClick={() => void markSelected()}>
               {saving ? "Saving…" : "Mark paid back today"}
             </Button>

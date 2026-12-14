@@ -12,6 +12,7 @@ import { useReplaceSavingsPlan, useSavingsPlan } from "@/lib/savings-plan"
 import { cn } from "@/lib/utils"
 import { cents, money, monthName, monthShort } from "../_lib/fund-copy"
 import { GoalBar } from "./fund-parts"
+import { Amount } from "@/components/privacy/amount"
 
 const STEP = 2500
 /** The amount as typed: whole dollars, or with cents when there are any. */
@@ -90,7 +91,7 @@ export function PlanSheet({ open, onOpenChange, month, onSaved }: { open: boolea
       description="Split your Savings budget across funds"
       footer={editable ? (
         <div className="grid gap-2">
-          {(error || over > 0) && <p className="text-sm text-destructive" role="alert">{error ?? `${money(over)} over your ${name} Savings budget`}</p>}
+          {(error || over > 0) && <p className="text-sm text-destructive" role="alert"><Amount>{error ?? `${money(over)} over your ${name} Savings budget`}</Amount></p>}
           <Button className="h-12 rounded-full text-base" disabled={isSaving || over > 0} onClick={() => void save()}>{isSaving ? "Saving..." : "Save plan"}</Button>
         </div>
       ) : undefined}
@@ -111,10 +112,10 @@ export function PlanSheet({ open, onOpenChange, month, onSaved }: { open: boolea
           <section aria-label="Savings budget" className="rounded-2xl bg-card p-4 shadow-sm">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="font-semibold">Savings budget</span>
-              <span className="tabular-nums"><span className="font-semibold">{money(assigned)}</span><span className="text-muted-foreground"> of {money(budget)} assigned</span></span>
+              <span className="tabular-nums"><span className="font-semibold"><Amount>{money(assigned)}</Amount></span><span className="text-muted-foreground"> of <Amount>{money(budget)}</Amount> assigned</span></span>
             </div>
             <div className="my-2"><GoalBar label={`${money(assigned)} of ${money(budget)} assigned`} percent={budget ? Math.min(100, Math.round((assigned / budget) * 100)) : 0} tone="savings" size="md" /></div>
-            <p className="text-[13px] text-muted-foreground">{over > 0 ? `${money(over)} more than the budget.` : `${money(budget - assigned)} left. Unassigned savings stays in your budget.`}</p>
+            <p className="text-[13px] text-muted-foreground"><Amount>{over > 0 ? `${money(over)} more than the budget.` : `${money(budget - assigned)} left. Unassigned savings stays in your budget.`}</Amount></p>
           </section>
 
           <ul aria-label="Funds" className="rounded-2xl bg-card px-4 shadow-sm">

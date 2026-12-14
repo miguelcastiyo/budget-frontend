@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { formatMonthValue } from "@/lib/date-filters"
+import { Amount } from "@/components/privacy/amount"
 import { formatCurrencyCents, formatSavingsCurrency } from "@/lib/formatters"
 import type { SetupTask } from "@/lib/api/types"
 import type { TodoItem } from "../_lib/overview-view"
@@ -80,8 +81,8 @@ function Row({ icon: Icon, title, detail, chevron = false }: { icon: ComponentTy
         <Icon className="size-[18px]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-medium">{title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{detail}</span>
+        <span className="block truncate text-[15px] font-medium"><Amount>{title}</Amount></span>
+        <span className="block truncate text-xs text-muted-foreground"><Amount>{detail}</Amount></span>
       </span>
       {chevron && <ChevronRight className="size-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />}
     </>

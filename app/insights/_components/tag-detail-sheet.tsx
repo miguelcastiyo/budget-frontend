@@ -10,6 +10,8 @@ import { parseIsoDate } from "@/lib/date-filters"
 import { cn } from "@/lib/utils"
 import { compareWithUsual, monthShortLabel, tagReasonText } from "../_lib/insights-copy"
 import { amountOf, money } from "./insights-section"
+import { Amount } from "@/components/privacy/amount"
+import { useHideAmounts } from "@/components/privacy/hide-amounts-provider"
 
 const CHART_HEIGHT = 112
 
@@ -52,6 +54,7 @@ export function TagDetailSheet({ target, from, to, onClose }: { target: TagDetai
 }
 
 function TagDetailBody({ detail }: { detail: InsightsTagDetailResponse }) {
+  const { label } = useHideAmounts()
   const spend = amountOf(detail.spend)
   const usual = detail.usual_spend == null ? null : amountOf(detail.usual_spend)
   const comparison = usual == null ? null : compareWithUsual(spend, usual)
@@ -66,11 +69,11 @@ function TagDetailBody({ detail }: { detail: InsightsTagDetailResponse }) {
         <div className="rounded-2xl bg-secondary/60 p-4">
           <p className="text-[15px] leading-snug">
             {comparison.kind === "same" ? (
-              <>About your usual ({money(usual)}).</>
+              <>About your usual (<Amount>{money(usual)}</Amount>).</>
             ) : (
               <>
-                <span className={cn("font-semibold tabular-nums", comparison.kind === "less" ? "text-success" : "text-destructive")}>{money(comparison.amount)} {comparison.kind}</span>{" "}
-                than your usual ({money(usual)}).
+                <span className={cn("font-semibold tabular-nums", comparison.kind === "less" ? "text-success" : "text-destructive")}><Amount>{money(comparison.amount)}</Amount> {comparison.kind}</span>{" "}
+                than your usual (<Amount>{money(usual)}</Amount>).
               </>
             )}
           </p>
@@ -80,7 +83,7 @@ function TagDetailBody({ detail }: { detail: InsightsTagDetailResponse }) {
 
       <section aria-label="Month by month">
         <h3 className="text-sm font-semibold">Month by month</h3>
-        <div role="img" aria-label={months.map((month) => `${monthShortLabel(month.month)} ${money(month.spend)}`).join(", ")} className="mt-3">
+        <div role="img" aria-label={label(months.map((month) => `${monthShortLabel(month.month)} ${money(month.spend)}`).join(", "))} className="mt-3">
           <div className="relative grid items-end gap-2.5" style={{ ...columns, height: CHART_HEIGHT }}>
             {usualMonth != null && scale > 0 && (
               <span className="absolute inset-x-0 h-0 border-t-[1.5px] border-dashed border-muted-foreground/70" style={{ bottom: (usualMonth / scale) * CHART_HEIGHT }} aria-hidden="true" />
@@ -96,7 +99,7 @@ function TagDetailBody({ detail }: { detail: InsightsTagDetailResponse }) {
           <div className="mt-1.5 grid gap-2.5" style={columns} aria-hidden="true">
             {months.map((month) => (
               <span key={month.month} className={cn("text-center text-[11px] leading-[14px] tabular-nums", month.in_progress ? "font-semibold" : "text-muted-foreground")}>
-                {monthShortLabel(month.month)}<br />{money(Math.round(amountOf(month.spend)))}
+                {monthShortLabel(month.month)}<br /><Amount>{money(Math.round(amountOf(month.spend)))}</Amount>
               </span>
             ))}
           </div>
@@ -104,7 +107,7 @@ function TagDetailBody({ detail }: { detail: InsightsTagDetailResponse }) {
         {usualMonth != null && (
           <p className="mt-2.5 flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="w-3.5 border-t-[1.5px] border-dashed border-muted-foreground/70" aria-hidden="true" />
-            Your usual for a whole month: {money(Math.round(usualMonth))}
+            Your usual for a whole month: <Amount>{money(Math.round(usualMonth))}</Amount>
           </p>
         )}
       </section>
@@ -127,7 +130,7 @@ function TagDetailBody({ detail }: { detail: InsightsTagDetailResponse }) {
                     {format(parseIsoDate(item.date) ?? new Date(`${item.date}T00:00:00`), "MMM d")}{item.card_name ? ` · ${item.card_name}` : ""}
                   </span>
                 </span>
-                <span className="shrink-0 text-[15px] font-semibold tabular-nums">{money(item.amount)}</span>
+                <span className="shrink-0 text-[15px] font-semibold tabular-nums"><Amount>{money(item.amount)}</Amount></span>
               </li>
             ))}
           </ul>

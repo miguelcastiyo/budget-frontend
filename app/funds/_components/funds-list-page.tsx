@@ -17,6 +17,7 @@ import { FundDialog } from "./fund-dialog"
 import { PlanSheet } from "./plan-sheet"
 import { CARD, FundSection, FundStatus, GoalBar } from "./fund-parts"
 import { FundShell } from "./fund-shell"
+import { Amount } from "@/components/privacy/amount"
 
 function plannedFor(plan: SavingsPlanResponse | null, fundId: string): number {
   return cents(plan?.funds.find((item) => item.fund.id === fundId)?.planned_amount)
@@ -131,7 +132,7 @@ function FundsHero({ funds, plan, month, onPlan }: { funds: FundListItem[]; plan
   return (
     <section aria-label="Total in funds" className={cn(CARD, "p-5")}>
       <p className="text-[13px] font-medium text-muted-foreground">In your funds</p>
-      <p className="mt-1.5 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums">{money(total)}</p>
+      <p className="mt-1.5 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums"><Amount>{money(total)}</Amount></p>
       {plan && (
         <div className="mt-4 border-t border-border/60 pt-3.5">
           {budget == null ? (
@@ -143,11 +144,11 @@ function FundsHero({ funds, plan, month, onPlan }: { funds: FundListItem[]; plan
             <>
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="font-semibold">{monthName(month)}</span>
-                <span className="tabular-nums"><span className="font-semibold">{money(saved)}</span><span className="text-muted-foreground"> of {money(budget)} to save</span></span>
+                <span className="tabular-nums"><span className="font-semibold"><Amount>{money(saved)}</Amount></span><span className="text-muted-foreground"> of <Amount>{money(budget)}</Amount> to save</span></span>
               </div>
               <div className="my-2"><GoalBar label={`${monthName(month)} savings: ${percent} percent`} percent={percent} tone="savings" size="md" /></div>
               <div className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
-                <span>{left > 0 ? `${money(left)} still to put away this month` : "You saved your whole Savings budget"}</span>
+                <span><Amount>{left > 0 ? `${money(left)} still to put away this month` : "You saved your whole Savings budget"}</Amount></span>
                 <button type="button" onClick={onPlan} aria-label={`Plan ${monthName(month)}`} className="flex items-center font-semibold text-foreground">Plan<ChevronRight className="size-3.5" aria-hidden="true" /></button>
               </div>
             </>
@@ -174,7 +175,7 @@ function GoalsSection({ funds, plan, today }: { funds: FundListItem[]; plan: Sav
             <Link href={`/funds/${fund.id}`} aria-label={`Open ${fund.name}`} className="block py-3">
               <span className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0 truncate text-[15px] font-semibold">{fund.name}</span>
-                <span className="shrink-0 text-[15px] font-semibold tabular-nums">{money(view.balanceCents)}<span className="font-normal text-muted-foreground">{view.spent ? " left" : ` of ${money(view.goalCents ?? 0)}`}</span></span>
+                <span className="shrink-0 text-[15px] font-semibold tabular-nums"><Amount>{money(view.balanceCents)}</Amount><span className="font-normal text-muted-foreground"><Amount>{view.spent ? " left" : ` of ${money(view.goalCents ?? 0)}`}</Amount></span></span>
               </span>
               <span className="my-2 block"><GoalBar label={view.spent ? `${fund.name}: ${view.percent} percent of what was saved spent` : `${fund.name}: ${view.percent} percent funded`} percent={view.percent} markerPercent={view.markerPercent} tone={view.spent ? "savings" : "primary"} /></span>
               <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
@@ -202,10 +203,10 @@ function OpenEndedSection({ funds, plan }: { funds: FundListItem[]; plan: Saving
               <Link href={`/funds/${fund.id}`} aria-label={`Open ${fund.name}`} className="flex min-h-14 items-center justify-between gap-3 py-2">
                 <span className="min-w-0">
                   <span className="block truncate text-[15px] font-semibold">{fund.name}</span>
-                  <span className="block text-xs text-muted-foreground">{planned > 0 ? `${money(planned)} a month` : fund.entries_count === 0 ? "Nothing yet" : "No goal"}</span>
+                  <span className="block text-xs text-muted-foreground"><Amount>{planned > 0 ? `${money(planned)} a month` : fund.entries_count === 0 ? "Nothing yet" : "No goal"}</Amount></span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
-                  <span className="text-[15px] font-semibold tabular-nums text-foreground">{money(cents(fund.current_balance))}</span>
+                  <span className="text-[15px] font-semibold tabular-nums text-foreground"><Amount>{money(cents(fund.current_balance))}</Amount></span>
                   <ChevronRight className="size-4" aria-hidden="true" />
                 </span>
               </Link>
@@ -227,10 +228,10 @@ function ArchivedList({ funds }: { funds: FundListItem[] }) {
             <Link href={`/funds/${fund.id}`} aria-label={`Open ${fund.name}`} className="flex min-h-14 items-center justify-between gap-3 py-2">
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-semibold">{fund.name}</span>
-                <span className="block text-xs text-muted-foreground">{fund.goal_amount == null ? "No goal" : `Goal ${money(cents(fund.goal_amount))}`}</span>
+                <span className="block text-xs text-muted-foreground"><Amount>{fund.goal_amount == null ? "No goal" : `Goal ${money(cents(fund.goal_amount))}`}</Amount></span>
               </span>
               <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
-                <span className="text-[15px] font-semibold tabular-nums text-foreground">{money(cents(fund.current_balance))}</span>
+                <span className="text-[15px] font-semibold tabular-nums text-foreground"><Amount>{money(cents(fund.current_balance))}</Amount></span>
                 <ChevronRight className="size-4" aria-hidden="true" />
               </span>
             </Link>
@@ -259,7 +260,7 @@ function FundsEmpty({ plan, month, onCreate }: { plan: SavingsPlanResponse | nul
         <Button className="mt-3.5 h-12 w-full rounded-full text-base" onClick={() => onCreate()}>New fund</Button>
       </section>
       {budget != null && budget > 0 && (
-        <p className="px-1 text-[13px] leading-[18px] text-muted-foreground">Your {monthName(month)} Savings budget is {money(budget)}. Once you have a fund, you can split it across your funds.</p>
+        <p className="px-1 text-[13px] leading-[18px] text-muted-foreground">Your {monthName(month)} Savings budget is <Amount>{money(budget)}</Amount>. Once you have a fund, you can split it across your funds.</p>
       )}
     </>
   )

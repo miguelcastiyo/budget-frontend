@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { safeReturnTo } from "@/lib/auth-routes"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Check, ChevronLeft, ChevronRight, KeyRound, LifeBuoy, Lock, LockKeyhole, LockKeyholeOpen, Monitor, ScanFace } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, KeyRound, LifeBuoy, Lock, LockKeyhole, LockKeyholeOpen, LogOut, Monitor, ScanFace } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -14,6 +14,7 @@ import { PrivacySetupFlow } from "@/components/privacy/privacy-setup-flow"
 import { VaultRecoveryPanel, type VaultFlow } from "@/components/privacy/vault-recovery-panel"
 import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
+import { useHideAmounts } from "@/components/privacy/hide-amounts-provider"
 import { ApiError, apiClient } from "@/lib/api/client"
 import { isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
 import { cn } from "@/lib/utils"
@@ -65,6 +66,7 @@ function ActionRow({ icon, label, description, action, onClick }: { icon: React.
 
 export default function VaultSettingsPage() {
   const authority = useFinancialAuthority()
+  const hideAmounts = useHideAmounts()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [flow, setFlow] = useState<VaultFlow | null>(null)
@@ -177,6 +179,13 @@ export default function VaultSettingsPage() {
           <SettingsRow icon={<Monitor />} label="Devices" description="Where you're signed in" href="/settings/vault/devices" value={deviceCount === null ? null : String(deviceCount)} />
         </div>
 
+        <SettingsGroup title="On this device">
+          <SwitchRow id="hide-amounts" icon={<EyeOff />} label="Hide amounts" description="Shows •••• instead of amounts" checked={hideAmounts.settings.hide} onChange={(hide) => hideAmounts.updateSettings({ hide })} />
+          <SwitchRow id="start-hidden" icon={<Eye />} label="Start with amounts hidden" description="Every time you open Budget" checked={hideAmounts.settings.startHidden} onChange={(startHidden) => hideAmounts.updateSettings({ startHidden })} />
+          <SwitchRow id="hide-on-leave" icon={<LogOut />} label="Hide when you leave Budget" description="Switching apps or tabs hides them again" checked={hideAmounts.settings.hideOnLeave} onChange={(hideOnLeave) => hideAmounts.updateSettings({ hideOnLeave })} />
+        </SettingsGroup>
+        <p className="-mt-3 px-1 text-xs leading-[17px] text-muted-foreground">Hiding amounts only changes what&apos;s on the screen, and only on this device. Lock now is what protects your data.</p>
+
         <section aria-labelledby="privacy-how" className="space-y-1.5">
           <h2 id="privacy-how" className="px-1 text-[13px] font-semibold text-muted-foreground">How your privacy works</h2>
           <ul className="space-y-3 rounded-2xl border border-border/70 bg-card px-4 py-3.5">
@@ -215,6 +224,19 @@ export default function VaultSettingsPage() {
         description="Confirm your recent account sign-in to change Quick Unlock on this device."
       />
       <BottomNav />
+    </div>
+  )
+}
+
+function SwitchRow({ id, icon, label, description, checked, onChange }: { id: string; icon: React.ReactNode; label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <div className="flex min-h-[60px] w-full items-center gap-3 px-4 py-1.5">
+      <SettingsIcon>{icon}</SettingsIcon>
+      <span className="min-w-0 flex-1">
+        <span id={`${id}-label`} className="block truncate text-[15px] font-medium leading-tight">{label}</span>
+        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{description}</span>
+      </span>
+      <Switch aria-labelledby={`${id}-label`} checked={checked} onCheckedChange={onChange} />
     </div>
   )
 }

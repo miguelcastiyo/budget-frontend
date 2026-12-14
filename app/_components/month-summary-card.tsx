@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import type { MonthCloseoutAllocation } from "@/lib/domain/financial/app-types"
 import type { MonthResult, SummaryView } from "../_lib/overview-view"
 import { ProgressBar } from "./progress-bar"
+import { Amount } from "@/components/privacy/amount"
 
 const money = (cents: number) => formatSavingsCurrency(cents / 100)
 
@@ -41,7 +42,7 @@ export function MonthSummaryCard({ month, view, onSetBudget, onCloseMonth, onVie
   if (view.kind === "future") {
     return (
       <SummaryShell label="Budget" aside={`Starts ${formatMonthValue(month, { month: "short" }) ?? month} 1`}>
-        <BigAmount>{money(view.budgetCents)}</BigAmount>
+        <BigAmount><Amount>{money(view.budgetCents)}</Amount></BigAmount>
         <p className="mt-0.5 text-[15px] text-muted-foreground">{monthName} hasn&apos;t started yet.</p>
       </SummaryShell>
     )
@@ -52,18 +53,18 @@ export function MonthSummaryCard({ month, view, onSetBudget, onCloseMonth, onVie
     const daysLabel = view.daysRemaining === 1 ? "Last day" : `${view.daysRemaining} days to go`
     return (
       <SummaryShell label={isOver ? "Over budget" : "Left this month"} aside={daysLabel}>
-        <BigAmount className={isOver ? "text-destructive" : undefined}>{money(Math.abs(view.leftCents))}</BigAmount>
+        <BigAmount className={isOver ? "text-destructive" : undefined}><Amount>{money(Math.abs(view.leftCents))}</Amount></BigAmount>
         {!isOver && view.dailyCents !== null && (
           <p className="mt-0.5 text-[15px] text-muted-foreground">
-            About <span className="font-semibold tabular-nums text-foreground">{money(view.dailyCents)}</span> a day
+            About <span className="font-semibold tabular-nums text-foreground"><Amount>{money(view.dailyCents)}</Amount></span> a day
           </p>
         )}
         <div className="mt-2">
           <ProgressBar value={view.spentPercent} marker={view.elapsedPercent} showMarkerLabel size="md" fillClassName={isOver ? "bg-destructive" : "bg-primary"} />
         </div>
         <div className="mt-2 flex justify-between text-xs tabular-nums text-muted-foreground">
-          <span>{money(view.spentCents)} spent</span>
-          <span>of {money(view.budgetCents)}</span>
+          <span><Amount>{money(view.spentCents)}</Amount> spent</span>
+          <span>of <Amount>{money(view.budgetCents)}</Amount></span>
         </div>
         {view.pace && (
           <>
@@ -71,11 +72,11 @@ export function MonthSummaryCard({ month, view, onSetBudget, onCloseMonth, onVie
             <div className="flex items-center gap-2 text-sm">
               <span className={cn("size-2 shrink-0 rounded-full", view.pace.status === "over" ? "bg-warning" : "bg-success")} aria-hidden="true" />
               <span className="font-medium tabular-nums">
-                {view.pace.status === "on"
+                <Amount>{view.pace.status === "on"
                   ? "On pace"
-                  : `${money(Math.abs(view.pace.deltaCents))} ${view.pace.status === "over" ? "over" : "under"} today's pace`}
+                  : `${money(Math.abs(view.pace.deltaCents))} ${view.pace.status === "over" ? "over" : "under"} today's pace`}</Amount>
               </span>
-              <span className="ml-auto text-xs tabular-nums text-muted-foreground">Pace {money(view.pace.expectedCents)}</span>
+              <span className="ml-auto text-xs tabular-nums text-muted-foreground">Pace <Amount>{money(view.pace.expectedCents)}</Amount></span>
             </div>
           </>
         )}
@@ -90,9 +91,9 @@ export function MonthSummaryCard({ month, view, onSetBudget, onCloseMonth, onVie
       label={resultLabel(result)}
       aside={closed ? <ClosedChip closedAt={closed.closedAt} stale={closed.stale} /> : "Month ended"}
     >
-      <BigAmount className={result.type === "deficit" ? "text-destructive" : undefined}>{money(result.amountCents)}</BigAmount>
+      <BigAmount className={result.type === "deficit" ? "text-destructive" : undefined}><Amount>{money(result.amountCents)}</Amount></BigAmount>
       <p className="mt-0.5 text-[15px] tabular-nums text-muted-foreground">
-        Spent <span className="font-semibold text-foreground">{money(view.spentCents)}</span> of {money(view.budgetCents)}
+        Spent <span className="font-semibold text-foreground"><Amount>{money(view.spentCents)}</Amount></span> of <Amount>{money(view.budgetCents)}</Amount>
       </p>
       <div className="mt-4">
         <ProgressBar value={view.spentPercent} size="md" fillClassName={isSpentOver ? "bg-destructive" : "bg-primary"} />
@@ -112,7 +113,7 @@ export function MonthSummaryCard({ month, view, onSetBudget, onCloseMonth, onVie
         <>
           <Divider />
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs font-medium text-muted-foreground">{allocationHeading(result)}</p>
+            <p className="text-xs font-medium text-muted-foreground"><Amount>{allocationHeading(result)}</Amount></p>
             <button
               type="button"
               onClick={closed.stale ? onReviewCloseout : onViewCloseout}
@@ -128,7 +129,7 @@ export function MonthSummaryCard({ month, view, onSetBudget, onCloseMonth, onVie
                 <li key={allocation.id} className="flex items-center gap-2.5 py-1.5 text-sm">
                   <span className="size-2 shrink-0 rounded-full bg-savings" aria-hidden="true" />
                   <span className="min-w-0 truncate">{allocationName(allocation)}</span>
-                  <span className="ml-auto font-semibold tabular-nums">{formatSavingsCurrency(allocation.amount)}</span>
+                  <span className="ml-auto font-semibold tabular-nums"><Amount>{formatSavingsCurrency(allocation.amount)}</Amount></span>
                 </li>
               ))}
             </ul>

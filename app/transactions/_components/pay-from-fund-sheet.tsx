@@ -16,6 +16,7 @@ import { fitPicks, leaveBudgetLine, payButtonLabel, payPickCents, pickStatusLine
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import type { FundListItem, Transaction } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 const cents = (value: string | null | undefined) => {
   try { return parseMoneyCents(String(value ?? "0").replace(/[$,\s]/g, "") || "0") } catch { return 0 }
@@ -116,7 +117,7 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
     <div className="grid gap-2.5">
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {fund && after < 0 && result.payments.length > 0 && (
-        <p className="text-center text-[13px] text-warning">{fund.name} would be at −{formatCurrencyCents(-after)} in the app. Its balance there may be behind your bank.</p>
+        <p className="text-center text-[13px] text-warning">{fund.name} would be at −<Amount>{formatCurrencyCents(-after)}</Amount> in the app. Its balance there may be behind your bank.</p>
       )}
       {result.payments.length > 0 && <p className="text-center text-[13px] leading-[18px] text-muted-foreground">{leaveBudgetLine(result.payments.length, months)}</p>}
       <Button type="button" className="h-12 w-full rounded-full text-base font-semibold" disabled={!canPay || saving} onClick={() => void pay()}>
@@ -154,7 +155,7 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
                     <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-secondary/70"><PiggyBank className="size-[18px]" /></span>
                     <span className="min-w-0 flex-1">
                       <span className={cn("block truncate text-[15px]", fundId === item.id ? "font-semibold" : "font-medium")}>{item.name}</span>
-                      <span className="block text-xs tabular-nums text-muted-foreground">{formatCurrency(item.current_balance)}{item.goal_amount ? ` of ${formatCurrency(item.goal_amount)}` : " · open-ended"}</span>
+                      <span className="block text-xs tabular-nums text-muted-foreground"><Amount>{formatCurrency(item.current_balance)}</Amount><Amount>{item.goal_amount ? ` of ${formatCurrency(item.goal_amount)}` : " · open-ended"}</Amount></span>
                     </span>
                     <input type="radio" name="pay-fund" checked={fundId === item.id} onChange={() => { setFundId(item.id); setPicked(new Set(purchases.filter((purchase) => purchase.fund_paid?.fund_id === item.id).map((purchase) => purchase.id))) }} className="size-5 shrink-0 accent-primary" />
                   </label>
@@ -181,8 +182,8 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
               )}
             </div>
             <p className="text-2xl font-bold tabular-nums">
-              {formatCurrencyCents(result.totalCents)}
-              {targetCents !== null && <span className="text-sm font-medium text-muted-foreground"> of {formatCurrencyCents(targetCents)}</span>}
+              <Amount>{formatCurrencyCents(result.totalCents)}</Amount>
+              {targetCents !== null && <span className="text-sm font-medium text-muted-foreground"> of <Amount>{formatCurrencyCents(targetCents)}</Amount></span>}
             </p>
             {result.status === "partial" && <p className="text-xs text-muted-foreground">{status?.replace(/^Matches your statement\. /, "")}</p>}
           </div>
@@ -203,10 +204,10 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium">{item.expense}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {other ? `Paid from ${item.fund_paid!.fund_name}` : [shortDate(item.date, today), item.tag.name, item.card?.name, !other && item.fund_paid && pickCents(item) !== cents(item.amount) ? `fund pays ${formatCurrencyCents(pickCents(item))}` : null].filter(Boolean).join(" · ")}
+                      <Amount>{other ? `Paid from ${item.fund_paid!.fund_name}` : [shortDate(item.date, today), item.tag.name, item.card?.name, !other && item.fund_paid && pickCents(item) !== cents(item.amount) ? `fund pays ${formatCurrencyCents(pickCents(item))}` : null].filter(Boolean).join(" · ")}</Amount>
                     </span>
                   </span>
-                  <span className="text-[15px] font-semibold tabular-nums">{formatCurrency(item.amount)}</span>
+                  <span className="text-[15px] font-semibold tabular-nums"><Amount>{formatCurrency(item.amount)}</Amount></span>
                 </label>
               )
             })}

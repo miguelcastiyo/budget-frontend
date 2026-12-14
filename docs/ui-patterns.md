@@ -164,6 +164,8 @@ This keeps endpoint ownership clear and reduces churn when one feature area chan
 
 ## Privacy-Sensitive Frontend Behavior
 
+- Render every amount the user sees through `<Amount>` (or `<AmountText>` for a text-or-element prop), and pass any `aria-label` or `title` that holds an amount through `label()` from `useHideAmounts()`, so Hide amounts covers it. Fields and CSV export stay unmasked. See [privacy.md, Hide amounts](privacy.md#hide-amounts).
+
 - Do not add financial or user data to persistent browser storage without an explicit privacy/security design.
 - Do not log authentication material, complete API payloads, transaction descriptions/notes, income, Fund names/balances, or Savings Plan data.
 - Third-party telemetry on authenticated routes must be understood and intentionally approved before it is treated as privacy-safe.

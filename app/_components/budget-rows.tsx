@@ -5,6 +5,8 @@ import { Card } from "@/components/ui/card"
 import { formatCategory, formatSavingsCurrency, getCategoryColorClass } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
 import { formatMonthValue } from "@/lib/date-filters"
+import { Amount } from "@/components/privacy/amount"
+import { useHideAmounts } from "@/components/privacy/hide-amounts-provider"
 import type { BudgetRowView } from "../_lib/overview-view"
 import { ProgressBar } from "./progress-bar"
 
@@ -31,6 +33,7 @@ function rolloverText(rollover: { amountCents: number; fromMonth: string }) {
 
 /** Needs, Wants and Savings as bars, one row each. A row opens Activity filtered to that category. */
 export function BudgetRows({ rows, marker, categoryHref, editHref }: BudgetRowsProps) {
+  const { label } = useHideAmounts()
   return (
     <Card className="gap-0 overflow-hidden border-0 py-0" role="region" aria-label="Budgets">
       <div className="flex items-center justify-between px-5 py-3.5">
@@ -44,27 +47,27 @@ export function BudgetRows({ rows, marker, categoryHref, editHref }: BudgetRowsP
           <Link
             key={row.category}
             href={categoryHref(row.category)}
-            aria-label={`${name}: ${headline}, ${money(row.spentCents)} of ${money(row.budgetCents)}${row.rollover ? `, ${rolloverText(row.rollover)}` : ""}${row.note ? `, ${row.note.text}` : ""}. View ${name} transactions`}
+            aria-label={label(`${name}: ${headline}, ${money(row.spentCents)} of ${money(row.budgetCents)}${row.rollover ? `, ${rolloverText(row.rollover)}` : ""}${row.note ? `, ${row.note.text}` : ""}. View ${name} transactions`)}
             className="block border-t border-border/60 px-5 py-3.5 transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           >
             <div className="flex items-center gap-2.5">
               <span className={cn("size-2.5 shrink-0 rounded-full", getCategoryColorClass(row.category))} aria-hidden="true" />
               <span className="text-[15px] font-semibold">{name}</span>
-              <span className={cn("ml-auto text-[15px] font-semibold tabular-nums", row.isOver && "text-destructive")}>{headline}</span>
+              <span className={cn("ml-auto text-[15px] font-semibold tabular-nums", row.isOver && "text-destructive")}><Amount>{headline}</Amount></span>
             </div>
             <div className="mt-2.5">
               <ProgressBar value={row.fillPercent} marker={marker} fillClassName={row.isOver ? "bg-destructive" : getCategoryColorClass(row.category)} />
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-3 text-xs tabular-nums text-muted-foreground">
-              <span>{money(row.spentCents)} of {money(row.budgetCents)}</span>
+              <span><Amount>{`${money(row.spentCents)} of ${money(row.budgetCents)}`}</Amount></span>
               {row.note && (
                 <span className="flex items-center gap-1.5">
                   <span className={cn("size-1.5 rounded-full", NOTE_DOT[row.note.tone])} aria-hidden="true" />
-                  {row.note.text}
+                  <Amount>{row.note.text}</Amount>
                 </span>
               )}
             </div>
-            {row.rollover && <p className="mt-1 text-xs text-muted-foreground">{rolloverText(row.rollover)}</p>}
+            {row.rollover && <p className="mt-1 text-xs text-muted-foreground"><Amount>{rolloverText(row.rollover)}</Amount></p>}
           </Link>
         )
       })}

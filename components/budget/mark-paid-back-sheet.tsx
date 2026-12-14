@@ -12,6 +12,7 @@ import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import type { FundChange } from "@/lib/domain/financial/fund-paid"
 import type { Transaction } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
+import { Amount } from "@/components/privacy/amount"
 
 type When = "today" | "yesterday" | "pick"
 
@@ -94,16 +95,16 @@ export function MarkPaidBackSheet({ transaction, open, onOpenChange, today, onDo
       footerClassName="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5 sm:pt-4"
       footer={
         <Button type="button" className="h-12 w-full rounded-full text-base font-semibold" disabled={saving || cents <= 0 || tooMuch || !date} onClick={() => void save()} data-testid="paid-back-save">
-          {saving ? "Saving…" : cents > 0 ? `Mark ${formatCurrencyCents(cents)} paid back` : "Mark paid back"}
+          <Amount>{saving ? "Saving…" : cents > 0 ? `Mark ${formatCurrencyCents(cents)} paid back` : "Mark paid back"}</Amount>
         </Button>
       }
     >
       <div className="grid gap-4" data-testid="mark-paid-back">
-        <p className="px-1 text-[15px] leading-[22px]">{transaction.expense} · {formatCurrency(owed)} owed to you</p>
+        <p className="px-1 text-[15px] leading-[22px]">{transaction.expense} · <Amount>{formatCurrency(owed)}</Amount> owed to you</p>
         <div className="space-y-1.5">
           <AmountInput id="paid-back-amount" name="paid_back_amount" label="How much came back" value={amount} onValueChange={setAmount} ariaInvalid={tooMuch} ariaDescribedBy={tooMuch ? "paid-back-error" : undefined} />
-          <p className="px-1 text-xs text-muted-foreground">{cents > 0 && cents < owedCents ? `${formatCurrencyCents(owedCents - cents)} will still be owed.` : "Part of it is fine. The rest stays owed."}</p>
-          {tooMuch && <p id="paid-back-error" role="alert" className="px-1 text-xs text-destructive">That’s more than the {formatCurrencyCents(owedCents)} owed.</p>}
+          <p className="px-1 text-xs text-muted-foreground"><Amount>{cents > 0 && cents < owedCents ? `${formatCurrencyCents(owedCents - cents)} will still be owed.` : "Part of it is fine. The rest stays owed."}</Amount></p>
+          {tooMuch && <p id="paid-back-error" role="alert" className="px-1 text-xs text-destructive">That’s more than the <Amount>{formatCurrencyCents(owedCents)}</Amount> owed.</p>}
         </div>
         <div className="space-y-2">
           <p className="px-1 text-xs font-medium text-muted-foreground" id="paid-back-when">When</p>

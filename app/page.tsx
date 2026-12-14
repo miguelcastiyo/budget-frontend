@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
+import { HideAmountsButton } from "@/components/privacy/amount"
 import { BottomNav, FloatingAddButton } from "@/components/layout/bottom-nav"
 import { MonthSelector } from "@/components/budget/month-selector"
 import { MonthCloseoutTray, type MonthCloseoutTrayMode } from "@/components/budget/month-closeout-tray"
@@ -99,7 +100,10 @@ export default function OverviewPage() {
 
       <main className="mx-auto max-w-lg px-4 pt-standalone-safe-top sm:px-5 lg:max-w-6xl lg:px-8 lg:pb-8">
         <div className="mb-4">
-          <MonthSelector currentMonth={currentMonth} onChange={setCurrentMonth} />
+          <div className="relative">
+            <MonthSelector currentMonth={currentMonth} onChange={setCurrentMonth} />
+            <HideAmountsButton className="absolute top-1/2 right-0 -translate-y-1/2 -mr-2" />
+          </div>
           {isLoading && overview && (
             <div className="mt-1 flex items-center justify-center gap-2 text-xs text-muted-foreground" role="status" aria-live="polite">
               <Spinner className="size-3.5" />

@@ -23,6 +23,7 @@ import { ArchiveQuestion, MoveMoneySheet } from "./move-money-sheet"
 import { PlanSheet } from "./plan-sheet"
 import { CARD, FundSection, FundStatus, GoalBar } from "./fund-parts"
 import { FundShell } from "./fund-shell"
+import { Amount } from "@/components/privacy/amount"
 
 export function FundDetailPage() {
   const financialAuthority = useFinancialAuthority()
@@ -148,19 +149,19 @@ export function FundDetailPage() {
             {view.spent && isActive && <span className="ml-auto shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">Spent as planned</span>}
           </div>
           {notes && <p className="mt-0.5 text-[13px] text-muted-foreground">{notes}</p>}
-          <p className="mt-2 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums">{money(view.balanceCents)}{view.spent && <span className="ml-1.5 text-[15px] font-medium tracking-normal text-muted-foreground">left</span>}</p>
+          <p className="mt-2 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums"><Amount>{money(view.balanceCents)}</Amount>{view.spent && <span className="ml-1.5 text-[15px] font-medium tracking-normal text-muted-foreground">left</span>}</p>
           {view.spent ? (
             <>
-              <p className="mb-3.5 mt-1 text-sm tabular-nums text-muted-foreground">{summary}</p>
+              <p className="mb-3.5 mt-1 text-sm tabular-nums text-muted-foreground"><Amount>{summary}</Amount></p>
               <GoalBar label={`${fund.name}: ${view.percent} percent of what was saved spent`} percent={view.percent} tone="savings" size="md" />
             </>
           ) : view.goalCents != null ? (
             <>
-              <p className="mb-3.5 mt-1 text-sm tabular-nums text-muted-foreground">of {money(view.goalCents)} goal · {view.percent}%</p>
+              <p className="mb-3.5 mt-1 text-sm tabular-nums text-muted-foreground">of <Amount>{money(view.goalCents)}</Amount> goal · {view.percent}%</p>
               <GoalBar label={`${fund.name}: ${view.percent} percent funded`} percent={view.percent} markerPercent={view.markerPercent} size="md" />
               <p className="mt-2.5 text-[13px] leading-[18px] text-muted-foreground">
                 {statusWord && <FundStatus text={statusWord} behind={view.behind} className="mr-1.5 align-[1px] text-foreground" />}
-                {summary}
+                <Amount>{summary}</Amount>
               </p>
             </>
           ) : (
@@ -180,7 +181,7 @@ export function FundDetailPage() {
             </div>
             <p className="text-[13px] leading-[18px] text-muted-foreground">{doneCardText(fund.name, view.balanceCents)}</p>
             <div className="flex flex-wrap gap-2.5">
-              {view.balanceCents > 0 && <Button variant="outline" className="h-10 rounded-full bg-card" onClick={() => openMove(false)}>Move {money(view.balanceCents)}</Button>}
+              {view.balanceCents > 0 && <Button variant="outline" className="h-10 rounded-full bg-card" onClick={() => openMove(false)}>Move <Amount>{money(view.balanceCents)}</Amount></Button>}
               <Button variant="outline" className="h-10 rounded-full bg-card" onClick={() => void requestArchive()}><Archive className="size-4" />{view.balanceCents > 0 ? "Archive" : `Archive ${fund.name}`}</Button>
             </div>
           </section>
@@ -191,14 +192,14 @@ export function FundDetailPage() {
             {planned > 0 ? (
               <>
                 <div className="mt-2.5 flex items-baseline justify-between gap-3 text-sm">
-                  <span className="tabular-nums"><span className="font-semibold">{money(added)}</span><span className="text-muted-foreground"> of {money(planned)} planned</span></span>
+                  <span className="tabular-nums"><span className="font-semibold"><Amount>{money(added)}</Amount></span><span className="text-muted-foreground"> of <Amount>{money(planned)}</Amount> planned</span></span>
                   <button type="button" onClick={() => setPlanOpen(true)} aria-label={`Change ${monthName(month)} plan`} className="text-[13px] font-semibold">Change</button>
                 </div>
                 <div className="mt-2"><GoalBar label={`${monthName(month)} plan: ${Math.min(100, Math.round((added / planned) * 100))} percent`} percent={Math.min(100, Math.round((added / planned) * 100))} tone="savings" /></div>
               </>
             ) : (
               <div className="mt-2.5 flex items-baseline justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">{added > 0 ? <><span className="font-semibold text-foreground">{money(added)}</span> added · nothing planned</> : "Nothing planned this month"}</span>
+                <span className="text-muted-foreground">{added > 0 ? <><span className="font-semibold text-foreground"><Amount>{money(added)}</Amount></span> added · nothing planned</> : "Nothing planned this month"}</span>
                 <button type="button" onClick={() => setPlanOpen(true)} aria-label={`Plan ${monthName(month)}`} className="text-[13px] font-semibold">Plan</button>
               </div>
             )}
@@ -219,7 +220,7 @@ export function FundDetailPage() {
                           <p className="truncate text-[15px] font-medium">{item.title}</p>
                           <p className="text-xs text-muted-foreground">{item.meta}</p>
                         </div>
-                        <span className="shrink-0 text-[15px] font-semibold tabular-nums">−{money(Math.abs(item.amountCents))}</span>
+                        <span className="shrink-0 text-[15px] font-semibold tabular-nums">−<Amount>{money(Math.abs(item.amountCents))}</Amount></span>
                         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       </Link>
                     </li>
@@ -237,7 +238,7 @@ export function FundDetailPage() {
                       <p className="text-xs text-muted-foreground">{row.meta}</p>
                     </div>
                     <span className={cn("shrink-0 text-[15px] font-semibold tabular-nums", row.amountCents > 0 && "text-success")}>
-                      {row.amountCents > 0 ? "+" : "−"}{money(Math.abs(row.amountCents))}
+                      {row.amountCents > 0 ? "+" : "−"}<Amount>{money(Math.abs(row.amountCents))}</Amount>
                     </span>
                     {canDeleteEntry(entry) && isActive ? (
                       <DropdownMenu>
