@@ -45,6 +45,8 @@ interface FinancialAuthorityContextValue {
   /** Locks now. Ends unlock grace on this device and, unless `endServerGrace` is false, on the server. */
   lock: (options?: { endServerGrace?: boolean }) => void
   quickUnlockCapability: "supported" | "unsupported"
+  /** While unlock grace is on, the minutes the server keeps it while idle; otherwise null. */
+  unlockGraceMinutes: number | null
   quickUnlockStatus: "unknown" | "not_enrolled" | "enrolled"
   unlockWithQuickUnlock: () => Promise<void>
   enrollQuickUnlock: () => Promise<void>
@@ -159,6 +161,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
   const [quickUnlockSupported, setQuickUnlockSupported] = useState(() => quickUnlockCapability().supported)
   const vaultManager = useMemo(() => new VaultManager(), [])
   const [graceId, setGraceId] = useState<string | null>(null)
+  const [graceIdleSeconds, setGraceIdleSeconds] = useState<number | null>(null)
   // Grace creation is async; these let a lock or a newer unlock invalidate a
   // create that is still in flight.
   const graceCreateSeq = useRef(0)
@@ -221,7 +224,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     if (!extractableVaultKey || !accountId) return
     const createSeq = ++graceCreateSeq.current
     const endSeq = graceEndSeq.current
-    void establishUnlockGrace(apiClient, { accountId, vaultId }, extractableVaultKey).then((createdGraceId) => {
+    void establishUnlockGrace(apiClient, { accountId, vaultId }, extractableVaultKey).then(({ graceId: createdGraceId, idleTimeoutSeconds }) => {
       if (createSeq !== graceCreateSeq.current) return void clearStoredUnlockGrace(createdGraceId)
       if (endSeq !== graceEndSeq.current) {
         // Locked or signed out while this grace was being created.
@@ -229,6 +232,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
         void apiClient.deleteUnlockGrace().catch(() => {})
         return
       }
+      setGraceIdleSeconds(idleTimeoutSeconds)
       setGraceId(createdGraceId)
     }).catch(() => { /* Disabled on this server or unavailable: reloads use the normal lock screen. */ })
   }, [accountId])
@@ -240,6 +244,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     try {
       await vaultManager.installRuntimeKey(redeemed.runtimeKey)
       await bootstrapAuthority(redeemed.runtimeKey, redeemed.vaultId)
+      setGraceIdleSeconds(redeemed.idleTimeoutSeconds)
       setGraceId(redeemed.graceId)
     } catch {
       vaultManager.lock()
@@ -478,6 +483,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     rotateRecoverySecret,
     lock,
     quickUnlockCapability: quickUnlockSupported ? "supported" : "unsupported",
+    unlockGraceMinutes: graceId && authority && graceIdleSeconds ? Math.max(1, Math.round(graceIdleSeconds / 60)) : null,
     quickUnlockStatus,
     unlockWithQuickUnlock,
     enrollQuickUnlock,
@@ -498,7 +504,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     resumeRecurringExpense: (id) => recurring ? recurring.resume(id) : unavailableFinancialOperation(),
     replaceSavingsPlan: (month, request) => runEncrypted((deps) => replaceEncryptedSavingsPlan(deps, month, request)),
     ...closeoutOperations,
-  }), [authority, authorityVersion, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, rotateRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
+  }), [authority, authorityVersion, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, graceId, graceIdleSeconds, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, rotateRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
 
   // Keep the grace alive only while the page is visible. iOS suspends timers in
   // the background, which is what makes the server idle timeout measure time away.

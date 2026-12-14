@@ -1,0 +1,57 @@
+import { expect, test, type Page } from "@playwright/test"
+import type { DeviceSession } from "../../lib/api/devices"
+import { openSettings, setupEncryptedFixture } from "./encrypted-fixture"
+
+test.use({ actionTimeout: 12000 })
+
+function device(id: string, patch: Partial<DeviceSession> = {}): DeviceSession {
+  return { id, device_id: id, client_type: "web", label: id, created_at: "2026-11-01T10:00:00Z", last_seen_at: "2026-12-12T10:00:00Z", expires_at: "2027-01-12T10:00:00Z", revoked_at: null, is_current: false, status: "active", quick_unlock: { status: "not_enabled" }, ...patch }
+}
+
+async function openVault(page: Page) {
+  await page.clock.setFixedTime(new Date("2026-12-14T12:00:00"))
+  await setupEncryptedFixture(page, false, { unlockGrace: true })
+  // Routes added later run first: anything not handled here falls through to the Vault fixture.
+  await page.route("**/api/v1/me/devices", (route) => route.fulfill({ json: { items: [
+    device("Safari on iPhone", { is_current: true }),
+    device("Chrome on desktop"),
+    device("Web browser", { status: "revoked", revoked_at: "2026-12-01T10:00:00Z" }),
+  ] } }))
+  await openSettings(page)
+  await page.locator("main").getByRole("link", { name: /^Privacy & Vault/ }).click()
+  await expect(page.getByRole("heading", { name: "Privacy & Vault", exact: true })).toBeVisible()
+}
+
+test("Privacy & Vault: status, how you unlock, devices and how privacy works", async ({ page }) => {
+  await openVault(page)
+  const status = page.getByTestId("vault-status")
+  await expect(status).toContainText("Unlocked on this device")
+  await expect(status).toContainText("Stays unlocked if you're back within 10 minutes")
+
+  const unlockGroup = page.getByRole("region", { name: "How you unlock" })
+  await expect(unlockGroup.getByRole("switch", { name: "Quick Unlock" })).toBeVisible()
+  await expect(unlockGroup.getByRole("button", { name: /Passphrase.*Works on any device.*Change/ })).toBeVisible()
+  await expect(unlockGroup.getByRole("button", { name: /Recovery code.*Replace/ })).toBeVisible()
+  await expect(page.locator("main").getByRole("link", { name: /^Devices/ }).getByTestId("settings-row-value")).toHaveText("2")
+
+  const how = page.getByRole("region", { name: "How your privacy works" })
+  await expect(how.getByRole("listitem")).toHaveText([/^Encrypted here\./, /^Only you hold the keys\./, /^Lose both, lose the data\./])
+
+  await unlockGroup.getByRole("button", { name: /Passphrase/ }).click()
+  await expect(page.getByRole("dialog", { name: "Change passphrase" })).toBeVisible()
+})
+
+test("Privacy & Vault: Lock now, then Unlock from the status card", async ({ page }) => {
+  await openVault(page)
+  const status = page.getByTestId("vault-status")
+  await status.getByRole("button", { name: "Lock now" }).click()
+  await expect(status).toContainText("Locked")
+  await expect(status).toContainText("Unlock to see and change your budget on this device.")
+  await expect(page.getByRole("switch", { name: "Quick Unlock" })).toBeDisabled()
+
+  await status.getByRole("button", { name: "Unlock", exact: true }).click()
+  const sheet = page.getByRole("dialog", { name: "Unlock your Vault" })
+  await sheet.getByLabel("Vault passphrase", { exact: true }).fill("test v2 vault password 2026")
+  await sheet.getByRole("button", { name: /^Unlock/ }).click()
+  await expect(status).toContainText("Unlocked on this device")
+})

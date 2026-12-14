@@ -111,14 +111,17 @@ test("device removal reauthenticates without signing out", async ({ page }) => {
 
   await page.goto("/settings/vault/devices")
   await expect(page.getByText("Old iPhone")).toBeVisible()
-  await page.getByRole("button", { name: "Remove" }).click()
-  await page.getByRole("button", { name: "Remove device" }).click()
+  await page.getByRole("button", { name: "Remove Old iPhone" }).click()
+  const sheet = page.getByRole("dialog", { name: "Remove this device?" })
+  await expect(sheet).toContainText("It's signed out and its Vault locks.")
+  await sheet.getByRole("button", { name: "Remove Old iPhone" }).click()
 
   await expect(page.getByText("Confirm before removing")).toBeVisible()
   await page.getByLabel("Account password").fill("correct-password")
   await page.getByRole("button", { name: "Continue" }).click()
 
-  await expect(page.getByText("No active devices found.")).toBeVisible()
+  await expect(page.getByTestId("devices-notice")).toHaveText("Removed Old iPhone.")
+  await expect(page.getByText("You're not signed in anywhere else.")).toBeVisible()
   expect(calls.removalAttempts).toBe(2)
   expect(calls.reauthenticationAttempts).toBe(1)
 })
@@ -145,9 +148,39 @@ test("expired devices with Quick Unlock remain removable", async ({ page }) => {
   await page.goto("/settings/vault/devices")
   await expect(page.getByText("Old iPhone")).toBeVisible()
   await expect(page.getByText("Expired MacBook")).toBeVisible()
-  await expect(page.getByText("Session expired")).toBeVisible()
+  await expect(page.getByText("Session expired · Quick Unlock on")).toBeVisible()
   await expect(page.getByText("Expired iPad")).toHaveCount(0)
-  await expect(page.getByRole("button", { name: "Remove", exact: true })).toHaveCount(2)
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(2)
   await page.getByRole("link", { name: "Back to Privacy & Vault" }).click()
   await expect(page.getByRole("link", { name: /Devices/ })).toContainText("1")
+})
+
+test("devices: this device, other devices, and signed-out sessions on request", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-14T12:00:00"))
+  await page.addInitScript(() => window.localStorage.setItem("budget.csrf_token", "csrf-1"))
+  const base: DeviceSession = { id: "", device_id: "", client_type: "web", label: "", created_at: "2026-11-01T10:00:00Z", last_seen_at: "2026-12-12T10:00:00Z", expires_at: "2027-01-12T10:00:00Z", revoked_at: null, is_current: false, status: "active", quick_unlock: { status: "not_enabled" } }
+  await mockDeviceApi(page, [
+    { ...base, id: "dev-here", device_id: "dev-here", label: "Safari on iPhone", is_current: true, quick_unlock: { status: "enabled" } },
+    { ...base, id: "dev-chrome", device_id: "dev-chrome", label: "Chrome on desktop", quick_unlock: { status: "enabled" } },
+    { ...base, id: "dev-gone", device_id: "dev-gone", label: "Web browser", status: "revoked", revoked_at: "2026-12-01T10:00:00Z" },
+    { ...base, id: "dev-old-ipad", device_id: "dev-old-ipad", label: "Old iPad", status: "expired", expires_at: "2026-11-03T10:00:00Z", last_seen_at: "2026-10-20T10:00:00Z" },
+  ])
+  await page.goto("/settings/vault/devices")
+
+  const here = page.getByRole("region", { name: "This device" })
+  await expect(here.getByTestId("device-row")).toHaveText([/Safari on iPhone\s*This one\s*Active now · Quick Unlock on/])
+  const others = page.getByRole("region", { name: "Other devices" })
+  await expect(others.getByTestId("device-row")).toHaveText([/Chrome on desktop\s*Last used Dec 12 · Quick Unlock on/, /Old iPhone\s*Last used .* · passphrase only/])
+
+  await expect(page.getByTestId("signed-out-row")).toHaveCount(0)
+  await page.getByRole("button", { name: "Show 2 signed-out sessions" }).click()
+  await expect(page.getByTestId("signed-out-row")).toHaveText([/Web browser\s*Signed out Dec 1/, /Old iPad\s*Expired Nov 3/])
+  await expect(page.getByRole("region", { name: "Signed out" }).getByRole("button")).toHaveCount(0)
+
+  await here.getByRole("button", { name: "Remove Safari on iPhone" }).click()
+  const sheet = page.getByRole("dialog", { name: "Remove this device?" })
+  await expect(sheet).toContainText("The device you're using now")
+  await expect(sheet).toContainText("Signs you out here, and your Vault locks.")
+  await expect(sheet).toContainText("Quick Unlock on this device stops working.")
+  await expect(sheet.getByRole("button", { name: "Remove Safari on iPhone" })).toBeVisible()
 })

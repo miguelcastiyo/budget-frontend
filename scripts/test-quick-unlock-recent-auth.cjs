@@ -5,13 +5,13 @@ const source = fs.readFileSync(path.join(__dirname, "..", "app/settings/vault/pa
 
 const checks = [
   ["reuses RecentAuthDialog", source.includes('import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"') && source.includes("<RecentAuthDialog")],
-  ["tracks both pending actions", source.includes('type PendingQuickUnlockAction = "enroll" | "revoke"')],
+  ["tracks both pending actions", source.includes('type QuickUnlockAction = "enroll" | "revoke"')],
   ["opens recent auth only for the expected response", source.includes('error.error.code === "RECENT_AUTH_REQUIRED"') && source.includes("setRecentAuthOpen(true)")],
-  ["preserves the pending action", source.includes("setPendingQuickUnlockAction(action)")],
-  ["retries enrollment and revocation", source.includes('runQuickUnlockAction("enroll", true)') && source.includes('runQuickUnlockAction("revoke", true)')],
-  ["retries at most once after reauthentication", source.includes("runQuickUnlockAction(action, false)")],
-  ["cancelling clears the pending action", source.includes("if (!open) setPendingQuickUnlockAction(null)")],
-  ["refreshes and closes after success", source.includes("await authority.refresh()") && source.includes("setQuickUnlockOpen(false)")],
+  ["preserves the pending action", source.includes("setPendingAction(action)")],
+  ["turning on and off both allow the sign-in check", source.includes('void startQuickUnlock("enroll")') && source.includes('void startQuickUnlock("revoke")') && source.includes("allowRecentAuth = true")],
+  ["retries at most once after reauthentication", source.includes("startQuickUnlock(action, false)")],
+  ["cancelling clears the pending action", source.includes("if (!open) setPendingAction(null)")],
+  ["refreshes and closes the confirm after success", /await authority\.refresh\(\)\s*setQuickUnlockMessage\(""\)\s*setConfirmingOff\(false\)/.test(source)],
   ["keeps non-auth errors on the normal path", source.includes("quickUnlockErrorMessage(error)")],
 ]
 

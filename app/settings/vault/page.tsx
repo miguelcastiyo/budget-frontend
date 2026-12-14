@@ -4,24 +4,63 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { safeReturnTo } from "@/lib/auth-routes"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ArrowLeft, ChevronRight, Info, KeyRound, LockKeyhole, Monitor, ShieldCheck, Zap, Lock } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight, KeyRound, LifeBuoy, Lock, LockKeyhole, LockKeyholeOpen, Monitor, ScanFace } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
+import { Switch } from "@/components/ui/switch"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
+import { ResponsiveConfirmDialog } from "@/components/ui/responsive-confirm-dialog"
 import { PrivacySetupFlow } from "@/components/privacy/privacy-setup-flow"
 import { VaultRecoveryPanel, type VaultFlow } from "@/components/privacy/vault-recovery-panel"
 import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { ApiError, apiClient } from "@/lib/api/client"
 import { isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
+import { cn } from "@/lib/utils"
+import { SettingsGroup, SettingsIcon, SettingsRow } from "../_components/settings-row"
+import { activeDeviceCount, vaultStatus } from "./_lib/vault-view"
 
-type PendingQuickUnlockAction = "enroll" | "revoke"
+type QuickUnlockAction = "enroll" | "revoke"
 
-function SettingsRow({ icon, label, description, meta, onClick, href }: { icon: React.ReactNode; label: string; description: string; meta?: string; onClick?: () => void; href?: string }) {
-  const content = <div className="flex min-h-[76px] items-center gap-3 px-4 py-3 text-left sm:gap-4"><div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary/70">{icon}</div><div className="min-w-0 flex-1"><p className="truncate font-medium leading-tight">{label}</p><p className="mt-1 truncate text-sm leading-tight text-muted-foreground">{description}</p></div>{meta && <span className="max-w-[4rem] shrink-0 truncate text-right text-sm leading-tight text-muted-foreground" title={meta}>{meta}</span>}<ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" /></div>
-  if (href) return <Link href={href} className="block transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{content}</Link>
-  return <button type="button" onClick={onClick} className="block w-full transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{content}</button>
+const PRIVACY_POINTS: Array<[string, string]> = [
+  ["Encrypted here.", "Amounts, notes and tags are locked on this device before they're saved."],
+  ["Only you hold the keys.", "Your passphrase and recovery code aren't stored in a way anyone can use."],
+  ["Lose both, lose the data.", "With neither the passphrase nor the recovery code, nobody can get it back, us included."],
+]
+
+const FLOW_TITLES: Record<VaultFlow, string> = {
+  unlock: "Unlock your Vault",
+  recovery: "Recover your Vault",
+  "change-passphrase": "Change passphrase",
+  "replace-recovery": "Replace recovery code",
+}
+
+function PageHeader() {
+  return (
+    <div className="space-y-1">
+      <Link href="/settings" className="-ml-2 inline-flex" tabIndex={-1}>
+        <Button variant="ghost" aria-label="Back to settings" className="h-11 gap-0.5 rounded-full px-2 pr-3 text-[15px] font-normal text-muted-foreground hover:text-foreground">
+          <ChevronLeft className="size-5" aria-hidden="true" />Settings
+        </Button>
+      </Link>
+      <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">Privacy &amp; Vault</h1>
+    </div>
+  )
+}
+
+/** A row that opens a sheet, with a word at the right such as "Change". */
+function ActionRow({ icon, label, description, action, onClick }: { icon: React.ReactNode; label: string; description: string; action: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex min-h-[60px] w-full items-center gap-3 px-4 py-1.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50">
+      <SettingsIcon>{icon}</SettingsIcon>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-medium leading-tight">{label}</span>
+        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{description}</span>
+      </span>
+      <span className="shrink-0 text-sm text-muted-foreground">{action}</span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </button>
+  )
 }
 
 export default function VaultSettingsPage() {
@@ -29,99 +68,153 @@ export default function VaultSettingsPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [flow, setFlow] = useState<VaultFlow | null>(null)
-  const [aboutOpen, setAboutOpen] = useState(false)
-  const [quickUnlockOpen, setQuickUnlockOpen] = useState(false)
   const [quickUnlockBusy, setQuickUnlockBusy] = useState(false)
   const [quickUnlockMessage, setQuickUnlockMessage] = useState("")
-  const [confirmingDisable, setConfirmingDisable] = useState(false)
+  const [confirmingOff, setConfirmingOff] = useState(false)
   const [recentAuthOpen, setRecentAuthOpen] = useState(false)
-  const [pendingQuickUnlockAction, setPendingQuickUnlockAction] = useState<PendingQuickUnlockAction | null>(null)
+  const [pendingAction, setPendingAction] = useState<QuickUnlockAction | null>(null)
   const [deviceCount, setDeviceCount] = useState<number | null>(null)
   const requestedReturnTo = safeReturnTo(searchParams.get("returnTo"))
   const vaultReturnTo = requestedReturnTo?.startsWith("/settings/vault") ? null : requestedReturnTo
   const finishFlow = () => { setFlow(null); if (vaultReturnTo && authority.authority) router.push(vaultReturnTo) }
-  const runQuickUnlockAction = async (action: PendingQuickUnlockAction, allowRecentAuth: boolean) => {
+
+  const runQuickUnlock = async (action: QuickUnlockAction, allowRecentAuth: boolean) => {
     try {
       if (action === "enroll") await authority.enrollQuickUnlock()
       else await authority.revokeQuickUnlock()
       await authority.refresh()
       setQuickUnlockMessage("")
-      setQuickUnlockOpen(false)
+      setConfirmingOff(false)
     } catch (error) {
       if (allowRecentAuth && error instanceof ApiError && error.error.code === "RECENT_AUTH_REQUIRED") {
-        setPendingQuickUnlockAction(action)
+        setPendingAction(action)
         setRecentAuthOpen(true)
         return
       }
+      setConfirmingOff(false)
       if (!isQuickUnlockCancellation(error)) setQuickUnlockMessage(quickUnlockErrorMessage(error))
     }
   }
-  const enableQuickUnlock = async () => { setQuickUnlockBusy(true); setQuickUnlockMessage(""); try { await runQuickUnlockAction("enroll", true) } finally { setQuickUnlockBusy(false) } }
-  const disableQuickUnlock = async () => {
+  const startQuickUnlock = async (action: QuickUnlockAction, allowRecentAuth = true) => {
     setQuickUnlockBusy(true)
     setQuickUnlockMessage("")
-    try {
-      await runQuickUnlockAction("revoke", true)
-    } finally {
-      setQuickUnlockBusy(false)
-      setConfirmingDisable(false)
-    }
+    try { await runQuickUnlock(action, allowRecentAuth) } finally { setQuickUnlockBusy(false) }
   }
-  const openQuickUnlock = (open: boolean) => {
-    setQuickUnlockOpen(open)
-    if (!open) setConfirmingDisable(false)
-  }
-  const retryQuickUnlockAction = async () => {
-    const action = pendingQuickUnlockAction
-    setPendingQuickUnlockAction(null)
-    if (!action) return
-    setQuickUnlockBusy(true)
-    try {
-      // Do not reopen recent auth if the retry is still rejected.
-      await runQuickUnlockAction(action, false)
-    } finally {
-      setQuickUnlockBusy(false)
-    }
+  const retryAfterRecentAuth = async () => {
+    const action = pendingAction
+    setPendingAction(null)
+    // Do not reopen the sign-in check if the retry is still refused.
+    if (action) await startQuickUnlock(action, false)
   }
 
-  useEffect(() => { void apiClient.getDevices().then((result) => setDeviceCount(result.items.filter((item) => item.status === "active").length)).catch(() => setDeviceCount(null)) }, [])
+  useEffect(() => {
+    void apiClient.getDevices().then((result) => setDeviceCount(activeDeviceCount(result.items))).catch(() => setDeviceCount(null))
+  }, [])
 
   if (authority.isLoading) return <div className="min-h-screen bg-background pb-mobile-nav" />
-  if (authority.isVaultSetupRequired) return <div className="min-h-screen bg-background pb-mobile-nav"><header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl pt-safe-header"><div className="mx-auto flex max-w-lg items-center gap-4 px-5 py-4"><Link href="/settings"><Button variant="ghost" size="icon" className="rounded-full" aria-label="Back to Settings"><ArrowLeft className="size-5" /></Button></Link><LockKeyhole className="size-5 text-muted-foreground" aria-hidden="true" /><h1 className="flex-1 text-xl font-bold">Privacy &amp; Vault</h1></div></header><main className="mx-auto max-w-lg space-y-4 px-5 pt-5"><PrivacySetupFlow /></main><BottomNav /></div>
+  if (authority.isVaultSetupRequired) {
+    return (
+      <div className="min-h-screen bg-background pb-mobile-nav">
+        <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8"><PageHeader /><PrivacySetupFlow /></main>
+        <BottomNav />
+      </div>
+    )
+  }
 
-  return <div className="min-h-screen bg-background pb-mobile-nav">
-    <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl pt-safe-header"><div className="mx-auto flex max-w-lg items-center gap-4 px-5 py-4"><Link href="/settings"><Button variant="ghost" size="icon" className="rounded-full" aria-label="Back to Settings"><ArrowLeft className="size-5" /></Button></Link><LockKeyhole className="size-5 text-muted-foreground" aria-hidden="true" /><h1 className="flex-1 text-xl font-bold">Privacy &amp; Vault</h1></div></header>
-    <main className="mx-auto max-w-lg space-y-5 px-5 pb-6 pt-5">
-      <p className="text-sm text-muted-foreground">Your financial data is protected by your Vault.</p>
-      <section className="space-y-2"><h2 className="px-1 text-sm font-semibold">Vault status</h2><Card className="divide-y divide-border/70 overflow-hidden rounded-lg border-border/70 py-0 shadow-none"><SettingsRow icon={<LockKeyhole className="size-5 text-muted-foreground" />} label="Vault" description={authority.authority ? "Unlocked on this device" : "Locked"} meta={authority.quickUnlockStatus === "enrolled" ? "On" : "Off"} onClick={() => setFlow("unlock")} />{authority.authority && <SettingsRow icon={<Lock className="size-5 text-muted-foreground" />} label="Lock now" description="Requires Quick Unlock or your passphrase to reopen, even after a reload" onClick={() => authority.lock()} />}</Card></section>
-      <section className="space-y-2"><h2 className="px-1 text-sm font-semibold">Security</h2><Card className="divide-y divide-border/70 overflow-hidden rounded-lg border-border/70 py-0 shadow-none"><SettingsRow icon={<KeyRound className="size-5 text-muted-foreground" />} label="Vault passphrase" description="Change how you unlock your Vault" onClick={() => setFlow("change-passphrase")} /><SettingsRow icon={<ShieldCheck className="size-5 text-muted-foreground" />} label="Recovery code" description="Use it if you lose access" meta="Active" onClick={() => setFlow("replace-recovery")} /><SettingsRow icon={<Zap className="size-5 text-muted-foreground" />} label="Quick Unlock" description={authority.quickUnlockCapability === "unsupported" ? "Not available on this device" : "Unlock your Vault faster"} meta={authority.quickUnlockCapability === "supported" ? (authority.quickUnlockStatus === "enrolled" ? "On" : "Off") : "Off"} onClick={authority.quickUnlockCapability === "unsupported" ? undefined : () => { setQuickUnlockMessage(""); openQuickUnlock(true) }} /><SettingsRow icon={<Monitor className="size-5 text-muted-foreground" />} label="Devices" description="Manage Vault access" meta={deviceCount === null ? undefined : String(deviceCount)} href="/settings/vault/devices" /></Card></section>
-      <section className="space-y-2"><h2 className="px-1 text-sm font-semibold">About</h2><Card className="divide-y divide-border/70 overflow-hidden rounded-lg border-border/70 py-0 shadow-none"><SettingsRow icon={<Info className="size-5 text-muted-foreground" />} label="How your privacy works" description="Encryption, recovery & devices" onClick={() => setAboutOpen(true)} /></Card></section>
-    </main>
-    <ResponsiveDialog open={flow !== null} onOpenChange={(open) => !open && setFlow(null)} title={flow === "unlock" ? "Unlock your Vault" : flow === "recovery" ? "Recover your Vault" : flow === "change-passphrase" ? "Change Vault passphrase" : "Replace Recovery Code"} description={flow === "unlock" ? "Use your Vault passphrase to continue." : undefined} mobileSize="compact" preventInitialFocus bodyClassName="px-4 py-5 sm:px-6"><VaultRecoveryPanel flow={flow ?? "unlock"} onComplete={finishFlow} /><>{flow === "unlock" && <button type="button" className="mt-4 text-sm text-muted-foreground underline" onClick={() => setFlow("recovery")}>Forgot passphrase? Use Recovery Code</button>}</></ResponsiveDialog>
-    <ResponsiveDialog open={aboutOpen} onOpenChange={setAboutOpen} title="How your privacy works" mobileSize="compact"><div className="space-y-5 text-sm"><div><h2 className="font-semibold">Encrypted on your device</h2><p className="mt-1 text-muted-foreground">Your financial information is encrypted before it is stored.</p></div><div><h2 className="font-semibold">Your Vault stays yours</h2><p className="mt-1 text-muted-foreground">Your Vault passphrase and Recovery Code are not stored in a form we can use to unlock your data.</p></div><div><h2 className="font-semibold">Recovery is yours</h2><p className="mt-1 text-muted-foreground">If you forget your passphrase, your Recovery Code can restore access. If you lose both, we can&apos;t recover the encrypted data.</p></div></div></ResponsiveDialog>
-    <ResponsiveDialog open={quickUnlockOpen} onOpenChange={openQuickUnlock} title={confirmingDisable ? "Disable Quick Unlock?" : "Quick Unlock"} mobileSize="compact" bodyClassName="px-4 py-5 sm:px-6">
-      {confirmingDisable ? (
-        <div className="space-y-5 text-sm">
-          <div className="space-y-2 text-muted-foreground">
-            <p>You&apos;ll need your Vault passphrase the next time this device needs to unlock your Vault.</p>
-            <p>Your Vault and Recovery Code will not change.</p>
+  const unlocked = Boolean(authority.authority)
+  const status = vaultStatus(unlocked, authority.unlockGraceMinutes)
+  const supported = authority.quickUnlockCapability === "supported"
+  const quickUnlockOn = authority.quickUnlockStatus === "enrolled"
+  const quickUnlockLine = !supported
+    ? "Not available on this device"
+    : !unlocked ? "Unlock your Vault to change this" : "Uses this device's built-in security"
+
+  return (
+    <div className="min-h-screen bg-background pb-mobile-nav">
+      <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8">
+        <PageHeader />
+
+        <section aria-labelledby="vault-status" className="space-y-3.5 rounded-2xl border border-border/70 bg-card p-4" data-testid="vault-status">
+          <h2 id="vault-status" className="sr-only">Vault status</h2>
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className={cn("flex size-11 shrink-0 items-center justify-center rounded-[14px] [&_svg]:size-[22px]", unlocked ? "bg-success/15 text-success" : "bg-secondary text-muted-foreground")}>
+              {unlocked ? <LockKeyholeOpen /> : <LockKeyhole />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[17px] font-semibold leading-tight">{status.title}</span>
+              <span className="mt-0.5 block text-[13px] text-muted-foreground">{status.line}</span>
+            </span>
           </div>
-          {quickUnlockMessage && <p role="status" className="text-destructive">{quickUnlockMessage}</p>}
-          <Button type="button" variant="destructive" className="min-h-11 w-full" disabled={quickUnlockBusy} onClick={() => void disableQuickUnlock()}>{quickUnlockBusy ? "Disabling…" : "Disable Quick Unlock"}</Button>
-          <button type="button" className="min-h-11 w-full text-muted-foreground underline underline-offset-4" disabled={quickUnlockBusy} onClick={() => setConfirmingDisable(false)}>Keep Quick Unlock</button>
+          {unlocked
+            ? <Button type="button" variant="outline" className="h-11 w-full gap-2 rounded-full text-[15px] font-semibold" onClick={() => authority.lock()}><Lock className="size-4" aria-hidden="true" />Lock now</Button>
+            : <Button type="button" className="h-11 w-full rounded-full text-[15px] font-semibold" onClick={() => setFlow("unlock")}>Unlock</Button>}
+        </section>
+
+        <SettingsGroup title="How you unlock">
+          <div className="flex min-h-[60px] w-full items-center gap-3 px-4 py-1.5">
+            <SettingsIcon><ScanFace /></SettingsIcon>
+            <span className="min-w-0 flex-1">
+              <span id="quick-unlock-label" className="block truncate text-[15px] font-medium leading-tight">Quick Unlock</span>
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">{quickUnlockBusy ? (quickUnlockOn ? "Turning off…" : "Setting up…") : quickUnlockLine}</span>
+            </span>
+            <Switch
+              aria-labelledby="quick-unlock-label"
+              checked={supported && quickUnlockOn}
+              disabled={!supported || !unlocked || quickUnlockBusy}
+              onCheckedChange={(checked) => {
+                setQuickUnlockMessage("")
+                if (checked) void startQuickUnlock("enroll")
+                else setConfirmingOff(true)
+              }}
+            />
+          </div>
+          <ActionRow icon={<KeyRound />} label="Passphrase" description="Works on any device" action="Change" onClick={() => setFlow("change-passphrase")} />
+          <ActionRow icon={<LifeBuoy />} label="Recovery code" description="If you forget the passphrase" action="Replace" onClick={() => setFlow("replace-recovery")} />
+        </SettingsGroup>
+        {quickUnlockMessage && <p role="status" className="-mt-3 px-1 text-sm text-destructive">{quickUnlockMessage}</p>}
+
+        <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
+          <SettingsRow icon={<Monitor />} label="Devices" description="Where you're signed in" href="/settings/vault/devices" value={deviceCount === null ? null : String(deviceCount)} />
         </div>
-      ) : (
-        <div className="space-y-5 text-sm">
-          <div><h2 className="font-semibold">{authority.quickUnlockStatus === "enrolled" ? "Enabled on this device" : "Unlock your Vault faster"}</h2><p className="mt-1 text-muted-foreground">Quick Unlock uses this device&apos;s built-in security. Your Vault passphrase and Recovery Code will continue to work.</p></div>
-          {quickUnlockMessage && <p role="status" className="text-destructive">{quickUnlockMessage}</p>}
-          {authority.quickUnlockStatus === "enrolled"
-            ? <Button type="button" variant="destructive" className="min-h-11 w-full" disabled={quickUnlockBusy} onClick={() => { setQuickUnlockMessage(""); setConfirmingDisable(true) }}>Disable Quick Unlock</Button>
-            : <Button type="button" className="min-h-11 w-full" disabled={quickUnlockBusy} onClick={() => void enableQuickUnlock()}>{quickUnlockBusy ? "Setting up…" : "Enable Quick Unlock"}</Button>}
-          <button type="button" className="min-h-11 w-full text-muted-foreground underline underline-offset-4" onClick={() => openQuickUnlock(false)}>Not now</button>
-        </div>
-      )}
-    </ResponsiveDialog>
-    <RecentAuthDialog open={recentAuthOpen} onOpenChange={(open) => { setRecentAuthOpen(open); if (!open) setPendingQuickUnlockAction(null) }} onSuccess={retryQuickUnlockAction} title="Confirm your account" description="Confirm your recent account sign-in to change Quick Unlock on this device." />
-    <BottomNav />
-  </div>
+
+        <section aria-labelledby="privacy-how" className="space-y-1.5">
+          <h2 id="privacy-how" className="px-1 text-[13px] font-semibold text-muted-foreground">How your privacy works</h2>
+          <ul className="space-y-3 rounded-2xl border border-border/70 bg-card px-4 py-3.5">
+            {PRIVACY_POINTS.map(([lead, rest]) => (
+              <li key={lead} className="flex gap-2.5 text-[13px] leading-[18px]">
+                <Check className="mt-px size-4 shrink-0 text-primary" aria-hidden="true" />
+                <span><b className="font-semibold">{lead}</b> <span className="text-muted-foreground">{rest}</span></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </main>
+
+      <ResponsiveDialog open={flow !== null} onOpenChange={(open) => !open && setFlow(null)} title={flow ? FLOW_TITLES[flow] : ""} description={flow === "unlock" ? "Use your Vault passphrase to continue." : undefined} mobileSize="compact" preventInitialFocus bodyClassName="px-4 py-5 sm:px-6">
+        <VaultRecoveryPanel flow={flow ?? "unlock"} onComplete={finishFlow} />
+        <>{flow === "unlock" && <button type="button" className="mt-4 text-sm text-muted-foreground underline" onClick={() => setFlow("recovery")}>Forgot passphrase? Use Recovery Code</button>}</>
+      </ResponsiveDialog>
+
+      <ResponsiveConfirmDialog
+        open={confirmingOff}
+        onOpenChange={(open) => { if (!open && !quickUnlockBusy) setConfirmingOff(false) }}
+        title="Turn off Quick Unlock?"
+        description="You'll need your Vault passphrase the next time this device unlocks your Vault. Your Vault and recovery code don't change."
+        confirmLabel={quickUnlockBusy ? "Turning off…" : "Turn off"}
+        confirmVariant="destructive"
+        confirmDisabled={quickUnlockBusy}
+        closeDisabled={quickUnlockBusy}
+        onConfirm={() => void startQuickUnlock("revoke")}
+      />
+
+      <RecentAuthDialog
+        open={recentAuthOpen}
+        onOpenChange={(open) => { setRecentAuthOpen(open); if (!open) setPendingAction(null) }}
+        onSuccess={retryAfterRecentAuth}
+        title="Confirm your account"
+        description="Confirm your recent account sign-in to change Quick Unlock on this device."
+      />
+      <BottomNav />
+    </div>
+  )
 }

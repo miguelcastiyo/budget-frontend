@@ -1,69 +1,80 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Monitor } from "lucide-react"
+import { ChevronLeft, KeyRound, Lock, Loader2, Monitor, ScanFace, ShieldCheck, Smartphone } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { ResponsiveConfirmDialog } from "@/components/ui/responsive-confirm-dialog"
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { ApiError, apiClient } from "@/lib/api/client"
 import type { DeviceSession } from "@/lib/api/devices"
 import { useAuth } from "@/components/auth/auth-provider"
 import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { clearBudgetDeviceId } from "@/lib/auth/device-id"
+import { SettingsGroup, SettingsIcon } from "../../_components/settings-row"
+import { deviceLine, deviceName, groupDevices, removeView, signedOutLine, signedOutToggle } from "../_lib/vault-view"
 
-function sessionLabel(device: DeviceSession) {
-  const client = device.client_type.replace(/[_-]+/g, " ").trim()
-  return client && client.toLowerCase() !== "web" ? client.replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Browser session"
+function DeviceIcon({ device }: { device: DeviceSession }) {
+  return /iphone|ipad|android|phone/i.test(device.label) ? <Smartphone /> : <Monitor />
 }
 
-function formatDate(value: string | null) {
-  if (!value) return null
-  const date = new Date(value)
-  return Number.isNaN(date.valueOf()) ? null : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-}
-
-function activityLabel(device: DeviceSession) {
-  if (device.status === "expired") return "Session expired"
-  if (device.status === "revoked") return "Signed out"
-  if (device.is_current) return "Active now"
-  const date = formatDate(device.last_seen_at)
-  return date ? `Last active ${date}` : "Active device"
+function DeviceRow({ device, now, onRemove }: { device: DeviceSession; now: Date; onRemove: () => void }) {
+  const name = deviceName(device)
+  return (
+    <div className="flex min-h-[64px] items-center gap-3 px-4 py-2.5" data-testid="device-row">
+      <SettingsIcon><DeviceIcon device={device} /></SettingsIcon>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[15px] font-medium leading-tight">{name}</span>
+          {device.is_current && <span className="inline-flex h-5 items-center rounded-full bg-success/15 px-2 text-[11px] font-semibold">This one</span>}
+        </span>
+        <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{deviceLine(device, now)}</span>
+      </span>
+      <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 rounded-full px-3 text-[13px]" onClick={onRemove} aria-label={`Remove ${name}`}>
+        Remove
+      </Button>
+    </div>
+  )
 }
 
 export default function VaultDevicesPage() {
   const [devices, setDevices] = useState<DeviceSession[]>([])
+  const [now, setNow] = useState(() => new Date())
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [showSignedOut, setShowSignedOut] = useState(false)
   const [removeId, setRemoveId] = useState<string | null>(null)
+  const [removeError, setRemoveError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [reauthOpen, setReauthOpen] = useState(false)
   const auth = useAuth()
   const authority = useFinancialAuthority()
-  const [reauthOpen, setReauthOpen] = useState(false)
-  const pendingDevice = removeId ? devices.find((device) => device.id === removeId) ?? null : null
+  const groups = useMemo(() => groupDevices(devices), [devices])
+  const pending = removeId ? devices.find((device) => device.id === removeId) ?? null : null
+  const sheet = pending ? removeView(pending, now) : null
 
   const load = () => {
     setLoading(true)
-    setError(null)
+    setLoadError(null)
     void apiClient.getDevices()
-      .then((result) => setDevices(result.items.filter((item) => item.status === "active" || item.quick_unlock.status === "enabled")))
-      .catch(() => setError("We couldn't load your devices. Try again."))
+      .then((result) => { setDevices(result.items); setNow(new Date()) })
+      .catch(() => setLoadError("We couldn't load your devices. Try again."))
       .finally(() => setLoading(false))
   }
 
   useEffect(load, [])
 
   const remove = async (isRetry = false): Promise<boolean> => {
-    if (!removeId || busy) return false
+    if (!pending || busy) return false
     setBusy(true)
-    setError(null)
+    setRemoveError(null)
     try {
-      const result = await apiClient.revokeDevice(removeId)
-      setDevices((current) => current.filter((item) => item.id !== removeId))
+      const result = await apiClient.revokeDevice(pending.id)
+      setDevices((current) => current.filter((item) => item.id !== pending.id))
       setRemoveId(null)
+      setNotice(`Removed ${deviceName(pending)}.`)
       if (result.current_device) {
         // This session was just revoked with the device; the server already ended its grace.
         authority.lock({ endServerGrace: false })
@@ -76,7 +87,7 @@ export default function VaultDevicesPage() {
         setReauthOpen(true)
         return false
       }
-      setError(error instanceof ApiError ? error.error.message : "We couldn't remove that device. Try again.")
+      setRemoveError(error instanceof ApiError ? error.error.message : "We couldn't remove that device. Try again.")
       return false
     } finally {
       setBusy(false)
@@ -88,76 +99,104 @@ export default function VaultDevicesPage() {
     if (!removed) throw new Error("We couldn't remove that device. Try again.")
   }
 
-  const confirmationDescription = pendingDevice?.is_current
-    ? "You will need to unlock your Vault again on this device."
-    : "This Vault session will be revoked. Quick Unlock on that device will stop working."
+  const openRemove = (device: DeviceSession) => {
+    setRemoveError(null)
+    setNotice(null)
+    setRemoveId(device.id)
+  }
 
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
-      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl pt-safe-header">
-        <div className="mx-auto flex max-w-lg items-center gap-4 px-5 py-4">
-          <Link href="/settings/vault">
-            <Button variant="ghost" size="icon" className="rounded-full" aria-label="Back to Privacy & Vault">
-              <ArrowLeft className="size-5" />
-            </Button>
+      <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8">
+        <div className="space-y-1">
+          <Link href="/settings/vault" className="-ml-2 inline-flex" aria-label="Back to Privacy & Vault">
+            <span className="inline-flex h-11 items-center gap-0.5 rounded-full px-2 pr-3 text-[15px] text-muted-foreground hover:text-foreground">
+              <ChevronLeft className="size-5" aria-hidden="true" />Privacy &amp; Vault
+            </span>
           </Link>
-          <h1 className="flex-1 text-xl font-bold">Devices</h1>
+          <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">Devices</h1>
+          <p className="px-1 text-sm text-muted-foreground">Each device unlocks your Vault on its own. Removing one signs it out and turns off its Quick Unlock.</p>
         </div>
-      </header>
 
-      <main className="mx-auto max-w-lg space-y-4 px-5 pt-4">
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {notice && <p role="status" data-testid="devices-notice" className="rounded-xl bg-success/10 px-3 py-2.5 text-sm">{notice}</p>}
+        {loadError && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm">
+            <span>{loadError}</span>
+            <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={load}>Try again</Button>
+          </div>
+        )}
 
-        <Card className="overflow-hidden rounded-2xl border-border/70 py-0 shadow-sm">
-          {loading && <div className="p-5 text-sm text-muted-foreground">Loading devices...</div>}
-          {!loading && devices.length === 0 && <div className="p-5 text-sm text-muted-foreground">No active devices found.</div>}
-          {!loading && devices.length > 0 && (
-            <div className="divide-y divide-border/70">
-              {devices.map((device) => {
-                const quickUnlockEnabled = device.quick_unlock.status === "enabled"
-                const started = formatDate(device.created_at)
-                return (
-                  <div key={device.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3.5 sm:px-5">
-                    <div className="row-span-2 flex size-9 items-center justify-center rounded-xl bg-secondary/70">
-                      <Monitor className="size-[18px] text-muted-foreground" />
-                    </div>
-                    <div className="min-w-0 pt-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="break-words font-medium leading-snug">{device.label || "Unnamed device"}</p>
-                        {device.is_current && <Badge variant="outline" className="rounded-full px-1.5 py-0 text-[10px] text-muted-foreground">This device</Badge>}
+        {loading ? (
+          <div className="flex justify-center py-10"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading devices" /></div>
+        ) : !loadError && (
+          <>
+            {groups.current && (
+              <SettingsGroup title="This device">
+                <DeviceRow device={groups.current} now={now} onRemove={() => openRemove(groups.current!)} />
+              </SettingsGroup>
+            )}
+            <SettingsGroup title="Other devices">
+              {groups.others.length > 0
+                ? groups.others.map((device) => <DeviceRow key={device.id} device={device} now={now} onRemove={() => openRemove(device)} />)
+                : <p className="px-4 py-3.5 text-sm text-muted-foreground">You&apos;re not signed in anywhere else.</p>}
+            </SettingsGroup>
+
+            {groups.signedOut.length > 0 && (
+              <div className="space-y-2">
+                <button type="button" aria-expanded={showSignedOut} className="ml-1 h-8 text-sm font-semibold text-primary" onClick={() => setShowSignedOut(!showSignedOut)}>
+                  {signedOutToggle(groups.signedOut.length, showSignedOut)}
+                </button>
+                {showSignedOut && (
+                  <SettingsGroup title="Signed out">
+                    {groups.signedOut.map((device) => (
+                      <div key={device.id} className="flex min-h-[56px] items-center gap-3 px-4 py-2" data-testid="signed-out-row">
+                        <SettingsIcon><DeviceIcon device={device} /></SettingsIcon>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-medium leading-tight text-muted-foreground">{deviceName(device)}</span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">{signedOutLine(device, now)}</span>
+                        </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{sessionLabel(device)}</p>
-                    </div>
-                    <Button type="button" variant="ghost" size="sm" className="-mr-2 mt-0.5 h-8 px-2 text-xs font-medium text-muted-foreground hover:text-destructive" onClick={() => setRemoveId(device.id)}>
-                      Remove
-                    </Button>
-                    <div className="col-start-2 col-end-4 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground/85">
-                      <span>{activityLabel(device)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>Quick Unlock {quickUnlockEnabled ? "enabled" : "off"}</span>
-                      {started && <><span aria-hidden="true">·</span><span>Started {started}</span></>}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </Card>
+                    ))}
+                  </SettingsGroup>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </main>
 
-      <ResponsiveConfirmDialog
-        open={removeId !== null}
-        onOpenChange={(open) => !open && !busy && setRemoveId(null)}
+      <ResponsiveDialog
+        open={pending !== null && !reauthOpen}
+        onOpenChange={(open) => { if (!open && !busy) setRemoveId(null) }}
         title="Remove this device?"
-        description={confirmationDescription}
-        confirmLabel={busy ? "Removing..." : "Remove device"}
-        confirmVariant="destructive"
-        confirmDisabled={busy}
+        mobileSize="compact"
         closeDisabled={busy}
-        onConfirm={() => void remove()}
+        footer={sheet && (
+          <Button type="button" variant="destructive" className="h-12 w-full rounded-full text-base font-semibold" disabled={busy} onClick={() => void remove()}>
+            {busy ? "Removing…" : sheet.button}
+          </Button>
+        )}
       >
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      </ResponsiveConfirmDialog>
+        {pending && sheet && (
+          <div className="space-y-4">
+            <div className="flex flex-col items-center gap-1.5 py-1 text-center">
+              <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-2xl bg-secondary text-muted-foreground [&_svg]:size-[26px]"><DeviceIcon device={pending} /></span>
+              <p className="text-xl font-bold">{deviceName(pending)}</p>
+              <p className="text-sm text-muted-foreground">{sheet.subtitle}</p>
+            </div>
+            <ul className="space-y-2.5 rounded-xl border border-border/70 bg-card px-4 py-3.5">
+              {sheet.lines.map((line, index) => (
+                <li key={line} className="flex gap-2.5 text-sm leading-5">
+                  <span className="mt-0.5 text-muted-foreground [&_svg]:size-4" aria-hidden="true">{[<Lock key="l" />, pending.quick_unlock.status === "enabled" ? <ScanFace key="f" /> : <KeyRound key="k" />, <ShieldCheck key="s" />][index]}</span>
+                  {line}
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted-foreground">You may be asked to sign in again first, to confirm it&apos;s you.</p>
+            {removeError && <p role="alert" className="text-sm text-destructive">{removeError}</p>}
+          </div>
+        )}
+      </ResponsiveDialog>
       <RecentAuthDialog
         open={reauthOpen}
         onOpenChange={setReauthOpen}

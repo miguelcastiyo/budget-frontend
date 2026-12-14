@@ -31,6 +31,8 @@ export interface RedeemedUnlockGrace {
   graceId: string
   vaultId: string
   runtimeKey: CryptoKey
+  /** How long the server keeps the grace while the device is idle. */
+  idleTimeoutSeconds: number
 }
 
 const GRACE_KEY_BYTES = 32
@@ -122,14 +124,14 @@ export async function clearStoredUnlockGrace(graceId?: string): Promise<void> {
 
 /**
  * After a real unlock: obtain a grace key, wrap the Vault key with it, and store
- * only the wrapped copy. Returns the grace id. Throws when the server has the
+ * only the wrapped copy. Returns the grace id and the server's idle timeout. Throws when the server has the
  * feature disabled (`UNLOCK_GRACE_UNAVAILABLE`) or any step fails.
  */
-export async function establishUnlockGrace(api: UnlockGraceApi, owner: { accountId: string; vaultId: string }, extractableVaultKey: CryptoKey): Promise<string> {
+export async function establishUnlockGrace(api: UnlockGraceApi, owner: { accountId: string; vaultId: string }, extractableVaultKey: CryptoKey): Promise<{ graceId: string; idleTimeoutSeconds: number }> {
   const grant = await api.createUnlockGrace()
   const wrapped = await wrapVaultKeyForGrace(extractableVaultKey, grant.grace_key)
   await writeStoredUnlockGrace({ account_id: owner.accountId, vault_id: owner.vaultId, grace_id: grant.grace_id, wrapped_vault_key: wrapped })
-  return grant.grace_id
+  return { graceId: grant.grace_id, idleTimeoutSeconds: grant.idle_timeout_seconds }
 }
 
 /**
@@ -147,7 +149,7 @@ export async function redeemStoredUnlockGrace(api: UnlockGraceApi, accountId: st
     const grant = await api.redeemUnlockGrace(stored.grace_id)
     if (grant.grace_id !== stored.grace_id) throw new Error("UNLOCK_GRACE_MISMATCH")
     const runtimeKey = await unwrapVaultKeyFromGrace(stored.wrapped_vault_key, grant.grace_key)
-    return { graceId: stored.grace_id, vaultId, runtimeKey }
+    return { graceId: stored.grace_id, vaultId, runtimeKey, idleTimeoutSeconds: grant.idle_timeout_seconds }
   } catch {
     await clearStoredUnlockGrace(stored.grace_id)
     return null

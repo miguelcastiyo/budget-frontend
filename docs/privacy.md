@@ -179,6 +179,10 @@ in" for an account that is signed in.
 Sign-out, device removal, password reset, account deletion, and session expiry
 end it on the server.
 
+The provider exposes `unlockGraceMinutes`: while grace is on, the server's idle
+timeout from the grace grant, in minutes; otherwise null. Privacy & Vault uses it
+for "Stays unlocked if you're back within 10 minutes".
+
 Trade-off: within the window, someone holding the unlocked, signed-in device can
 reopen the Vault without Quick Unlock. That is the same exposure as the page
 still being in memory. If the server has the feature disabled, creation fails
@@ -219,3 +223,55 @@ disable Quick Unlock. Removing a device is stronger: it revokes all sessions
 and Quick Unlock authorization associated with that device. Budget cannot erase
 a Vault key already resident in an offline browser or delete a platform
 credential from Apple, iCloud Keychain, or another credential manager.
+
+## Settings pages
+
+### Privacy & Vault (`/settings/vault`)
+
+- **Status card** (`data-testid="vault-status"`, a visually hidden "Vault status" heading):
+  - **Unlocked:** "Unlocked on this device", with a **Lock now** button. The line under it reads "Stays unlocked if you're back within N minutes" while unlock grace is on, or "Locks when you close or reload this page" when it isn't.
+  - **Locked:** "Locked", with an **Unlock** button. It opens the unlock sheet, which keeps the "Forgot passphrase? Use Recovery Code" link.
+- **How you unlock:**
+  - **Quick Unlock** is a switch. Turning it on starts setup straight away, and turning it off asks first ("Turn off Quick Unlock?"). Either can ask you to confirm your sign-in, and the change then runs again once. The switch is disabled with "Not available on this device" when the device can't use Quick Unlock, and with "Unlock your Vault to change this" while the Vault is locked.
+  - **Passphrase** ("Change") opens the change-passphrase sheet.
+  - **Recovery code** ("Replace") opens the replace-recovery sheet.
+- **Devices** ("Where you're signed in") shows the number of devices signed in now, from `GET /me/devices`. It is the page's only backend call.
+- **How your privacy works:** three points on the page (Encrypted here; Only you hold the keys; Lose both, lose the data).
+- **No Vault yet:** the page shows the setup flow under the same header.
+
+### Devices (`/settings/vault/devices`)
+
+- **This device:**
+  - The device you're using, with a "This one" pill and "Active now · Quick Unlock on" or "passphrase only".
+  - It can be removed too, which signs you out here.
+- **Other devices:**
+  - Every other device that can still unlock the Vault, newest first: signed in now, or signed out with Quick Unlock still on (removing it turns that off).
+  - Each shows "Last used Dec 12" or "Session expired", then the Quick Unlock part.
+  - With none, the group says "You're not signed in anywhere else."
+- **Signed-out sessions:**
+  - All other sessions sit behind "Show N signed-out sessions".
+  - They're read-only, showing "Signed out Dec 1" or "Expired Nov 3".
+- **Remove sheet:**
+  - The device name and when it was last used, then three lines: whether it's signed out and its Vault locks, whether Quick Unlock on it stops working (or that it will need the passphrase), and that your Vault, passphrase and recovery code don't change.
+  - The button reads "Remove {name}".
+  - The server may ask you to confirm your sign-in first. The removal then runs again once.
+  - Removing this device locks the Vault and signs out.
+- **Device names** come from the server (`label`). It knows only "Safari on iPhone", "Safari", "Chrome on desktop", "Native app" and "Web browser".
+
+The pure rules (status line, device groups and every line of text) are in `app/settings/vault/_lib/vault-view.ts`.
+
+### Tests
+
+- `scripts/test-vault-view.cjs` (`npm run test:vault-view`, part of `npm test`).
+- `tests/e2e/privacy-vault.spec.ts` (in `test:e2e:vault`) covers:
+  - the status card and the grace minutes;
+  - the rows;
+  - the device count;
+  - the privacy points;
+  - Lock now, then Unlock.
+- `tests/e2e/devices.spec.ts` covers:
+  - removing a device, including the sign-in confirm;
+  - expired devices that still have Quick Unlock;
+  - the groups and signed-out sessions;
+  - the remove sheet for this device.
+- Turning Quick Unlock on and off needs a platform authenticator, which headless browsers don't have, so it is checked by hand.

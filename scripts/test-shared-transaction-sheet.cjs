@@ -31,7 +31,7 @@ const checks = [
   ["a locked Vault falls back to the unlock screen", read(provider).includes("if (!canEdit)") && read(provider).includes("router.push(LOCKED_ADD_HREF)")],
   ["pages refresh through the created subscription", ["app/page.tsx", "app/transactions/page.tsx", "app/insights/page.tsx"].every((file) => sources[file].includes("useTransactionCreated("))],
   ["no native confirm or alert popups", filesMatching(/window\.(confirm|alert)\(/).length === 0],
-  ["Quick Unlock asks for confirmation inside its dialog", vault.includes('title={confirmingDisable ? "Disable Quick Unlock?" : "Quick Unlock"}') && vault.includes("setConfirmingDisable(true)") && vault.includes("Keep Quick Unlock")],
+  ["turning off Quick Unlock asks for confirmation in a sheet", vault.includes('title="Turn off Quick Unlock?"') && vault.includes("else setConfirmingOff(true)") && vault.includes("<ResponsiveConfirmDialog")],
   ["removing a sign-in method asks for confirmation inline", profile.includes("setConfirmingRemoval(method.type)") && profile.includes("Your Budget account and data will not be deleted.")],
 ]
 
