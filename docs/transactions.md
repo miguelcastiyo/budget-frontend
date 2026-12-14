@@ -98,9 +98,20 @@ The model, in `lib/domain/financial/split.ts`:
 
 **Owed to you** (`/transactions/owed`): the total, the purchases still owed (oldest first, each with **Paid back**), and what came back in the last 30 days. **Select several** marks the picked ones paid back in full today, in one write (`markEncryptedSplitsPaidBack`); a fund-paid one sends its payback back into the fund.
 
-Older app versions: `CLIENT_VERSION` is 2 since split purchases. Older clients keep unknown fields when they edit a record, but they show the share as a plain amount. To ask them to update, raise `BUDGET_MIN_CLIENT_VERSION` to 2 once this client is live.
+Older app versions: `CLIENT_VERSION` is 3 since split recurring rules (2 was split purchases). Older clients keep unknown fields when they edit a transaction or a recurring rule, but a version-1 client shows the share as a plain amount, and a version-2 client would write a month's rent without its split. To ask them to update, raise `BUDGET_MIN_CLIENT_VERSION` to 3 once this client is live.
 
-Not yet: split recurring bills (rent), a page to finish old-style splits, CSV columns and Review's Split switch.
+**Rent and other repeating splits.** A recurring rule can be split (see `docs/recurring.md`): each month's charge is then written as a split, owed, or already paid back on its due date when the rule counts it as paid back each month.
+
+**Finish old splits** (`/transactions/splits`): purchases marked Split before splits had a share (`legacy`), oldest first, each with its note. For each one:
+- **Half is mine · $X owed**: the logged amount becomes what you paid, half is your share (the odd cent is yours) and the rest is owed. The note is removed by default ("Remove the note when half is owed"), since it was the reminder.
+- **Already my share**: the amount stays and the purchase is marked checked (`split_legacy_checked`), so it leaves the list. It stays an old split: no total is made up.
+- **Mark the N with no note as already my share** does all the ones with no note at once.
+
+Every choice, and the bulk button, is one write (`finishEncryptedOldSplits`). A fund that paid keeps its withdrawal, because what you paid doesn't change. On Activity's month view, a banner ("12 old splits need a share · Finish") links there; dismissing it hides it until there are more than when it was dismissed (`budget.old-splits-dismissed:<user>`). Owed to you links there too.
+
+**CSV.** Export adds `split_total`, `split_settle`, `split_paid_back` and `split_paid_back_on` after `notes` (blank when not split); `amount` stays your share, so a file re-imports as the same split. Import maps those columns by name; **What you paid** and **Paid back** also appear in Map columns. A row with what you paid is a split; `is_split=true` alone is an old split. A share above what you paid, or a payback above what's owed, is a row error.
+
+**Review.** The Details tray has the same Split field. Filing a split capture saves your share as the amount with what you paid beside it; a share above what you paid shows "Fix your share" on the card. Captures themselves never store a split: the draft lives only for the visit.
 
 ## Code
 
@@ -109,5 +120,5 @@ Not yet: split recurring bills (rent), a page to finish old-style splits, CSV co
 - `lib/domain/financial/transactions.ts`: `filterTransactions` (with `marks`), `transactionSummary`.
 - `lib/domain/financial/view-models.ts`: `transactionsPageFromState`, with projected items included, left out or alone.
 - Each page entry runs `materializeRecurring` once per month before reading, so bills due by today are written; after an add it runs again.
-- `lib/domain/financial/split.ts`: split states, owed amounts, paybacks and their words (`npm run test:split`). `transaction-operations.ts`: `markEncryptedSplitPaidBack`, `markEncryptedSplitsPaidBack`. `view-models.ts`: `owedSplitsFromState`. `app/transactions/owed/page.tsx`: Owed to you.
-- Browser tests: `tests/e2e/activity.spec.ts`, `transactions.spec.ts`, `responsive-trays.spec.ts`, `split.spec.ts`.
+- `lib/domain/financial/split.ts`: split states, owed amounts, paybacks, drafts and their words (`npm run test:split`, which also covers CSV and rent). `transaction-operations.ts`: `markEncryptedSplitPaidBack`, `markEncryptedSplitsPaidBack`, `finishEncryptedOldSplits`. `view-models.ts`: `owedSplitsFromState`, `oldSplitsFromState`. `app/transactions/owed/page.tsx`: Owed to you; `app/transactions/splits/page.tsx`: Finish old splits.
+- Browser tests: `tests/e2e/activity.spec.ts`, `transactions.spec.ts`, `responsive-trays.spec.ts`, `split.spec.ts`, `split-cleanup.spec.ts`.

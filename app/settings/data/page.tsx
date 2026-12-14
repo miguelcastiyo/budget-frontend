@@ -265,7 +265,7 @@ export default function DataSettingsPage() {
         }
         const lower = new Map(parsed.headers.map((header) => [header.toLowerCase(), header]))
         const suggestedMapping: CsvImportMapping = {}
-        for (const field of ["date", "expense", "amount", "category", "tag", "card", "context", "is_split", "notes"] as const) {
+        for (const field of ["date", "expense", "amount", "category", "tag", "card", "context", "is_split", "notes", "split_total", "split_settle", "split_paid_back", "split_paid_back_on"] as const) {
           const header = lower.get(field) ?? lower.get(field.replace("is_split", "is split"))
           if (header) suggestedMapping[field] = header
         }
@@ -595,7 +595,7 @@ export default function DataSettingsPage() {
     if (!importFile || !authority.isUnlocked) throw new Error("ENCRYPTED_AUTHORITY_LOCKED")
     const parsed = parseCsvText(await importFile.text())
     const contextHeader = effectiveImportMapping.context ?? parsed.headers.find((header) => header.trim().toLowerCase() === "context")
-    const rows = parsed.rows.map((item, index) => ({ row: index + 2, date: item[effectiveImportMapping.date ?? ""] ?? "", expense: item[effectiveImportMapping.expense ?? ""] ?? "", amount: item[effectiveImportMapping.amount ?? ""] ?? "", externalCategory: resolveImportCategory(categoryMode, item[categorySourceHeader], categoryValueMap, defaultCategory), tag: item[effectiveImportMapping.tag ?? ""] ?? "", card: item[effectiveImportMapping.card ?? ""] ?? "", context: contextHeader ? item[contextHeader] ?? "" : "", notes: item[effectiveImportMapping.notes ?? ""] ?? "", isSplit: (item[effectiveImportMapping.is_split ?? ""] ?? "").toLowerCase() === "true" }))
+    const rows = parsed.rows.map((item, index) => ({ row: index + 2, date: item[effectiveImportMapping.date ?? ""] ?? "", expense: item[effectiveImportMapping.expense ?? ""] ?? "", amount: item[effectiveImportMapping.amount ?? ""] ?? "", externalCategory: resolveImportCategory(categoryMode, item[categorySourceHeader], categoryValueMap, defaultCategory), tag: item[effectiveImportMapping.tag ?? ""] ?? "", card: item[effectiveImportMapping.card ?? ""] ?? "", context: contextHeader ? item[contextHeader] ?? "" : "", notes: item[effectiveImportMapping.notes ?? ""] ?? "", isSplit: (item[effectiveImportMapping.is_split ?? ""] ?? "").toLowerCase() === "true", splitTotal: item[effectiveImportMapping.split_total ?? ""] ?? "", splitSettle: item[effectiveImportMapping.split_settle ?? ""] ?? "", splitPaidBack: item[effectiveImportMapping.split_paid_back ?? ""] ?? "", splitPaidBackOn: item[effectiveImportMapping.split_paid_back_on ?? ""] ?? "" }))
     return authority.planCsvImport(rows, { year: Number(dateYear) || currentImportYear(), tagValueMap })
   }
   const amountProfile = profileForHeader(importPreview, importMapping.amount ?? "")

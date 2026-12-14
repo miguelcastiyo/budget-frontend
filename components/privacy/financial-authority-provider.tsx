@@ -13,7 +13,7 @@ import { pendingDevelopmentEnabled } from "@/lib/privacy/encrypted-authority/pen
 import { pendingMonthSummary, pendingCloseoutConflicts, type PendingMonthSummary, type PendingCloseoutConflict } from "@/lib/privacy/encrypted-authority/pending-summary"
 import type { PendingTransaction, PendingTransactionInput } from "@/lib/domain/financial/pending-transactions"
 import { getPendingTransactions, preparePendingTransaction, preparePendingTransactionUpdate } from "@/lib/privacy/encrypted-authority/pending-transaction-operations"
-import { createEncryptedTransaction, deleteEncryptedTransaction, getEncryptedTransactionSuggestions, markEncryptedSplitPaidBack, markEncryptedSplitsPaidBack, updateEncryptedRecurringTransactionScope, updateEncryptedTransaction, type SplitPaidBackInput } from "@/lib/privacy/encrypted-authority/transaction-operations"
+import { createEncryptedTransaction, deleteEncryptedTransaction, getEncryptedTransactionSuggestions, finishEncryptedOldSplits, markEncryptedSplitPaidBack, markEncryptedSplitsPaidBack, updateEncryptedRecurringTransactionScope, updateEncryptedTransaction, type OldSplitChoice, type SplitPaidBackInput } from "@/lib/privacy/encrypted-authority/transaction-operations"
 import { createEncryptedCard, createEncryptedContext, createEncryptedTag, deleteEncryptedCard, deleteEncryptedContext, deleteEncryptedTag, getEncryptedCards, getEncryptedContexts, getEncryptedTags, updateEncryptedCard, updateEncryptedContext, updateEncryptedTag, getEncryptedTaxonomyUsage, mergeEncryptedTaxonomy } from "@/lib/privacy/encrypted-authority/taxonomy-operations"
 import type { TaxonomyKind } from "@/lib/domain/financial/taxonomy-merge"
 import type { FundDelete } from "@/lib/domain/financial/fund-paid"
@@ -27,7 +27,7 @@ import { getEncryptedSavingsPlan, replaceEncryptedSavingsPlan } from "@/lib/priv
 import { commitEncryptedCsvImport, exportEncryptedTransactionsCsv, getEncryptedDataRuns, getEncryptedImportTags, planEncryptedCsvImport, repairEncryptedCsvImportLineage, rollbackEncryptedCsvImport, type EncryptedCsvImportOptions } from "@/lib/privacy/encrypted-authority/import-operations"
 import type { CsvImportPlan, CsvRow } from "@/lib/domain/financial/csv"
 import { materializeEncryptedRecurring, type RecurringMaterializationResult } from "@/lib/privacy/encrypted-authority/recurring-mutation"
-import { owedSplitsFromState, tagQuickPicksFromState, taxonomyFromState, transactionsPageFromState, type OwedSplits } from "@/lib/domain/financial/view-models"
+import { oldSplitsFromState, owedSplitsFromState, tagQuickPicksFromState, taxonomyFromState, transactionsPageFromState, type OwedSplits } from "@/lib/domain/financial/view-models"
 import { getLocalDateKey } from "@/lib/date-filters"
 import { enrollQuickUnlock as enrollQuickUnlockClient, quickUnlockCapability, resolveQuickUnlockCapability, unlockWithQuickUnlockKeys } from "@/lib/privacy/quick-unlock"
 import { UNLOCK_GRACE_ACTIVITY_INTERVAL_MS, clearStoredUnlockGrace, establishUnlockGrace, redeemStoredUnlockGrace } from "@/lib/privacy/unlock-grace"
@@ -68,6 +68,9 @@ interface FinancialAuthorityContextValue {
   /** Several splits paid back in full on one date (fund-paid ones back into their fund). */
   markSplitsPaidBack: (items: Transaction[], date: string) => Promise<void>
   getOwedSplits: () => Promise<OwedSplits>
+  /** Old splits (Split before shares) that still need a share, oldest first. */
+  getOldSplits: () => Promise<Transaction[]>
+  finishOldSplits: (choices: OldSplitChoice[]) => Promise<number>
   getTransactionSuggestions: (query: string, limit?: number) => Promise<TransactionSuggestionsResponse>
   getContexts: () => Promise<{ items: Context[] }>
   getTags: () => Promise<Tag[]>
@@ -363,6 +366,8 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     markSplitPaidBack: (current: Transaction, input: SplitPaidBackInput) => runEncrypted((deps) => markEncryptedSplitPaidBack(deps, current, input)),
     markSplitsPaidBack: (items: Transaction[], date: string) => runEncrypted((deps) => markEncryptedSplitsPaidBack(deps, items, date)),
     getOwedSplits: async () => runEncrypted((deps) => owedSplitsFromState(deps.authority.getState(), getLocalDateKey())),
+    getOldSplits: async () => runEncrypted((deps) => oldSplitsFromState(deps.authority.getState())),
+    finishOldSplits: (choices: OldSplitChoice[]) => runEncrypted((deps) => finishEncryptedOldSplits(deps, choices)),
     getTransactionSuggestions: async (query: string, limit = 5) => runEncrypted((deps) => getEncryptedTransactionSuggestions(deps, query, limit)),
   }), [runEncrypted])
 

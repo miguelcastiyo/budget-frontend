@@ -50,6 +50,15 @@ export interface RecurringExpense {
   generated_for_month: boolean
   created_at: string
   updated_at: string
+  /** A split bill: what you pay; `amount` is your share. */
+  split?: RecurringSplit | null
+}
+
+export interface RecurringSplit {
+  total: string
+  settle: "owed" | "settled"
+  /** Each month's charge is written already paid back. */
+  paid_back_each_month: boolean
 }
 
 /** A charge a recurring rule wrote as a transaction. */
@@ -208,6 +217,8 @@ export interface TransactionSplit {
   paid_back: string
   paid_back_on: string | null
   settle: "owed" | "settled" | null
+  /** An old split confirmed as already your share: it no longer asks for one. */
+  legacy_checked?: boolean
 }
 
 /** A split as the Add and Edit sheets send it; `amount` is your share. */
@@ -966,7 +977,7 @@ export interface CsvImportErrorItem {
   message: string
 }
 
-export type CsvImportField = "date" | "expense" | "amount" | "category" | "tag" | "card" | "context" | "is_split" | "notes"
+export type CsvImportField = "date" | "expense" | "amount" | "category" | "tag" | "card" | "context" | "is_split" | "notes" | "split_total" | "split_settle" | "split_paid_back" | "split_paid_back_on"
 
 export type CsvImportMapping = Partial<Record<CsvImportField, string>>
 

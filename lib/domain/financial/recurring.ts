@@ -7,6 +7,10 @@ export interface RecurringRule {
   billingType: "day_of_month" | "last_day"; billingDay: number | null; startsMonth: string; endsMonth: string | null
   isActive: boolean; isDeleted: boolean; seedTransactionId?: string | null
   tagId?: string | null; contextId?: string | null; cardId?: string | null
+  /** A split bill (rent): what you pay each month; `amountCents` is your share. */
+  splitTotalCents?: number | null; splitSettle?: "owed" | "settled" | null
+  /** Each month's charge is written already paid back on its due date. */
+  splitPaidBackEachMonth?: boolean
 }
 
 export interface RecurringOccurrence { id: string; recurringExpenseId: string; occurrenceMonth: string; dueDate: string; transactionId: string }
@@ -55,7 +59,24 @@ export function recurringRuleFromRaw(raw: Record<string, unknown>, fallbackMonth
     tagId: rawString(raw.tag_id ?? raw.tagId) || null,
     contextId: rawString(raw.context_id ?? raw.contextId) || null,
     cardId: rawString(raw.card_id ?? raw.cardId) || null,
+    ...ruleSplit(raw),
   }
+}
+
+/** A rule's split fields, or none when the stored total isn't a whole number of cents above zero. */
+function ruleSplit(raw: Record<string, unknown>): Pick<RecurringRule, "splitTotalCents" | "splitSettle" | "splitPaidBackEachMonth"> {
+  const total = Number(raw.split_total_cents ?? raw.splitTotalCents)
+  if (!Number.isSafeInteger(total) || total <= 0) return {}
+  const settle = rawString(raw.split_settle ?? raw.splitSettle) === "settled" ? "settled" : "owed"
+  return { splitTotalCents: total, splitSettle: settle, splitPaidBackEachMonth: settle === "owed" && rawBoolean(raw.split_paid_back_each_month ?? raw.splitPaidBackEachMonth, false) }
+}
+
+/** The split fields a month's charge of `rule` starts with: owed, or already paid back on its due date. */
+export function occurrenceSplit(rule: RecurringRule, due: string): Pick<TransactionRecord, "isSplit" | "splitTotalCents" | "splitSettle" | "splitPaidBackCents" | "splitPaidBackOn"> {
+  if (!rule.splitTotalCents) return { isSplit: false }
+  const owed = Math.max(rule.splitTotalCents - rule.amountCents, 0)
+  const paidBack = rule.splitSettle === "owed" && rule.splitPaidBackEachMonth && owed > 0
+  return { isSplit: true, splitTotalCents: rule.splitTotalCents, splitSettle: rule.splitSettle ?? "owed", splitPaidBackCents: paidBack ? owed : null, splitPaidBackOn: paidBack ? due : null }
 }
 
 export function dueDate(rule: RecurringRule, month: string): string {
@@ -116,5 +137,5 @@ export function existingTransactionForOccurrence(transactions: TransactionRecord
 }
 
 export function generatedTransaction(rule: RecurringRule, occurrence: RecurringOccurrence): TransactionRecord {
-  return { id: occurrence.transactionId, userId: "record_1", date: occurrence.dueDate, expense: rule.expense, amountCents: rule.amountCents, category: rule.category, isSplit: false, notes: null, source: "recurring", recurringExpenseId: rule.id, importFingerprint: null, tagId: rule.tagId ?? null, contextId: rule.contextId ?? null, cardId: rule.cardId ?? null, isDeleted: false, createdSequence: 0 }
+  return { id: occurrence.transactionId, userId: "record_1", date: occurrence.dueDate, expense: rule.expense, amountCents: rule.amountCents, category: rule.category, notes: null, source: "recurring", recurringExpenseId: rule.id, importFingerprint: null, tagId: rule.tagId ?? null, contextId: rule.contextId ?? null, cardId: rule.cardId ?? null, isDeleted: false, createdSequence: 0, ...occurrenceSplit(rule, occurrence.dueDate) }
 }

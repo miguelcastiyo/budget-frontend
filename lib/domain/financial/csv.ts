@@ -1,9 +1,13 @@
 import { dateOnly } from "./clock"
 import { duplicateFingerprint, createTransaction } from "./transactions"
 import { formatMoneyCents, parseMoneyCents } from "./money"
+import { markPaidBack } from "./split"
+import { FinancialDomainError } from "./errors"
 import type { TransactionRecord } from "./types"
 
-export interface CsvRow { row: number; date: string; expense: string; amount: string; externalCategory?: string; tag?: string; context?: string; card?: string; isSplit?: boolean; notes?: string }
+export interface CsvRow { row: number; date: string; expense: string; amount: string; externalCategory?: string; tag?: string; context?: string; card?: string; isSplit?: boolean; notes?: string
+  /** Split purchases: what you paid (`amount` is your share), owed or settled, and what came back. */
+  splitTotal?: string; splitSettle?: string; splitPaidBack?: string; splitPaidBackOn?: string }
 export interface CsvImportTaxonomyCreate { family: "taxonomy_tag" | "taxonomy_card" | "taxonomy_context"; id: string; name: string }
 export interface CsvImportPlan { batchId: string; accepted: TransactionRecord[]; errors: { row: number; field: string; message: string }[]; skippedBlankAmountRows: number; duplicates: CsvRow[]; newTags: string[]; newCards: string[]; newContexts: string[]; taxonomyCreates: CsvImportTaxonomyCreate[] }
 
@@ -50,7 +54,12 @@ export function planCsvImport(rows: CsvRow[], existing: TransactionRecord[], opt
     const tagId = tagMapping?.mode === "existing" && tagMapping.tag_id ? tagMapping.tag_id : resolveTaxonomy("taxonomy_tag", tagName, options.tags, (name) => { if (!newTags.includes(name)) newTags.push(name) })
     const cardId = resolveTaxonomy("taxonomy_card", row.card, options.cards, (name) => { if (!newCards.includes(name)) newCards.push(name) })
     const contextId = resolveTaxonomy("taxonomy_context", row.context, options.contexts, (name) => { if (!newContexts.includes(name)) newContexts.push(name) })
-    const candidate = createTransaction({ id: options.createRecordId?.() ?? `${options.batchId}:${row.row}`, userId: options.userId, date, expense: row.expense, amount: formatMoneyCents(amountCents), category, isSplit: row.isSplit, notes: row.notes, source: "import", importFingerprint: null, tagId, contextId, cardId, sequence: row.row })
+    let candidate: TransactionRecord
+    try { candidate = csvTransaction(row, { id: options.createRecordId?.() ?? `${options.batchId}:${row.row}`, userId: options.userId, date, amountCents, category, tagId, contextId, cardId }) } catch (error) {
+      const detail = (error as { details?: Array<{ field: string; message: string }> }).details?.[0]
+      errors.push({ row: row.row, field: detail?.field === "amount" || detail?.field === "split_paid_back" ? detail.field : "split_total", message: detail?.message ?? "is not a valid split" })
+      continue
+    }
     const stableTaxonomyValue = (id: string | null, name: string | undefined, items: Array<{ id: string; name: string }> | undefined) => {
       if (name?.trim()) return name.trim().toLocaleLowerCase()
       return items?.find((item) => item.id === id)?.name.trim().toLocaleLowerCase() ?? id
@@ -63,6 +72,24 @@ export function planCsvImport(rows: CsvRow[], existing: TransactionRecord[], opt
   }
   return { batchId: options.batchId, accepted, errors, skippedBlankAmountRows: rows.filter((row) => !row.amount.trim()).length, duplicates, newTags, newCards, newContexts, taxonomyCreates }
 }
+const money = (value: string | undefined) => { const text = value?.trim().replace(/^\$\s*/, "") ?? ""; return text ? parseMoneyCents(text) : null }
+
+/** A row as a transaction: a split when it has what you paid, with what already came back. Throws on a bad split. */
+function csvTransaction(row: CsvRow, fields: { id: string; userId: string; date: string; amountCents: number; category: "needs" | "wants" | "savings"; tagId: string | null; contextId: string | null; cardId: string | null }): TransactionRecord {
+  const totalCents = money(row.splitTotal)
+  const settle = row.splitSettle?.trim().toLowerCase() === "settled" ? "settled" : "owed"
+  const record = createTransaction({ id: fields.id, userId: fields.userId, date: fields.date, expense: row.expense, amount: formatMoneyCents(fields.amountCents), category: fields.category, isSplit: row.isSplit || totalCents != null, notes: row.notes, source: "import", importFingerprint: null, tagId: fields.tagId, contextId: fields.contextId, cardId: fields.cardId, sequence: row.row, ...(totalCents != null ? { split: { totalCents, settle } } : {}) })
+  const paidBackCents = totalCents != null && settle === "owed" ? money(row.splitPaidBack) : null
+  if (!paidBackCents) return record
+  const on = row.splitPaidBackOn?.trim() ? dateOnly(row.splitPaidBackOn.trim()) : fields.date
+  try {
+    return markPaidBack(record, paidBackCents, on)
+  } catch (error) {
+    const message = (error as { details?: Array<{ message: string }> }).details?.[0]?.message ?? "is not valid"
+    throw new FinancialDomainError("VALIDATION_FAILED", "Request validation failed", [{ field: "split_paid_back", message }])
+  }
+}
+
 export function rollbackImport(records: TransactionRecord[], batchPrefix: string): TransactionRecord[] { return records.map((record) => record.id.startsWith(`${batchPrefix}:`) ? { ...record, isDeleted: true } : record) }
 export function escapeCsvField(value: string | null | undefined): string {
   const text = value ?? ""
@@ -70,9 +97,15 @@ export function escapeCsvField(value: string | null | undefined): string {
   return /[",\r\n]/.test(safeText) ? `"${safeText.replace(/"/g, '""')}"` : safeText
 }
 export function exportTransactions(records: TransactionRecord[], options: { tagName?: (id: string | null) => string | null; cardName?: (id: string | null) => string | null; contextName?: (id: string | null) => string | null; createdAt: string; updatedAt: string }): string {
-  const header = "date,expense,amount,category,is_split,tag,card,context,created_at,updated_at,notes"
+  const header = "date,expense,amount,category,is_split,tag,card,context,created_at,updated_at,notes,split_total,split_settle,split_paid_back,split_paid_back_on"
   const quote = (value: string) => `"${value.replace(/"/g, '""')}"`
   const exportExpense = (value: string) => /^[=+\-@]/.test(value) ? escapeCsvField(value) : quote(value)
-  const rows = [...records].filter((record) => !record.isDeleted).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)).map((record) => [record.date, exportExpense(record.expense), formatMoneyCents(record.amountCents), record.category, String(record.isSplit), escapeCsvField(options.tagName?.(record.tagId) ?? null), escapeCsvField(options.cardName?.(record.cardId) ?? null), escapeCsvField(options.contextName?.(record.contextId) ?? null), quote(options.createdAt), quote(options.updatedAt), escapeCsvField(record.notes)].join(","))
+  const rows = [...records].filter((record) => !record.isDeleted).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)).map((record) => [record.date, exportExpense(record.expense), formatMoneyCents(record.amountCents), record.category, String(record.isSplit), escapeCsvField(options.tagName?.(record.tagId) ?? null), escapeCsvField(options.cardName?.(record.cardId) ?? null), escapeCsvField(options.contextName?.(record.contextId) ?? null), quote(options.createdAt), quote(options.updatedAt), escapeCsvField(record.notes), ...splitColumns(record)].join(","))
   return `${header}\n${rows.join("\n")}\n`
+}
+
+/** The split columns of an export row: what you paid, owed or settled, what came back and when. Blank when not split. */
+function splitColumns(record: TransactionRecord): string[] {
+  if (record.splitTotalCents == null) return ["", "", "", ""]
+  return [formatMoneyCents(record.splitTotalCents), record.splitSettle ?? "settled", record.splitPaidBackCents ? formatMoneyCents(record.splitPaidBackCents) : "", record.splitPaidBackOn ?? ""]
 }

@@ -25,7 +25,7 @@ Rollback confirmation now uses the shared `ResponsiveConfirmDialog` shell so des
    - Communicate that nothing is written until review and confirmation.
 
 2. Map
-   - Match CSV columns to Budget fields: Date, Expense, Amount, Spending tag, Card, and Split.
+   - Match CSV columns to Budget fields: Date, Expense, Amount, Spending tag, Card, Split, What you paid and Paid back. `split_settle` and `split_paid_back_on` are matched by name. With What you paid, Amount is your share (see Split purchases in `docs/transactions.md`).
    - Required fields stay marked.
    - Sample rows remain available for visual confirmation.
 

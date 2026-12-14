@@ -28,7 +28,7 @@ function validate(command: TransactionCommand): { amountCents: number; category:
 export function createTransaction(command: TransactionCommand, current: Partial<TransactionRecord> = {}): TransactionRecord {
   const { amountCents, category } = validate(command)
   const split = splitFields(amountCents, command.split, current)
-  return { id: command.id, userId: command.userId, date: command.date, expense: command.expense.trim(), amountCents, category, isSplit: split.splitTotalCents != null || command.isSplit === true, notes: command.notes?.trim() || null, source: command.source ?? "manual", recurringExpenseId: command.recurringExpenseId ?? null, importFingerprint: command.importFingerprint ?? null, tagId: command.tagId ?? null, contextId: command.contextId ?? null, cardId: command.cardId ?? null, isDeleted: false, createdSequence: command.sequence ?? 0, ...split }
+  return { id: command.id, userId: command.userId, date: command.date, expense: command.expense.trim(), amountCents, category, isSplit: split.splitTotalCents != null || command.isSplit === true, notes: command.notes?.trim() || null, source: command.source ?? "manual", recurringExpenseId: command.recurringExpenseId ?? null, importFingerprint: command.importFingerprint ?? null, tagId: command.tagId ?? null, contextId: command.contextId ?? null, cardId: command.cardId ?? null, isDeleted: false, createdSequence: command.sequence ?? 0, ...split, ...(split.splitTotalCents == null && command.isSplit === true && current.splitLegacyChecked ? { splitLegacyChecked: true } : {}) }
 }
 
 export function updateTransaction(current: TransactionRecord, command: Partial<TransactionCommand>): TransactionRecord {

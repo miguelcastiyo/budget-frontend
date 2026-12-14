@@ -4,7 +4,7 @@
 // or select several and mark them all paid back in full on one date. Below, what came back in the last 30 days.
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { Check, ChevronLeft } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { BottomNav, FloatingAddButton } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,7 @@ import { SplitChip } from "@/components/budget/split-chip"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { getLocalDateKey } from "@/lib/date-filters"
 import { shortDate } from "@/lib/domain/financial/activity"
-import { daysBetween, owedSummaryLine } from "@/lib/domain/financial/split"
+import { daysBetween, oldSplitsLine, owedSummaryLine } from "@/lib/domain/financial/split"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import type { OwedSplits } from "@/lib/domain/financial/view-models"
 import type { Transaction } from "@/lib/domain/financial/app-types"
@@ -57,6 +57,7 @@ export default function OwedPage() {
   const financialAuthority = useFinancialAuthority()
   const today = getLocalDateKey()
   const [owed, setOwed] = useState<OwedSplits | null>(null)
+  const [oldCount, setOldCount] = useState(0)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [paidBackFor, setPaidBackFor] = useState<Transaction | null>(null)
@@ -66,6 +67,7 @@ export default function OwedPage() {
   const load = useCallback(async () => {
     try {
       setOwed(await financialAuthority.getOwedSplits())
+      setOldCount((await financialAuthority.getOldSplits()).length)
     } catch {
       setOwed(null)
     }
@@ -123,6 +125,13 @@ export default function OwedPage() {
 
         {message && (
           <p role={message.failed ? "alert" : "status"} className={cn("rounded-2xl border px-4 py-3 text-sm", message.failed ? "border-destructive/30 bg-destructive/5" : "border-border/70 bg-card")} data-testid="owed-message">{message.text}</p>
+        )}
+
+        {oldCount > 0 && (
+          <Link href="/transactions/splits" className="flex min-h-12 items-center justify-between rounded-2xl border border-border/70 bg-card px-4 text-[13px]" data-testid="owed-old-splits">
+            <span><span className="font-semibold">{oldSplitsLine(oldCount)}</span><span className="text-muted-foreground"> · Finish</span></span>
+            <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          </Link>
         )}
 
         {waiting.length > 0 && (

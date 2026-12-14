@@ -174,7 +174,20 @@ const sample = [
 {
   const rent = { ...v2, card: debit }
   const values = view.editValuesFrom(rent)
-  assert.deepEqual(values, { expense: "Rent", amount: "1725.00", category: "needs", tag_id: "t1", card_id: "c1", billing_type: "day_of_month", billing_day: 27 })
+  assert.deepEqual(values, { expense: "Rent", amount: "1725.00", category: "needs", tag_id: "t1", card_id: "c1", billing_type: "day_of_month", billing_day: 27, split: { on: false, shareMode: "half", otherShare: "", rest: "owed" } })
+  // Rent split in half: the field holds what you pay, the rule's amount is your share.
+  const split = { ...values, amount: "3000.00", split: { on: true, shareMode: "half", otherShare: "", rest: "owed" } }
+  assert.deepEqual(view.recurringAmountInput(split.amount, split.split, false).input, { amount: "1500.00", split: { total: "3000.00", settle: "owed", paid_back_each_month: false } })
+  assert.deepEqual(view.recurringAmountInput("3000.00", { ...split.split, rest: "each_month" }, false).input.split, { total: "3000.00", settle: "owed", paid_back_each_month: true })
+  assert.equal(view.recurringAmountInput("3000.00", { ...split.split, shareMode: "other", otherShare: "3500.00" }, false).error, "Your share can’t be more than what you paid.")
+  assert.deepEqual(view.recurringAmountInput("1500.00", { ...split.split, on: false }, true).input, { amount: "1500.00", split: null }, "turning Split off clears it")
+  const splitRent = { ...rent, amount: "1500.00", split: { total: "3000.00", settle: "owed", paid_back_each_month: true } }
+  const splitValues = view.editValuesFrom(splitRent)
+  assert.equal(splitValues.amount, "3000.00")
+  assert.deepEqual(splitValues.split, { on: true, shareMode: "half", otherShare: "", rest: "each_month" })
+  assert.equal(view.hasEditChanges(splitRent, splitValues), false)
+  assert.equal(view.hasEditChanges(splitRent, { ...splitValues, split: { ...splitValues.split, rest: "owed" } }), true)
+  assert.equal(view.hasEditChanges(splitRent, { ...splitValues, split: { ...splitValues.split, on: false } }), true)
   assert.equal(view.hasEditChanges(rent, values), false)
   assert.equal(view.hasEditChanges(rent, { ...values, amount: "1725" }), false, "the same amount typed differently is no change")
   assert.equal(view.hasEditChanges(rent, { ...values, card_id: "" }), true)

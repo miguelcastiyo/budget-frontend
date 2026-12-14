@@ -64,6 +64,7 @@ export function ReviewCard({ review, item, draft, behind }: Props) {
     else if (field === "description") descriptionRef.current?.focus()
     else if (field === "category") categoryRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
     else if (field === "tag") tagRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+    else if (field === "share") setDetailsOpen(true)
   }
 
   const tagItems = useMemo(() => {

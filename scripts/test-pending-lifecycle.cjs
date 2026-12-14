@@ -59,6 +59,14 @@ function harness() {
   const editedUndo = await editedSession.prepareUndo(); await editedSession.undo(editedUndo)
   const editedRestored = edited.authority.getState().pendingTransactions[0]
   assert.equal(editedRestored.amountCents, 1675); assert.equal(editedRestored.description, "Edited"); assert.equal(editedRestored.notes, "Updated"); assert.equal(editedRestored.date, "2026-11-02"); assert.equal(editedRestored.category, "needs")
+  // Filed as a split: the transaction's amount is the share, with what you paid beside it.
+  const splitFiled = harness(); const splitSession = new PendingReviewSession(splitFiled.deps)
+  const splitPlan = await splitSession.prepareFinalization("rec_pending", { amount: "8.38", split: { totalCents: 1675, settle: "owed" }, description: "Dinner", date: "2026-11-02", category: "wants", tagId: "rec_tag", cardId: null, contextId: null, isSplit: true, notes: null }, 1)
+  await splitSession.finalizePendingTransaction(splitPlan)
+  const filedSplit = splitFiled.authority.getState().transactions[0]
+  assert.equal(filedSplit.amountCents, 838)
+  assert.equal(filedSplit.splitTotalCents, 1675)
+  assert.equal(filedSplit.splitSettle, "owed")
   const changed = harness()
   await assert.rejects(() => new PendingReviewSession(changed.deps).prepareFinalization("rec_pending", {}, 2), /PENDING_TRANSACTION_CONFLICT/)
   const bad = harness(); bad.records.delete("rec_tag")

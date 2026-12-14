@@ -1,6 +1,7 @@
 import type { Category, DetectedSubscriptionItem, RecurringBillingType, RecurringCharge, RecurringExpense } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
-import { parseMoneyCents } from "@/lib/domain/financial/money"
+import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
+import { EMPTY_SPLIT_DRAFT, halfShareCents, splitDraftShare, type SplitDraft } from "@/lib/domain/financial/split"
 import { getRecurringOccurrenceStatus, getVersionForMonth, groupRecurringRulesBySeries } from "./recurring-series"
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -321,17 +322,43 @@ export interface EditValues {
   card_id: string
   billing_type: RecurringBillingType
   billing_day: number | null
+  /** Split: `amount` then holds what you pay, and your share comes from here. */
+  split: SplitDraft
+}
+
+/** A rule's split as the sheets edit it. */
+export function splitDraftFrom(item: Pick<RecurringExpense, "amount" | "split">): SplitDraft {
+  if (!item.split) return EMPTY_SPLIT_DRAFT
+  const half = parseMoneyCents(item.amount) === halfShareCents(parseMoneyCents(item.split.total))
+  return { on: true, shareMode: half ? "half" : "other", otherShare: half ? "" : item.amount, rest: item.split.settle === "settled" ? "settled" : item.split.paid_back_each_month ? "each_month" : "owed" }
 }
 
 export function editValuesFrom(item: RecurringExpense): EditValues {
-  return { expense: item.expense, amount: item.amount, category: item.category, tag_id: item.tag.id, card_id: item.card?.id ?? "", billing_type: item.billing_type, billing_day: item.billing_type === "last_day" ? null : item.billing_day ?? 1 }
+  return { expense: item.expense, amount: item.split ? item.split.total : item.amount, category: item.category, tag_id: item.tag.id, card_id: item.card?.id ?? "", billing_type: item.billing_type, billing_day: item.billing_type === "last_day" ? null : item.billing_day ?? 1, split: splitDraftFrom(item) }
+}
+
+const otherCents = (value: string) => { const amount = cents(value); return amount > 0 ? amount : null }
+
+/** What a sheet saves for an amount and split: the share as `amount`, and `split` (null to clear it). */
+export function recurringAmountInput(amount: string, split: SplitDraft, wasSplit: boolean): { amountCents: number; error: string | null; input: { amount: string; split?: { total: string; settle: "owed" | "settled"; paid_back_each_month: boolean } | null } } {
+  const totalCents = cents(amount)
+  const share = splitDraftShare(split, totalCents, otherCents)
+  if (!share.active || share.shareCents == null) return { amountCents: share.active ? 0 : totalCents, error: share.error, input: { amount: formatMoneyCents(Math.max(totalCents, 0)), ...(wasSplit && !split.on ? { split: null } : {}) } }
+  return {
+    amountCents: share.shareCents,
+    error: share.error,
+    input: { amount: formatMoneyCents(share.shareCents), split: { total: formatMoneyCents(totalCents), settle: split.rest === "settled" ? "settled" : "owed", paid_back_each_month: split.rest === "each_month" } },
+  }
 }
 
 /** True when the values differ from the item's. */
 export function hasEditChanges(item: RecurringExpense, values: EditValues): boolean {
   const before = editValuesFrom(item)
+  const now = recurringAmountInput(values.amount, values.split, Boolean(item.split)).input
+  const was = recurringAmountInput(before.amount, before.split, Boolean(item.split)).input
   return values.expense.trim() !== before.expense
     || cents(values.amount) !== cents(before.amount)
+    || JSON.stringify(now) !== JSON.stringify(was)
     || values.category !== before.category
     || values.tag_id !== before.tag_id
     || (values.card_id || "") !== (before.card_id || "")

@@ -68,6 +68,20 @@ const currentData = {
   const created = createAuthority()
   await commands.createEncryptedRecurringExpense(created.authority, currentData)
   assert(created.records.size === 1, "create persists one recurring record")
+
+  // Rent split in half: the rule keeps what you pay beside your share; clearing it removes all three fields.
+  {
+    const rent = createAuthority()
+    await commands.createEncryptedRecurringExpense(rent.authority, { ...currentData, amount: "1500.00", split: { total: "3000.00", settle: "owed", paid_back_each_month: true } })
+    const [saved] = [...rent.records.values()]
+    assert(saved.data.amount_cents === 150000 && saved.data.split_total_cents === 300000 && saved.data.split_settle === "owed" && saved.data.split_paid_back_each_month === true && !("split" in saved.data), "a split rule stores its split fields, not the request's split")
+    await commands.updateEncryptedRecurringExpense(rent.authority, saved.sourceId, { amount: "3000.00", split: null })
+    const cleared = rent.records.get(saved.sourceId).data
+    assert(cleared.amount_cents === 300000 && cleared.split_total_cents === null && cleared.split_settle === null && cleared.split_paid_back_each_month === null, "split: null clears it")
+    let refused = null
+    try { await commands.createEncryptedRecurringExpense(rent.authority, { ...currentData, amount: "3500.00", split: { total: "3000.00", settle: "owed" } }) } catch (error) { refused = error }
+    assert(refused?.code === "VALIDATION_FAILED", "a share above what you pay is refused")
+  }
   const createdRecord = [...created.records.values()][0]
   assert(createdRecord.data.expense === "Rent" && createdRecord.data.amount_cents === 120000, "create persists normalized recurring data")
 
@@ -279,6 +293,19 @@ const currentData = {
   equal(new Set(submissions.map(({ key }) => key)).size, submissions.length, "different encrypted submissions have distinct batch keys")
   equal(stale.getState().recurringOccurrences.length, 2)
   equal(stale.getState().transactions.length, 2)
+
+  // A split rule writes each month's charge as a split: owed, or already paid back on its due date.
+  {
+    const rented = new EncryptedFinancialAuthority(backend, key, "vault_recurring_test")
+    await rented.bootstrap()
+    const split = (id, each) => ({ id, family: "recurring_series", data: { ...currentData, id, series_id: id, tag_id: "rec_tag_test", starts_month: currentMonth, amount_cents: 150000, split_total_cents: 300000, split_settle: "owed", split_paid_back_each_month: each } })
+    await seed(rented, [split("rec_rule_owed", false), split("rec_rule_each", true)])
+    await materializeEncryptedRecurring(rented, currentMonth)
+    const charge = (rule) => rented.getState().transactions.find((item) => item.recurringExpenseId === rule)
+    const owed = charge("rec_rule_owed"), each = charge("rec_rule_each")
+    assert(owed && owed.amountCents === 150000 && owed.isSplit && owed.splitTotalCents === 300000 && owed.splitSettle === "owed" && owed.splitPaidBackCents == null, "the month's rent starts owed")
+    assert(each && each.splitPaidBackCents === 150000 && each.splitPaidBackOn === each.date, "paid back each month: written paid back on its due date")
+  }
 
   console.log("Encrypted recurring command tests passed")
 })().catch((error) => {

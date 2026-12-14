@@ -646,6 +646,7 @@ export function TransactionEditorForm({
           await financialAuthority.createRecurringExpense({
             expense: expense.trim(),
             amount: amountToSave,
+            ...(savedSplit ? { split: { total: savedSplit.total, settle: savedSplit.settle, paid_back_each_month: false } } : {}),
             category,
             tag_id: tagId,
             card_id: cardId || null,
@@ -691,6 +692,7 @@ export function TransactionEditorForm({
             await financialAuthority.createRecurringExpense({
               expense: expense.trim(),
               amount: amountToSave,
+              ...(savedSplit ? { split: { total: savedSplit.total, settle: savedSplit.settle, paid_back_each_month: false } } : {}),
               category,
               tag_id: tagId,
               card_id: cardId || null,
@@ -803,7 +805,7 @@ export function TransactionEditorForm({
       onOtherShareChange: setSplitOtherShare,
       shareCents,
       settle: splitSettle,
-      onSettleChange: setSplitSettle,
+      onSettleChange: (value) => setSplitSettle(value === "settled" ? "settled" : "owed"),
       shareError,
       monthName: format(date, "MMMM"),
     }}

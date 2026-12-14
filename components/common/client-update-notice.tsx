@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react"
 
 // 2: split purchases (split_total_cents and friends in transaction records).
-const CLIENT_VERSION = 2
+// 3: split recurring rules: an older tab would write a month's rent without its split.
+const CLIENT_VERSION = 3
 export function ClientUpdateNotice() {
   const [required, setRequired] = useState(false)
   useEffect(() => {

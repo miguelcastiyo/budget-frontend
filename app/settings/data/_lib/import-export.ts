@@ -23,6 +23,8 @@ export const HEADER_IMPORT_FIELDS: Array<{ key: HeaderImportField; label: string
   { key: "context", label: "Context", required: false, hint: "Encrypted mode: creates or matches contexts" },
   { key: "is_split", label: "Split", required: false, hint: "Optional true/false flag" },
   { key: "notes", label: "Note", required: false, hint: "Optional transaction note" },
+  { key: "split_total", label: "What you paid", required: false, hint: "Split purchases: Amount is then your share" },
+  { key: "split_paid_back", label: "Paid back", required: false, hint: "Split purchases: what came back so far" },
 ]
 
 export const NONE_VALUE = "__none"

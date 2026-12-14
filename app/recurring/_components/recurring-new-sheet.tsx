@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { AmountInput } from "@/components/budget/amount-input"
+import { RecurringSplitField } from "./recurring-split-field"
+import { EMPTY_SPLIT_DRAFT, type SplitDraft } from "@/lib/domain/financial/split"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -10,9 +12,8 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import type { Card as CardType, Category, RecurringBillingType, Tag } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey } from "@/lib/date-filters"
 import type { RecurringPrefill } from "@/lib/recurring-prefill"
-import { formatRecurringAmount } from "../_lib/recurring"
 import { formatRecurringCommandError } from "../_lib/recurring-errors"
-import { addLabel, addMonths, billingDayLabel, cents, chargeDate, defaultFirstCharge, monthName, shortDate } from "../_lib/recurring-view"
+import { addLabel, addMonths, billingDayLabel, cents, chargeDate, defaultFirstCharge, monthName, recurringAmountInput, shortDate } from "../_lib/recurring-view"
 import { CardPicker, CategoryChips, ChoiceCards, DayGrid, FieldRow, TagPicker } from "./recurring-fields"
 
 interface Values {
@@ -24,6 +25,7 @@ interface Values {
   category: Category
   tag_id: string
   card_id: string
+  split: SplitDraft
 }
 
 function initialValues(prefill: Partial<RecurringPrefill> | null, tags: Tag[]): Values {
@@ -38,6 +40,7 @@ function initialValues(prefill: Partial<RecurringPrefill> | null, tags: Tag[]): 
     category: prefill?.category ?? "needs",
     tag_id: prefill?.tag_id && tags.some((tag) => tag.id === prefill.tag_id) ? prefill.tag_id : tags[0]?.id ?? "",
     card_id: prefill?.card_id ?? "",
+    split: EMPTY_SPLIT_DRAFT,
   }
 }
 
@@ -88,8 +91,9 @@ export function RecurringNewSheet({
 
   const set = (patch: Partial<Values>) => setValues((current) => ({ ...current, ...patch }))
   const hasDay = values.billing_type === "last_day" || values.billing_day !== null
+  const saved = recurringAmountInput(values.amount, values.split, false)
   const problems = {
-    amount: cents(values.amount) <= 0 ? "Add an amount." : null,
+    amount: cents(values.amount) <= 0 ? "Add an amount." : saved.error ?? (saved.amountCents <= 0 ? "Enter your share." : null),
     expense: !values.expense.trim() ? "Add a name." : null,
     day: !hasDay ? "Pick a day." : null,
     tag: !values.tag_id ? "Pick a tag." : null,
@@ -111,7 +115,7 @@ export function RecurringNewSheet({
     try {
       await authority.createRecurringExpense({
         expense: values.expense.trim(),
-        amount: formatRecurringAmount(values.amount),
+        ...saved.input,
         category: values.category,
         tag_id: values.tag_id,
         card_id: values.card_id || null,
@@ -141,16 +145,18 @@ export function RecurringNewSheet({
         <div className="space-y-2">
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button className="h-12 w-full rounded-xl text-base font-semibold" onClick={() => void save()} disabled={saving} aria-disabled={!valid}>
-            {saving ? "Adding…" : addLabel(values.amount)}
+            {saving ? "Adding…" : addLabel(saved.input.amount)}
           </Button>
         </div>
       }
     >
       <div className="space-y-5">
         <div className="space-y-1">
-          <AmountInput id="recurring-new-amount" name="recurring_amount" value={values.amount} onValueChange={(amount) => set({ amount })} ariaInvalid={attempted && !!problems.amount} />
+          <AmountInput id="recurring-new-amount" name="recurring_amount" label={values.split.on ? "Amount you pay" : "Amount"} value={values.amount} onValueChange={(amount) => set({ amount })} ariaInvalid={attempted && !!problems.amount} />
           <div className="text-center">{problem(problems.amount)}</div>
         </div>
+
+        <RecurringSplitField draft={values.split} totalCents={cents(values.amount)} shareCents={values.split.on ? saved.amountCents || null : null} error={saved.error} onChange={(split) => set({ split })} />
 
         <div className="space-y-2">
           <Label htmlFor="recurring-new-name">Name</Label>

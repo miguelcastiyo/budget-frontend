@@ -64,9 +64,9 @@ function transaction(record: DecryptedFinancialRecord): TransactionRecord {
 }
 
 /** A split purchase's fields; a record without a valid total is not split (or split from before shares). */
-export function splitValues(d: Record<string, unknown>): Pick<TransactionRecord, "splitTotalCents" | "splitSettle" | "splitPaidBackCents" | "splitPaidBackOn"> {
+export function splitValues(d: Record<string, unknown>): Pick<TransactionRecord, "splitTotalCents" | "splitSettle" | "splitPaidBackCents" | "splitPaidBackOn" | "splitLegacyChecked"> {
   const total = Number(d.split_total_cents)
-  if (d.split_total_cents == null || !Number.isSafeInteger(total) || total <= 0) return {}
+  if (d.split_total_cents == null || !Number.isSafeInteger(total) || total <= 0) return d.split_legacy_checked === true ? { splitLegacyChecked: true } : {}
   const paidBack = Number(d.split_paid_back_cents)
   return { splitTotalCents: total, splitSettle: d.split_settle === "owed" ? "owed" : "settled", splitPaidBackCents: Number.isSafeInteger(paidBack) && paidBack > 0 ? paidBack : null, splitPaidBackOn: nullableString(d.split_paid_back_on) }
 }

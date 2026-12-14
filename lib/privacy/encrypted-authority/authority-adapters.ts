@@ -36,7 +36,7 @@ export function resolveFundEntryRecord(authority: EncryptedFinancialAuthority, e
   return resolveRecord(authority, "fund_ledger_entry", entry.id)
 }
 
-export function transactionData(record: { amountCents: number; isSplit: boolean; splitTotalCents?: number | null; splitSettle?: string | null; splitPaidBackCents?: number | null; splitPaidBackOn?: string | null; tagId: string | null; contextId: string | null; cardId: string | null; recurringExpenseId: string | null; importFingerprint: string | null; isDeleted: boolean }): Record<string, unknown> {
+export function transactionData(record: { amountCents: number; isSplit: boolean; splitTotalCents?: number | null; splitSettle?: string | null; splitPaidBackCents?: number | null; splitPaidBackOn?: string | null; splitLegacyChecked?: boolean; tagId: string | null; contextId: string | null; cardId: string | null; recurringExpenseId: string | null; importFingerprint: string | null; isDeleted: boolean }): Record<string, unknown> {
   return {
     ...record,
     amount_cents: record.amountCents,
@@ -45,6 +45,7 @@ export function transactionData(record: { amountCents: number; isSplit: boolean;
     split_settle: record.splitTotalCents == null ? null : record.splitSettle ?? "settled",
     split_paid_back_cents: record.splitTotalCents == null ? null : record.splitPaidBackCents ?? null,
     split_paid_back_on: record.splitTotalCents == null ? null : record.splitPaidBackOn ?? null,
+    split_legacy_checked: record.splitTotalCents == null && record.isSplit && record.splitLegacyChecked === true ? true : null,
     tag_id: record.tagId,
     context_id: record.contextId,
     card_id: record.cardId,

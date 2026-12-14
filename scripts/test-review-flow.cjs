@@ -69,6 +69,15 @@ assert.ok(r.missingFields(r.editDraft(draft, { category: "needs", tagId: "t-dele
 // What finalize receives.
 assert.deepEqual(r.draftInput(r.editDraft(filled, { notes: "with Sam" })), { amount: "6.50", description: "Coffee", date: "2026-12-10", category: "wants", tagId: "t-dining", cardId: "c-chase", contextId: null, isSplit: false, notes: "with Sam" })
 
+// Split: the amount is what you paid; finalize gets your share and the split.
+const halved = r.editDraft(filled, { isSplit: true, amount: "6.51" })
+assert.deepEqual(r.draftInput(halved), { amount: "3.26", split: { totalCents: 651, settle: "owed" }, description: "Coffee", date: "2026-12-10", category: "wants", tagId: "t-dining", cardId: "c-chase", contextId: null, isSplit: true, notes: "" })
+assert.deepEqual(r.draftInput(r.editDraft(halved, { splitShareMode: "other", splitOtherShare: "2.00", splitSettle: "settled" })).split, { totalCents: 651, settle: "settled" })
+const tooMuch = r.editDraft(halved, { splitShareMode: "other", splitOtherShare: "9.00" })
+assert.deepEqual(r.missingFields(tooMuch, tags), ["share"], "a share above what you paid must be fixed")
+assert.equal(r.finalizeLabel(["share"], false), "Fix your share")
+assert.equal(r.draftInput(tooMuch).split, undefined)
+
 // Session summary and queue order.
 assert.deepEqual(r.summarizeFiled([{ category: "needs", amountCents: 6210 }, { category: "wants", amountCents: 650 }, { category: "needs", amountCents: 1200 }]), {
   count: 3, totalCents: 8060, byCategory: [{ category: "needs", count: 2, totalCents: 7410 }, { category: "wants", count: 1, totalCents: 650 }],

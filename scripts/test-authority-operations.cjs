@@ -519,6 +519,36 @@ function makeAuthority(initialRecords = []) {
     strict.equal(old.is_split, true)
     strict.equal(old.split.status, "legacy")
     strict.equal(trip.records.get("tx_old").data.split_total_cents, null)
+
+    // Finish old splits: half is mine (note removed), already my share, one write; done ones are skipped.
+    const { finishEncryptedOldSplits } = require("../lib/privacy/encrypted-authority/transaction-operations.ts")
+    const { oldSplitsFromState } = require("../lib/domain/financial/view-models.ts")
+    const cleanup = makeAuthority([
+      makeRecord("tag_c", "taxonomy_tag", { name: "Travel", icon_key: null, is_deleted: false }),
+      makeRecord("fund_c", "fund", { name: "Trip", status: "active" }),
+      makeRecord("old_hotel", "transaction", { date: "2026-08-01", expense: "Hotel", amountCents: 91241, isSplit: true, amount_cents: 91241, category: "wants", is_split: true, tag_id: "tag_c", is_deleted: false, source: "manual", notes: "not paid back yet" }),
+      makeRecord("old_dinner", "transaction", { date: "2026-08-02", expense: "Dinner", amountCents: 4000, isSplit: true, isDeleted: false, amount_cents: 4000, category: "wants", is_split: true, tag_id: "tag_c", is_deleted: false, source: "manual", notes: null }),
+    ])
+    await setEncryptedFundPayments(deps(cleanup.authority), "fund_c", { candidates: ["old_hotel"], payments: [{ transaction_id: "old_hotel", amount: "912.41" }] })
+    let cleanupWrites = 0
+    const cleanupCommit = cleanup.authority.commitSourceDiff
+    cleanup.authority.commitSourceDiff = async (diff) => { cleanupWrites++; return cleanupCommit(diff) }
+    const oldUi = (id) => uiTransaction(cleanup.authority, cleanup.records.get(id))
+    strict.equal(oldUi("old_dinner").split.status, "legacy")
+    const finished = await finishEncryptedOldSplits(deps(cleanup.authority), [{ transaction: oldUi("old_hotel"), choice: "half_owed", remove_note: true }, { transaction: oldUi("old_dinner"), choice: "mine" }])
+    strict.equal(finished, 2)
+    strict.equal(cleanupWrites, 1, "finishing old splits is one write")
+    const hotelDone = oldUi("old_hotel")
+    strict.equal(hotelDone.amount, "456.21", "half is yours, with the odd cent")
+    strict.deepEqual([hotelDone.split.status, hotelDone.split.total, hotelDone.split.owed, hotelDone.notes], ["owed", "912.41", "456.20", null])
+    const fundEntry = [...cleanup.records.values()].find((record) => record.family === "fund_ledger_entry" && record.data.source_transaction_id === "old_hotel")
+    strict.equal(fundEntry.data.amount_cents, 91241, "what the fund paid stays")
+    const dinnerDone = oldUi("old_dinner")
+    strict.deepEqual([dinnerDone.amount, dinnerDone.split.status, dinnerDone.split.legacy_checked], ["40.00", "legacy", true], "already my share keeps the amount and leaves the list")
+    strict.equal(oldSplitsFromState(cleanup.authority.getState()).length, 0)
+    const renamedDinner = await updateEncryptedTransaction(deps(cleanup.authority), oldUi("old_dinner"), { expense: "Dinner out" })
+    strict.equal(renamedDinner.split.legacy_checked, true, "an edit keeps it checked")
+    strict.equal(await finishEncryptedOldSplits(deps(cleanup.authority), [{ transaction: oldUi("old_dinner"), choice: "half_owed" }]), 0, "a checked one is left alone")
   }
 
   console.log("Encrypted authority operation tests passed")

@@ -40,7 +40,7 @@ import {
 import type { Card, Category, Context, MonthOverviewResponse, RecurringExpense, RecurringExpensesResponse, Tag, Transaction, TransactionSummary, TransactionsPage as TransactionsPageResult } from "@/lib/domain/financial/app-types"
 import { ReviewEntryRow } from "./_components/review-entry-row"
 import { ActivityList } from "./_components/activity-list"
-import { ContextFundBlock, FilteredSummaryCard, FundPaidRow, MonthSummaryCard, OwedRow } from "./_components/activity-summary"
+import { ContextFundBlock, FilteredSummaryCard, FundPaidRow, MonthSummaryCard, OldSplitsBanner, OwedRow } from "./_components/activity-summary"
 import { MarkPaidBackSheet } from "@/components/budget/mark-paid-back-sheet"
 import type { OwedSummary } from "@/lib/domain/financial/split"
 import { PayFromFundSheet } from "./_components/pay-from-fund-sheet"
@@ -128,6 +128,9 @@ export default function TransactionsPage() {
   // Split purchases: what is owed across months, and the purchase being marked paid back.
   const [owed, setOwed] = useState<OwedSummary | null>(null)
   const [paidBackFor, setPaidBackFor] = useState<Transaction | null>(null)
+  // Old splits needing a share; the banner stays dismissed until there are more than when it was dismissed.
+  const [oldSplitCount, setOldSplitCount] = useState(0)
+  const [oldSplitsDismissedAt, setOldSplitsDismissedAt] = useState<number | null>(null)
 
   // One materialization per month and session of the page; cleared after a change so the next load writes due bills.
   const materialized = useRef(new Map<string, Promise<void>>())
@@ -277,8 +280,18 @@ export default function TransactionsPage() {
     if (!ready) return
     let current = true
     financialAuthority.getOwedSplits().then((result) => { if (current) setOwed(result.summary) }).catch(() => { if (current) setOwed(null) })
+    financialAuthority.getOldSplits().then((items) => { if (current) setOldSplitCount(items.length) }).catch(() => { if (current) setOldSplitCount(0) })
     return () => { current = false }
   }, [contextReload, financialAuthority, ready])
+  useEffect(() => {
+    if (!userId) return
+    const stored = Number(window.localStorage.getItem(`budget.old-splits-dismissed:${userId}`))
+    setOldSplitsDismissedAt(Number.isFinite(stored) && stored > 0 ? stored : null)
+  }, [userId])
+  const dismissOldSplits = () => {
+    window.localStorage.setItem(`budget.old-splits-dismissed:${userId}`, String(oldSplitCount))
+    setOldSplitsDismissedAt(oldSplitCount)
+  }
 
   const refreshAll = useCallback(async () => {
     materialized.current.clear()
@@ -554,6 +567,7 @@ export default function TransactionsPage() {
           )
         )}
         {plainMonth && owed && owed.count > 0 && <OwedRow summary={owed} />}
+        {plainMonth && oldSplitCount > 0 && (oldSplitsDismissedAt === null || oldSplitCount > oldSplitsDismissedAt) && <OldSplitsBanner count={oldSplitCount} onDismiss={dismissOldSplits} />}
         {plainMonth && (summary.fund_paid_count ?? 0) > 0 && (
           <FundPaidRow total={summary.fund_paid_total ?? "0.00"} count={summary.fund_paid_count ?? 0} monthWord={monthWord} onSelect={() => setFilters((current) => ({ ...current, marks: ["fund"] }))} />
         )}

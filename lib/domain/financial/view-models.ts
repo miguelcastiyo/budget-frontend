@@ -1,5 +1,5 @@
 import { fundPaidView } from "./fund-paid"
-import { daysBetween, owedSummary, splitState, splitView, type OwedSummary } from "./split"
+import { daysBetween, needsShare, owedSummary, splitState, splitView, type OwedSummary } from "./split"
 import type { Card, Context, Tag, Transaction, TransactionsPage, TransactionSuggestion, TransactionSuggestionsResponse } from "./app-types"
 import { formatMoneyCents } from "./money"
 import { paginateTransactions, transactionSummary, type TransactionFilter } from "./transactions"
@@ -106,4 +106,12 @@ export function owedSplitsFromState(state: RehydratedFinancialState, today: stri
     .filter((record) => splitState(record) === "settled" && record.splitPaidBackOn && daysBetween(record.splitPaidBackOn, today) <= 30)
     .sort((a, b) => (b.splitPaidBackOn ?? "").localeCompare(a.splitPaidBackOn ?? "") || a.id.localeCompare(b.id))
   return { summary: owedSummary(records, today), waiting: waiting.map((record) => transactionFromState(state, record)), recent: recent.map((record) => transactionFromState(state, record)) }
+}
+
+/** Old splits (marked Split before shares) that still need a share, oldest first; recurring charges a rule wrote are left out. */
+export function oldSplitsFromState(state: RehydratedFinancialState): Transaction[] {
+  return state.transactions
+    .filter((record) => !record.isDeleted && needsShare(record))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+    .map((record) => transactionFromState(state, record))
 }

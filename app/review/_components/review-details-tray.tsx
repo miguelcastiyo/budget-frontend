@@ -6,10 +6,11 @@ import { FormChipRail } from "@/components/budget/form-chip-rail"
 import { TransactionFundField } from "@/components/budget/transaction-fund-field"
 import { Button } from "@/components/ui/button"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
-import { Switch } from "@/components/ui/switch"
+import { SplitField } from "@/components/budget/split-field"
 import { Textarea } from "@/components/ui/textarea"
 import { getLocalDateKey } from "@/lib/date-filters"
-import type { ReviewDraft } from "../_lib/review-draft"
+import { draftShare, type ReviewDraft } from "../_lib/review-draft"
+import { formatMonthValue } from "@/lib/date-filters"
 import type { ReviewQueue } from "../_hooks/use-review-queue"
 
 interface Props {
@@ -25,6 +26,7 @@ const NONE = "__none__"
 /** The less common fields of a pending capture: the fund (Savings only), date, card, context, split and notes. */
 export function ReviewDetailsTray({ open, onOpenChange, review, item, draft }: Props) {
   const { references, busy, blocked, prepared } = review
+  const share = draftShare(draft)
   const locked = blocked || prepared
   const cards = [...references.cards].sort((a, b) => Number(b.is_favorite) - Number(a.is_favorite) || a.name.localeCompare(b.name))
   return (
@@ -55,13 +57,21 @@ export function ReviewDetailsTray({ open, onOpenChange, review, item, draft }: P
           <FormChipRail ariaLabel="Context" value={draft.contextId || NONE} onValueChange={(value) => review.updateDraft(item, { contextId: value === NONE ? "" : value })} fadeClassName="from-background via-background/80 to-transparent" chipClassName="h-10"
             items={[...references.contexts.map((context) => ({ value: context.id, label: context.name })), { value: NONE, label: "None" }]} />
         </div>
-        <div className="flex min-h-14 items-center justify-between gap-3 border-y border-border/60">
-          <span>
-            <span className="block text-[15px] font-medium">Split expense</span>
-            <span className="block text-xs text-muted-foreground">Shared with someone else</span>
-          </span>
-          <Switch aria-label="Split expense" checked={draft.isSplit} onCheckedChange={(checked) => review.updateDraft(item, { isSplit: checked })} />
-        </div>
+        <SplitField
+          idPrefix="review-split"
+          isSplit={draft.isSplit}
+          onSplitChange={(isSplit) => review.updateDraft(item, { isSplit })}
+          totalCents={share?.totalCents ?? 0}
+          shareMode={draft.splitShareMode}
+          onShareModeChange={(mode) => review.updateDraft(item, { splitShareMode: mode === "other" ? "other" : "half" })}
+          otherShare={draft.splitOtherShare}
+          onOtherShareChange={(splitOtherShare) => review.updateDraft(item, { splitOtherShare })}
+          shareCents={share?.shareCents ?? null}
+          settle={draft.splitSettle}
+          onSettleChange={(rest) => review.updateDraft(item, { splitSettle: rest === "settled" ? "settled" : "owed" })}
+          shareError={share?.error ?? null}
+          monthName={formatMonthValue(draft.date.slice(0, 7), { month: "long" }) ?? ""}
+        />
         <label className="block text-xs font-semibold text-muted-foreground">
           Notes
           <Textarea value={draft.notes} placeholder="Add a note" onChange={(event) => review.updateDraft(item, { notes: event.target.value })} className="mt-2 min-h-20 rounded-xl bg-secondary text-[15px] text-foreground" />

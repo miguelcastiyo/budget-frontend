@@ -16,6 +16,7 @@ export interface SplitFields {
   splitSettle?: SplitSettle | null
   splitPaidBackCents?: number | null
   splitPaidBackOn?: string | null
+  splitLegacyChecked?: boolean
 }
 
 /** A split as a command sets it: what you paid, and whether the rest is owed or settled. */
@@ -145,7 +146,7 @@ export function splitSummaryLine(shareCents: number, totalCents: number, settle:
 export function splitView(record: SplitFields): TransactionSplit | null {
   const state = splitState(record)
   if (state === "none") return null
-  if (state === "legacy") return { status: "legacy", total: "", owed: "0.00", paid_back: "0.00", paid_back_on: null, settle: null }
+  if (state === "legacy") return { status: "legacy", total: "", owed: "0.00", paid_back: "0.00", paid_back_on: null, settle: null, legacy_checked: record.splitLegacyChecked === true }
   return {
     status: state,
     total: formatMoneyCents(record.splitTotalCents ?? 0),
@@ -154,4 +155,46 @@ export function splitView(record: SplitFields): TransactionSplit | null {
     paid_back_on: record.splitPaidBackOn ?? null,
     settle: record.splitSettle ?? "settled",
   }
+}
+
+/** What "The rest" can be: owed, settled, or (a recurring bill) paid back on each charge. */
+export type SplitRest = SplitSettle | "each_month"
+
+/** A split as a form holds it before saving. */
+export interface SplitDraft {
+  on: boolean
+  /** Half of what you paid, another amount, or not picked yet (a Split from before shares). */
+  shareMode: "half" | "other" | "unset"
+  /** Other amount, as typed (normalized money or ""). */
+  otherShare: string
+  rest: SplitRest
+}
+
+export const EMPTY_SPLIT_DRAFT: SplitDraft = { on: false, shareMode: "half", otherShare: "", rest: "owed" }
+
+/** Your share from a draft and what you paid: null while it can't be worked out, with the error to show. */
+export function splitDraftShare(draft: SplitDraft, totalCents: number, parseOther: (value: string) => number | null): { active: boolean; shareCents: number | null; error: string | null } {
+  const active = draft.on && draft.shareMode !== "unset"
+  if (!active) return { active, shareCents: null, error: null }
+  const shareCents = draft.shareMode === "half" ? (totalCents > 0 ? halfShareCents(totalCents) : null) : parseOther(draft.otherShare)
+  const error = draft.shareMode === "other" && totalCents > 0 && shareCents != null && shareCents > totalCents ? "Your share can’t be more than what you paid." : null
+  return { active, shareCents, error }
+}
+
+/** The Recurring sheets' line under the split. */
+export function recurringSplitSummaryLine(shareCents: number, totalCents: number, rest: SplitRest): string {
+  const owed = Math.max(totalCents - shareCents, 0)
+  const counts = `Your ${formatCurrencyCents(shareCents)} share counts each month.`
+  if (owed === 0 || rest === "settled") return counts
+  return rest === "each_month" ? `${counts} The other ${formatCurrencyCents(owed)} is marked paid back on each charge.` : `${counts} ${formatCurrencyCents(owed)} is owed to you each month.`
+}
+
+/** An old split (marked Split before shares) that still needs its share picked. */
+export function needsShare(record: SplitFields): boolean {
+  return splitState(record) === "legacy" && record.splitLegacyChecked !== true
+}
+
+/** "12 old splits need a share". */
+export function oldSplitsLine(count: number): string {
+  return `${count} old ${count === 1 ? "split needs" : "splits need"} a share`
 }

@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react"
 import { AmountInput } from "@/components/budget/amount-input"
+import { RecurringSplitField } from "./recurring-split-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import type { Card as CardType, RecurringExpense, Tag } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey } from "@/lib/date-filters"
-import { formatRecurringAmount } from "../_lib/recurring"
 import { formatRecurringCommandError } from "../_lib/recurring-errors"
 import {
-  addMonths, cents, chargeDate, editPreview, editValuesFrom, hasEditChanges, money, monthLabel, monthName, repeatsLabel, saveLabel, shortDate, startMonthFor,
+  addMonths, cents, chargeDate, editPreview, editValuesFrom, hasEditChanges, money, monthLabel, monthName, recurringAmountInput, repeatsLabel, saveLabel, shortDate, startMonthFor,
   type EditValues, type StartChoice,
 } from "../_lib/recurring-view"
 import { CardPicker, CATEGORY_LABELS, CategoryChips, ChoiceCards, DayGrid, FieldRow, TagPicker } from "./recurring-fields"
@@ -79,10 +79,12 @@ export function RecurringEditSheet({
   const set = (patch: Partial<EditValues>) => setValues((current) => current ? { ...current, ...patch } : current)
   const toggle = (row: Row) => setOpenRow(openRow === row ? null : row)
   const changed = hasEditChanges(item, values)
-  const valid = cents(values.amount) > 0 && values.expense.trim() !== "" && values.tag_id !== ""
+  // Split: the field holds what you pay; the rule's amount is your share.
+  const saved = recurringAmountInput(values.amount, values.split, Boolean(item.split))
+  const valid = saved.amountCents > 0 && !saved.error && values.expense.trim() !== "" && values.tag_id !== ""
   const blocked = scheduled !== null
   const startMonth = notStarted ? item.starts_month : startMonthFor(choice, month, laterMonth)
-  const amountChanged = cents(values.amount) !== cents(item.amount)
+  const amountChanged = saved.amountCents !== cents(item.amount)
   const dayChanged = values.billing_type !== item.billing_type || (values.billing_type === "day_of_month" && values.billing_day !== item.billing_day)
   const tag = tags.find((candidate) => candidate.id === values.tag_id)
   const card = cards.find((candidate) => candidate.id === values.card_id)
@@ -93,7 +95,7 @@ export function RecurringEditSheet({
     setError(null)
     const input = {
       expense: values.expense.trim(),
-      amount: formatRecurringAmount(values.amount),
+      ...saved.input,
       category: values.category,
       tag_id: values.tag_id,
       card_id: values.card_id || null,
@@ -134,9 +136,11 @@ export function RecurringEditSheet({
         )}
 
         <div className="space-y-1 text-center">
-          <AmountInput id="recurring-edit-amount" name="recurring_amount" value={values.amount} onValueChange={(amount) => set({ amount })} />
-          {amountChanged && <p className="text-[13px] text-muted-foreground">Was {money(cents(item.amount))}</p>}
+          <AmountInput id="recurring-edit-amount" name="recurring_amount" label={values.split.on ? "Amount you pay" : "Amount"} value={values.amount} onValueChange={(amount) => set({ amount })} />
+          {amountChanged && <p className="text-[13px] text-muted-foreground">{values.split.on ? "Your share was" : "Was"} {money(cents(item.amount))}</p>}
         </div>
+
+        <RecurringSplitField draft={values.split} totalCents={cents(values.amount)} shareCents={values.split.on ? saved.amountCents || null : null} error={saved.error} onChange={(split) => set({ split })} />
 
         <div>
           <FieldRow label="Name" value={values.expense || "Add a name"} open={openRow === "name"} onToggle={() => toggle("name")}>
@@ -174,7 +178,7 @@ export function RecurringEditSheet({
             )}
             {changed && (amountChanged || dayChanged) && (
               <ul aria-label="What changes" className="divide-y divide-border/60 rounded-xl bg-accent/60 px-4">
-                {editPreview(item, values, startMonth, month).map((line) => (
+                {editPreview(item, { ...values, amount: saved.input.amount }, startMonth, month).map((line) => (
                   <li key={line.label} className="flex items-center justify-between py-2.5 text-sm">
                     <span className="text-muted-foreground">{line.label}</span>
                     <span className="font-semibold tabular-nums">{money(line.amountCents)}</span>

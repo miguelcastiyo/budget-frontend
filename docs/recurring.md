@@ -57,7 +57,8 @@ With a change scheduled, the three are off and the sheet offers "Undo it" first.
 
 One Edit replaces the old "Edit current version" and "Schedule change". It has:
 
-- The amount ("Was $1,725" once it differs).
+- The amount ("Was $1,725" once it differs; "Your share was" for a split).
+- **Split it**, as in New.
 - Rows for Name, Repeats (the day grid), Category, Tag and Card. Each opens below when tapped.
 - **Starting**:
   - This month changes the current version (`updateRecurringExpense`). It is off once this month's charge has logged ("Already logged").
@@ -71,8 +72,9 @@ One Edit replaces the old "Edit current version" and "Schedule change". It has:
 
 - Amount, Name, and a 1–31 day grid with Last day ("Every month on the 15th").
 - **First charge**: this month or next. It defaults to next month when this month's day has passed, so a bill already paid isn't counted twice. While this month is chosen, a hint says how to avoid that.
+- **Split it** (for rent and other shared bills): the amount becomes **Amount you pay**, Your share is Half or Other amount, and The rest is **Track it each month** (the default: each month's charge waits in Owed to you until you mark it paid back), **Count it as paid back each month** (each charge is written already paid back on its due date) or **Already settled**. The rule stores your share as its amount, with `split_total_cents`, `split_settle` and `split_paid_back_each_month` (`occurrenceSplit` in `lib/domain/financial/recurring.ts` writes each month's split). The detail says "Your share of $3,000 · the rest is owed to you each month". A change to the split from the transaction sheet's "this and future" carries to the rule.
 - Category chips, then Tag (required; New tag inline) and Card rows.
-- The button says what happens: "Add · $96 every month".
+- The button says what happens: "Add · $96 every month" (your share for a split).
 - `?start=1` opens New. It can carry a filled-in bill: `expense`, `amount`, `category`, `tag_id`, `card_id`, `billing_day`, `starts_month` (`lib/recurring-prefill.ts`; bad values are dropped). A `starts_month` after this month picks next month. Overview's to-do and Insights › Commitments "Set up" use it.
 
 ## Looks recurring

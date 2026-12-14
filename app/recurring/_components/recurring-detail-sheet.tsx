@@ -86,6 +86,12 @@ export function RecurringDetailSheet({
           <span className="text-[28px] font-bold tracking-tight tabular-nums">{amount}</span>
           <span className="text-muted-foreground"> every month {billingDayLabel(current)}</span>
         </p>
+        {current.split && (
+          <p className="-mt-2 text-[13px] text-muted-foreground" data-testid="recurring-split">
+            Your share of {money(cents(current.split.total))}
+            {current.split.settle === "settled" ? " · the rest is settled" : current.split.paid_back_each_month ? " · the rest counts as paid back each month" : " · the rest is owed to you each month"}
+          </p>
+        )}
 
         <section aria-label="Next charge" className="flex items-center gap-3 rounded-2xl bg-accent/70 p-3">
           {detail.nextCharge ? (

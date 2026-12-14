@@ -1,6 +1,7 @@
 import type { Category, TransactionSuggestion } from "@/lib/domain/financial/app-types"
 import type { PendingTransaction, PendingTransactionInput } from "@/lib/domain/financial/pending-transactions"
 import { formatMoneyCents, tryParseMoneyCents } from "@/lib/domain/financial/money"
+import { splitDraftShare, type SplitSettle } from "@/lib/domain/financial/split"
 
 /**
  * The Review card's working copy of one pending capture. Edits live here until the item is
@@ -15,6 +16,10 @@ export interface ReviewDraft {
   cardId: string
   contextId: string
   isSplit: boolean
+  /** With Split on, `amount` is what you paid; these give your share and the rest. */
+  splitShareMode: "half" | "other"
+  splitOtherShare: string
+  splitSettle: SplitSettle
   notes: string
   /** The fund a Savings capture goes to: an id, "" for no fund, or null when not picked yet (the last fund picked on this device). */
   fundId: string | null
@@ -37,6 +42,9 @@ export function draftFromPending(pending: PendingTransaction): ReviewDraft {
     cardId: pending.cardId ?? "",
     contextId: pending.contextId ?? "",
     isSplit: pending.isSplit ?? false,
+    splitShareMode: "half",
+    splitOtherShare: "",
+    splitSettle: "owed",
     notes: pending.notes ?? "",
     fundId: null,
     // What was saved with the capture counts as chosen.
@@ -89,7 +97,15 @@ export function applySuggestion(draft: ReviewDraft, suggestion: TransactionSugge
   return next
 }
 
-export type MissingField = "amount" | "description" | "category" | "tag"
+export type MissingField = "amount" | "description" | "category" | "tag" | "share"
+
+/** A split draft's share: null when Split is off, with the error to show when it can't be saved. */
+export function draftShare(draft: ReviewDraft): { totalCents: number; shareCents: number | null; error: string | null } | null {
+  if (!draft.isSplit) return null
+  const totalCents = tryParseMoneyCents(draft.amount) ?? 0
+  const share = splitDraftShare({ on: true, shareMode: draft.splitShareMode, otherShare: draft.splitOtherShare, rest: draft.splitSettle }, totalCents, (value) => { const cents = tryParseMoneyCents(value); return cents && cents > 0 ? cents : null })
+  return { totalCents, shareCents: share.shareCents, error: share.error }
+}
 
 export function missingFields(draft: ReviewDraft, activeTagIds: ReadonlySet<string>): MissingField[] {
   const missing: MissingField[] = []
@@ -98,11 +114,13 @@ export function missingFields(draft: ReviewDraft, activeTagIds: ReadonlySet<stri
   if (!draft.description.trim()) missing.push("description")
   if (!draft.category) missing.push("category")
   if (!draft.tagId || !activeTagIds.has(draft.tagId)) missing.push("tag")
+  const share = draftShare(draft)
+  if (share && !missing.includes("amount") && (share.error || share.shareCents == null || share.shareCents <= 0)) missing.push("share")
   return missing
 }
 
-const FIX_LABEL: Record<MissingField, string> = { amount: "Add an amount", description: "Add a description", category: "Pick a category", tag: "Pick a tag" }
-const NEEDS_LABEL: Record<MissingField, string> = { amount: "Needs amount", description: "Needs description", category: "Needs category", tag: "Needs tag" }
+const FIX_LABEL: Record<MissingField, string> = { amount: "Add an amount", description: "Add a description", category: "Pick a category", tag: "Pick a tag", share: "Fix your share" }
+const NEEDS_LABEL: Record<MissingField, string> = { amount: "Needs amount", description: "Needs description", category: "Needs category", tag: "Needs tag", share: "Needs share" }
 
 /** The Finalize button's label: what to fix first, or "Finalize" when nothing is missing. */
 export function finalizeLabel(missing: MissingField[], monthClosed: boolean): string {
@@ -115,8 +133,12 @@ export function needsLabel(field: MissingField): string {
 }
 
 export function draftInput(draft: ReviewDraft): PendingTransactionInput {
+  // Split: the transaction's amount is your share, and what you paid goes beside it.
+  const share = draftShare(draft)
+  const split = share && share.shareCents != null && !share.error && share.totalCents > 0 ? { amount: formatMoneyCents(share.shareCents), split: { totalCents: share.totalCents, settle: draft.splitSettle } } : null
   return {
-    amount: draft.amount,
+    amount: split ? split.amount : draft.amount,
+    ...(split ? { split: split.split } : {}),
     description: draft.description,
     date: draft.date,
     category: draft.category || null,

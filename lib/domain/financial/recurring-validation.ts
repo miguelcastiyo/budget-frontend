@@ -10,6 +10,7 @@ export function validateRecurringRule(rule: RecurringRule, state?: RehydratedFin
   if (!rule.expense.trim()) fail("expense", "Expense is required")
   if (!Number.isSafeInteger(rule.amountCents) || rule.amountCents <= 0) fail("amount", "Amount must be greater than zero")
   if (!["needs", "wants", "savings"].includes(rule.category)) fail("category", "Category is invalid")
+  if (rule.splitTotalCents != null && rule.amountCents > rule.splitTotalCents) fail("amount", "your share can't be more than what you pay")
   monthKey(rule.startsMonth)
   if (rule.endsMonth !== null) {
     monthKey(rule.endsMonth)

@@ -104,4 +104,42 @@ assert.deepEqual(split.splitView(hotel()), { status: "owed", total: "912.40", ow
 assert.equal(split.splitView({ amountCents: 500, isSplit: false }), null)
 assert.equal(split.splitView({ amountCents: 500, isSplit: true }).status, "legacy")
 
+// CSV: an export re-imports as the same split; a file with only is_split stays an old split.
+{
+  const csv = require("../lib/domain/financial/csv.ts")
+  const exported = csv.exportTransactions([{ ...records[0], splitPaidBackCents: 20000, splitPaidBackOn: "2026-10-20", notes: null }], { tagName: () => "Lodging", createdAt: "", updatedAt: "" })
+  const [header, line] = exported.trimEnd().split("\n")
+  assert.ok(header.endsWith(",notes,split_total,split_settle,split_paid_back,split_paid_back_on"))
+  assert.ok(line.endsWith(",912.40,owed,200.00,2026-10-20"), line)
+  const row = (extra) => ({ row: 2, date: "2026-10-14", expense: "Hotel", amount: "456.20", externalCategory: "wants", tag: "Lodging", isSplit: true, ...extra })
+  const plan = csv.planCsvImport([row({ splitTotal: "912.40", splitSettle: "owed", splitPaidBack: "200.00", splitPaidBackOn: "2026-10-20" })], [], { year: 2026, userId: "u", batchId: "b" })
+  const [imported] = plan.accepted
+  assert.deepEqual([imported.amountCents, imported.splitTotalCents, imported.splitSettle, imported.splitPaidBackCents, imported.splitPaidBackOn], [45620, 91240, "owed", 20000, "2026-10-20"])
+  assert.equal(split.owedCents(imported), 25620)
+  const old = csv.planCsvImport([row({})], [], { year: 2026, userId: "u", batchId: "b" }).accepted[0]
+  assert.deepEqual([old.isSplit, old.splitTotalCents], [true, null], "is_split alone is an old split")
+  const settled = csv.planCsvImport([row({ isSplit: false, splitTotal: "912.40", splitSettle: "settled" })], [], { year: 2026, userId: "u", batchId: "b" }).accepted[0]
+  assert.deepEqual([settled.isSplit, settled.splitSettle], [true, "settled"], "what you paid makes it a split")
+  const bad = csv.planCsvImport([row({ splitTotal: "100.00" })], [], { year: 2026, userId: "u", batchId: "b" })
+  assert.deepEqual([bad.accepted.length, bad.errors[0]?.field], [0, "amount"], "a share above what you paid is a row error")
+  const tooMuch = csv.planCsvImport([row({ splitTotal: "912.40", splitPaidBack: "500.00" })], [], { year: 2026, userId: "u", batchId: "b" })
+  assert.deepEqual([tooMuch.accepted.length, tooMuch.errors[0]?.field], [0, "split_paid_back"], "paid back above what's owed is a row error")
+}
+
+// Rent: each month's charge starts owed, or already paid back on its due date.
+{
+  const { occurrenceSplit } = require("../lib/domain/financial/recurring.ts")
+  const rule = { amountCents: 150000, splitTotalCents: 300000, splitSettle: "owed", splitPaidBackEachMonth: false }
+  assert.deepEqual(occurrenceSplit(rule, "2026-12-01"), { isSplit: true, splitTotalCents: 300000, splitSettle: "owed", splitPaidBackCents: null, splitPaidBackOn: null })
+  assert.deepEqual(occurrenceSplit({ ...rule, splitPaidBackEachMonth: true }, "2026-12-01"), { isSplit: true, splitTotalCents: 300000, splitSettle: "owed", splitPaidBackCents: 150000, splitPaidBackOn: "2026-12-01" })
+  assert.deepEqual(occurrenceSplit({ amountCents: 150000 }, "2026-12-01"), { isSplit: false })
+}
+
+// Old splits: which still need a share.
+assert.equal(split.needsShare({ amountCents: 500, isSplit: true }), true)
+assert.equal(split.needsShare({ amountCents: 500, isSplit: true, splitLegacyChecked: true }), false)
+assert.equal(split.needsShare(hotel()), false)
+assert.equal(split.oldSplitsLine(1), "1 old split needs a share")
+assert.equal(split.oldSplitsLine(12), "12 old splits need a share")
+
 console.log("Split purchase tests passed")

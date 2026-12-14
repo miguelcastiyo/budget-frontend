@@ -1,13 +1,13 @@
 import type { CreateTransactionRequest, Transaction, TransactionSuggestionsResponse, UpdateTransactionRequest } from "@/lib/domain/financial/app-types"
 import { createTransaction, updateTransaction } from "@/lib/domain/financial/transactions"
-import { parseMoneyCents } from "@/lib/domain/financial/money"
+import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import { transactionFundDiff, transactionFundState, type SourceMutationDiff } from "@/lib/domain/financial/transaction-fund-diff"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { transactionData, resolveTransactionRecord, requireEncryptedAuthority, uiTransaction, type EncryptedOperationDependencies } from "./authority-adapters"
 import { updateEncryptedRecurringTransaction } from "./recurring-commands"
 import { transactionSuggestionsFromState } from "@/lib/domain/financial/view-models"
 import { amountChangeQuestion, withdrawalAfterChange, type FundChange, type FundDelete } from "@/lib/domain/financial/fund-paid"
-import { cashCents, markPaidBack, type SplitInput } from "@/lib/domain/financial/split"
+import { cashCents, halfShareCents, markPaidBack, type SplitInput } from "@/lib/domain/financial/split"
 import type { SplitRequest } from "@/lib/domain/financial/app-types"
 import { splitValues } from "./rehydrate"
 
@@ -201,6 +201,44 @@ function paidBackDiff(authority: ReturnType<typeof requireEncryptedAuthority>, c
   }
   const recordId = record.envelope.record_id
   return transactionFundDiff(transactionFundState({ id: recordId, family: "transaction", data: record.data }, linked?.previous), transactionFundState({ id: recordId, family: "transaction", data: nextData }, linked?.next))
+}
+
+/** An old split (Split before shares) finished: half is yours and the rest owed, or it was already your share. */
+export interface OldSplitChoice {
+  transaction: Transaction
+  choice: "half_owed" | "mine"
+  /** Clears the note, such as "still not split", that kept track of it. */
+  remove_note?: boolean
+}
+
+/** Finishes old splits in one write. Ones that already have a share, or were already checked, are left alone. */
+export async function finishEncryptedOldSplits(deps: EncryptedOperationDependencies, choices: OldSplitChoice[]): Promise<number> {
+  const authority = requireEncryptedAuthority(deps)
+  const diff: SourceMutationDiff = { creates: [], updates: [], tombstones: [] }
+  let count = 0
+  for (const { transaction, choice, remove_note } of choices) {
+    if (transaction.split?.status !== "legacy" || transaction.split.legacy_checked) continue
+    const record = resolveTransactionRecord(authority, transaction)
+    if (!record) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
+    const notes = remove_note ? { notes: null } : {}
+    let nextData: Record<string, unknown>
+    if (choice === "half_owed") {
+      // What was logged is what you paid; half is your share and the other half is owed to you.
+      const paid = parseMoneyCents(transaction.amount)
+      const next = nextTransaction(transaction, { amount: formatMoneyCents(halfShareCents(paid)), split: { total: transaction.amount, settle: "owed" }, ...notes }, record.sourceId, record.data)
+      nextData = { ...record.data, ...transactionData(next) }
+    } else {
+      nextData = { ...record.data, splitLegacyChecked: true, split_legacy_checked: true, ...(remove_note ? { notes: null } : {}) }
+    }
+    // What you paid doesn't change, so a fund that paid keeps its withdrawal; only the note can follow.
+    const linked = linkedEntryChange(authority, record, nextData)
+    const recordId = record.envelope.record_id
+    const part = transactionFundDiff(transactionFundState({ id: recordId, family: "transaction", data: record.data }, linked?.previous), transactionFundState({ id: recordId, family: "transaction", data: nextData }, linked?.next))
+    diff.creates.push(...part.creates); diff.updates.push(...part.updates); diff.tombstones.push(...part.tombstones)
+    count++
+  }
+  if (count > 0) await authority.commitSourceDiff(diff)
+  return count
 }
 
 /** Records money paid back on a split purchase, and, when a fund paid and it went back there, the fund side. One write. */

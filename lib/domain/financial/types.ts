@@ -12,6 +12,8 @@ export interface TransactionRecord {
   fundPaidCents?: number; fundPaidFundId?: string | null
   /** A split purchase: what you paid (amountCents is your share), whether the rest is owed or settled, and what came back. */
   splitTotalCents?: number | null; splitSettle?: "owed" | "settled" | null; splitPaidBackCents?: number | null; splitPaidBackOn?: string | null
+  /** An old split (Split with no share) the person confirmed is already their share. */
+  splitLegacyChecked?: boolean
 }
 
 export interface TaxonomyRecord {

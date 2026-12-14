@@ -1,4 +1,5 @@
 import { getLocalDateKey } from "../../date-filters"
+import type { SplitInput } from "./split"
 import { dateOnly } from "./clock"
 import { FinancialDomainError } from "./errors"
 import { formatMoneyCents, parseMoneyCents } from "./money"
@@ -28,6 +29,8 @@ export interface PendingTransactionInput {
   contextId?: string | null
   isSplit?: boolean | null
   notes?: string | null
+  /** Filing a capture as a split: what you paid; `amount` is your share. Used when filing; not saved on the capture. */
+  split?: SplitInput | null
 }
 
 function invalid(field: string, message: string): never {

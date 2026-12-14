@@ -104,7 +104,8 @@ test("Review files captures one card at a time, with suggestions, gestures, Undo
   // The less common fields live in the Details tray.
   await card.getByRole("button", { name: /Details/ }).click()
   const details = page.getByRole("dialog", { name: "Details" })
-  await details.getByRole("switch", { name: "Split expense" }).click()
+  await details.getByRole("switch", { name: "Split it" }).click()
+  await expect(details.getByTestId("split-summary")).toContainText("Your $4.00 share counts toward")
   await details.getByPlaceholder("Add a note").fill("Downtown")
   await details.getByRole("button", { name: "Done" }).click()
   await expect(details).toHaveCount(0)
@@ -115,10 +116,11 @@ test("Review files captures one card at a time, with suggestions, gestures, Undo
 
   // The end of the pass sums up what was filed and keeps the skipped capture with its edits.
   await expect(page.getByRole("heading", { name: "All caught up" })).toBeVisible()
-  await expect(page.getByText("You filed 2 transactions worth $20.00.")).toBeVisible()
+  // Parking was split: half of the $8.00 counts.
+  await expect(page.getByText("You filed 2 transactions worth $16.00.")).toBeVisible()
   const filed = page.getByRole("region", { name: "Filed this session" })
   await expect(filed).toContainText("Needs1 item$12.00")
-  await expect(filed).toContainText("Wants1 item$8.00")
+  await expect(filed).toContainText("Wants1 item$4.00")
   await page.getByRole("button", { name: "Review skipped items: 1 skipped · Farmers market" }).click()
   await expect(card).toHaveAttribute("aria-label", "Pending transaction: Farmers market, $20.00")
 

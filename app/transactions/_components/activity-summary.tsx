@@ -2,8 +2,8 @@
 
 import Link from "next/link"
 import type { ReactNode } from "react"
-import { ChevronRight, HandCoins, PiggyBank } from "lucide-react"
-import { owedSummaryLine, type OwedSummary } from "@/lib/domain/financial/split"
+import { ChevronRight, HandCoins, PiggyBank, X } from "lucide-react"
+import { oldSplitsLine, owedSummaryLine, type OwedSummary } from "@/lib/domain/financial/split"
 import { formatCurrencyCents } from "@/lib/formatters"
 import { formatCurrency } from "@/lib/formatters"
 import { countLabel, type PartRow } from "@/lib/domain/financial/activity"
@@ -126,5 +126,18 @@ export function OwedRow({ summary }: { summary: OwedSummary }) {
       <span className="text-[15px] font-semibold tabular-nums">{formatCurrencyCents(summary.totalCents)}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     </Link>
+  )
+}
+
+/** Old splits (Split before shares) that still need a share: a way to finish them, dismissible. */
+export function OldSplitsBanner({ count, onDismiss }: { count: number; onDismiss: () => void }) {
+  return (
+    <div className="flex items-center gap-2 rounded-2xl border border-border/70 bg-card py-1.5 pl-3 pr-1.5" data-testid="activity-old-splits">
+      <Link href="/transactions/splits" className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-[13px]">
+        <span className="min-w-0 flex-1"><span className="font-semibold">{oldSplitsLine(count)}</span><span className="text-muted-foreground"> · Finish</span></span>
+        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </Link>
+      <button type="button" onClick={onDismiss} aria-label="Dismiss old splits" className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent/60"><X className="size-4" aria-hidden="true" /></button>
+    </div>
   )
 }

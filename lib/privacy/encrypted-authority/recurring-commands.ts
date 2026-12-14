@@ -11,8 +11,18 @@ function recurringRecord(authority: EncryptedFinancialAuthority, id: string) {
   return authority.store.get(id) ?? authority.store.values().find((record) => record.family === "recurring_series" && (record.sourceId === id || String(record.data.id ?? "") === id))
 }
 
+/** A request's `split` as rule fields: null clears them, absent keeps them. */
+function splitData(split: unknown): Record<string, unknown> {
+  if (split === undefined) return {}
+  if (split === null) return { split_total_cents: null, split_settle: null, split_paid_back_each_month: null }
+  const value = split as { total?: unknown; settle?: unknown; paid_back_each_month?: unknown }
+  const settle = value.settle === "settled" ? "settled" : "owed"
+  return { split_total_cents: parseMoneyCents(String(value.total ?? "0")), split_settle: settle, split_paid_back_each_month: settle === "owed" && value.paid_back_each_month === true }
+}
+
 function withAmount(data: Record<string, unknown>, input: Record<string, unknown>): Record<string, unknown> {
-  return { ...data, ...input, amount_cents: input.amount == null ? data.amount_cents : parseMoneyCents(String(input.amount)) }
+  const { split, ...rest } = input
+  return { ...data, ...rest, amount_cents: input.amount == null ? data.amount_cents : parseMoneyCents(String(input.amount)), ...splitData(split) }
 }
 
 function validate(authority: EncryptedFinancialAuthority, data: Record<string, unknown>): void {
@@ -60,7 +70,7 @@ export async function updateEncryptedRecurringTransaction(authority: EncryptedFi
   const futureRules = authority.getState().recurringRules.map((raw) => ({ raw, rule: recurringRuleFromRaw(raw, getCurrentMonthKey()) })).filter(({ rule }) => rule.seriesId === currentRule.seriesId && rule.id !== currentRule.id && rule.startsMonth > occurrenceMonth && !rule.isDeleted && rule.isActive).sort((a, b) => a.rule.startsMonth.localeCompare(b.rule.startsMonth) || a.rule.id.localeCompare(b.rule.id))
   const future = futureRules[0]
   if (future && authority.getState().recurringOccurrences.some((occurrence) => sameRecurringReference(String(occurrence.recurring_expense_id ?? ""), future.rule.id) && Boolean(occurrence.transaction_id))) throw new FinancialDomainError("RECURRING_FUTURE_VERSION_ALREADY_MATERIALIZED")
-  const templateFields: Array<[string, string]> = [["expense", "expense"], ["amount_cents", "amount_cents"], ["category", "category"], ["tag_id", "tag_id"], ["card_id", "card_id"]]
+  const templateFields: Array<[string, string]> = [["expense", "expense"], ["amount_cents", "amount_cents"], ["category", "category"], ["tag_id", "tag_id"], ["card_id", "card_id"], ["split_total_cents", "split_total_cents"], ["split_settle", "split_settle"]]
   const changed = templateFields.filter(([, key]) => !sameValue(transactionRecord.data[key], nextTransactionData[key]))
   if (changed.length === 0) throw new FinancialDomainError("RECURRING_NO_TEMPLATE_CHANGES")
   const patch = Object.fromEntries(changed.map(([ruleKey, transactionKey]) => [ruleKey, nextTransactionData[transactionKey] ?? null]))
@@ -137,6 +147,7 @@ export async function scheduleEncryptedRecurringExpenseChange(authority: Encrypt
   const requestedBillingType = String(input.billing_type ?? sourceRule.billingType) as typeof sourceRule.billingType
   const requestedBillingDay = requestedBillingType === "last_day" ? null : input.billing_day == null ? sourceRule.billingDay : Number(input.billing_day)
   const templateChanged = (["expense", "category", "tag_id", "card_id"] as const).some((key) => key in input && !sameValue(key === "card_id" ? input[key] || null : input[key], key === "card_id" ? current.data[key] || null : current.data[key]))
+    || ("split" in input && Object.entries(splitData(input.split)).some(([key, value]) => !sameValue(value, current.data[key])))
   if (!templateChanged && requestedAmountCents === sourceRule.amountCents && requestedBillingType === sourceRule.billingType && requestedBillingDay === sourceRule.billingDay) {
     throw new FinancialDomainError("RECURRING_NO_OP_CHANGE")
   }
@@ -180,7 +191,8 @@ export async function cancelEncryptedRecurringExpenseChange(authority: Encrypted
 
 export async function createEncryptedRecurringExpense(authority: EncryptedFinancialAuthority, input: Record<string, unknown>): Promise<void> {
   const id = createEncryptedRecordId()
-  const data = { id, series_id: id, ...input, amount_cents: parseMoneyCents(String(input.amount ?? "0")), starts_month: input.starts_month ?? getCurrentMonthKey(), ends_month: input.ends_month ?? null, is_active: input.is_active ?? true, is_deleted: false }
+  const { split, ...rest } = input
+  const data = { id, series_id: id, ...rest, ...splitData(split), amount_cents: parseMoneyCents(String(input.amount ?? "0")), starts_month: input.starts_month ?? getCurrentMonthKey(), ends_month: input.ends_month ?? null, is_active: input.is_active ?? true, is_deleted: false }
   validate(authority, data)
   await authority.createSource("recurring_series", "recurring_series_v1", id, data)
 }

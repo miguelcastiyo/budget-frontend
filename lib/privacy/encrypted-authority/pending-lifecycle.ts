@@ -54,7 +54,7 @@ export class PendingReviewSession {
     assertOpenMonth(this.deps, pending.date)
     if (!pending.tagId || !authority.getState().tags.some((tag) => !tag.isDeleted && sameReference(tag.id, pending.tagId!))) throw new FinancialDomainError("VALIDATION_FAILED", "Active tag required", [{ field: "tag", message: "an active tag is required" }])
     const transactionId = await pendingFinalizedId(pendingId)
-    const transaction = createTransaction({ id: transactionId, userId: "authority-user", date: pending.date, expense: pending.description ?? "", amount: pending.amountCents === null ? "" : formatMoneyCents(pending.amountCents), category: pending.category ?? "", tagId: pending.tagId, cardId: pending.cardId, contextId: pending.contextId, isSplit: pending.isSplit ?? false, notes: pending.notes })
+    const transaction = createTransaction({ id: transactionId, userId: "authority-user", date: pending.date, expense: pending.description ?? "", amount: pending.amountCents === null ? "" : formatMoneyCents(pending.amountCents), category: pending.category ?? "", tagId: pending.tagId, cardId: pending.cardId, contextId: pending.contextId, isSplit: pending.isSplit ?? false, notes: pending.notes, split: changes?.split ?? undefined })
     const data = { ...transactionData(transaction), pending_transaction_id: pendingId }
     let diff: SourceMutationDiff
     if (fundId) {
