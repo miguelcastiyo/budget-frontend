@@ -277,6 +277,11 @@ function makeAuthority(initialRecords = []) {
   assert(duplicatePlan.duplicates.length === 4, "mapped imports retain duplicate fingerprints")
   await rollbackEncryptedCsvImport(mapAuthority.authority, mappedCommit.batchId)
   assert(![...mapAuthority.records.values()].some((item) => item.family === "transaction") && mapAuthority.records.get(mappedCommit.batchId).data.status === "rolled_back", "mapped transactions retain rollback lineage")
+  const mappedRun = mapAuthority.records.get(mappedCommit.batchId).data
+  assert(/^\d{4}-\d{2}-\d{2}T/.test(mappedRun.created_at) && /^\d{4}-\d{2}-\d{2}T/.test(mappedRun.rolled_back_at) && mappedRun.rolled_back_rows === 4 && mappedRun.skipped_rows === 0, "an import run keeps when it was saved and undone, and how many it removed")
+  mapAuthority.records.set("older_run", makeRecord("older_run", "import_run", { id: "older_run", source_filename: "older.csv", status: "completed" }))
+  mapAuthority.records.set("newest_run", makeRecord("newest_run", "import_run", { id: "newest_run", source_filename: "newest.csv", status: "completed", created_at: "2999-01-01T00:00:00.000Z" }))
+  assert(getEncryptedDataRuns(mapAuthority.authority, 10).map((item) => item.source_filename).join(",") === "newest.csv,mapped.csv,older.csv", "past imports list newest first; runs without a date keep their saved order after dated ones")
 
   const importPlan = planEncryptedCsvImport(created.authority, [{ row: 2, date: "2026-08-04", expense: "Groceries", amount: "42.50", externalCategory: "needs", tag: "Imported tag", card: "Imported card", context: "Imported context" }], { year: 2026, tagValueMap: {} })
   const validRecordId = (id) => /^rec_[A-Za-z0-9_-]{8,90}$/.test(id)

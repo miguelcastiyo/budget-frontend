@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { openActivity, openSettings, setupEncryptedFixture } from "./encrypted-fixture"
+import { chooseCsv, exportCsv, importAll, toCheck } from "./import-helpers"
 
 test.use({ actionTimeout: 12000 })
 
@@ -31,16 +32,9 @@ test("old splits from an import are finished in Finish old splits, and the split
   // Import: three old splits and one with what you paid.
   await toSettings(page)
   await page.locator('main a[href="/settings/data"]').click()
-  await page.getByRole("button", { name: "Import CSV", exact: true }).click()
-  const dialog = page.getByRole("dialog", { name: "Import CSV" })
-  await dialog.locator('input[type="file"]').setInputFiles({ name: "splits.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) })
-  await expect(dialog.getByRole("heading", { name: "Map columns" })).toBeVisible()
-  await dialog.getByRole("button", { name: "Continue" }).click()
-  await dialog.getByRole("button", { name: "Continue" }).click()
-  await dialog.getByRole("button", { name: "Validate" }).click()
-  await dialog.getByRole("button", { name: "Import 4 rows" }).click()
-  await expect(dialog.getByText("Import complete", { exact: false }).first()).toBeVisible()
-  await dialog.getByRole("button", { name: "Done" }).click()
+  const dialog = await chooseCsv(page, "splits.csv", CSV)
+  await toCheck(dialog)
+  await importAll(page, dialog, 4, "splits.csv")
 
   // Activity: the old splits banner, and what's owed on the one with a share.
   await toSettings(page)
@@ -77,10 +71,7 @@ test("old splits from an import are finished in Finish old splits, and the split
   // Export carries the split columns.
   await toSettings(page)
   await page.locator('main a[href="/settings/data"]').click()
-  const download = page.waitForEvent("download")
-  await page.getByRole("button", { name: "Export CSV", exact: true }).click()
-  let csv = ""
-  for await (const chunk of await (await download).createReadStream()) csv += chunk.toString()
+  const csv = await exportCsv(page)
   expect(csv.split("\n")[0]).toContain(",notes,split_total,split_settle,split_paid_back,split_paid_back_on")
   expect(csv).toContain(",912.41,owed,,")
   expect(csv).toContain(",120.00,owed,20.00,2026-12-06")

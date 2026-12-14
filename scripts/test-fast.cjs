@@ -14,6 +14,7 @@ const checks = [
   ["Funds", "test:funds"],
   ["Paid from a fund", "test:fund-paid"],
   ["Split purchases", "test:split"],
+  ["Import & export", "test:import-flow"],
   ["Recurring", "test:recurring"],
   ["Recurring commands", "test:recurring-commands"],
   ["Settings summary", "test:settings-summary"],

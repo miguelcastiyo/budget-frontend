@@ -74,7 +74,9 @@ export async function prepareEncryptedCsvImport(authority: EncryptedFinancialAut
         imported_rows: plan.accepted.length,
         duplicate_rows: plan.duplicates.length,
         invalid_rows: plan.errors.length,
+        skipped_rows: plan.skippedBlankAmountRows,
         error_summary: plan.errors.length ? "CSV validation errors" : null,
+        created_at: new Date().toISOString(),
       },
     },
   ]
@@ -104,7 +106,7 @@ export async function prepareEncryptedCsvRollback(authority: EncryptedFinancialA
   return authority.prepareSourceDiff({
     creates: [],
     updates: [
-      ...(run ? [{ id: run.envelope.record_id, family: "import_run", data: { ...run.data, status: "rolled_back" } }] : []),
+      ...(run ? [{ id: run.envelope.record_id, family: "import_run", data: { ...run.data, status: "rolled_back", rolled_back_at: new Date().toISOString(), rolled_back_rows: imported.length } }] : []),
       ...linked.map((record) => ({ id: record.envelope.record_id, family: "fund_ledger_entry", data: { ...record.data, is_voided: true, void_reason: "import_rolled_back" } })),
     ],
     tombstones: imported.map((record) => ({ id: record.envelope.record_id, family: "transaction", data: record.data })),
@@ -133,7 +135,11 @@ export async function repairEncryptedCsvImportLineage(authority: EncryptedFinanc
 }
 
 export function getEncryptedDataRuns(authority: EncryptedFinancialAuthority, limit: number): DataRunItem[] {
-  return authority.getState().importRuns.slice(0, limit).map((item) => {
+  // Newest first: by when the import was saved, and in the order they were saved for runs from before that was kept.
+  const runs = authority.getState().importRuns.map((item, index) => ({ item, index }))
+    .sort((a, b) => String(b.item.created_at ?? "").localeCompare(String(a.item.created_at ?? "")) || b.index - a.index)
+    .map(({ item }) => item)
+  return runs.slice(0, limit).map((item) => {
     const id = String(item.id ?? "")
     const analysis = analyzeImportLineage(authority, id)
     const rolledBack = csvOperationConfirmed(authority, "rollback", id)
@@ -149,6 +155,7 @@ export function getEncryptedDataRuns(authority: EncryptedFinancialAuthority, lim
       imported_rows: Number(item.imported_rows ?? 0),
       duplicate_rows: Number(item.duplicate_rows ?? 0),
       invalid_rows: Number(item.invalid_rows ?? 0),
+      skipped_rows: Number(item.skipped_rows ?? 0),
       error_summary: inconsistentRollback ? "Rollback status conflicts with remaining linked transactions. Synchronize and review the import before proceeding." : item.error_summary == null ? null : String(item.error_summary),
       rollback_available: String(item.status ?? "") !== "rolled_back" && !rolledBack && (analysis.status === "not_needed" || analysis.status === "repaired"),
       is_rolled_back: rolledBack,
@@ -161,9 +168,16 @@ export function getEncryptedDataRuns(authority: EncryptedFinancialAuthority, lim
   })
 }
 
+const inExportRange = (filters: { date_from?: string; date_to?: string }) => (record: { date: string }) => (!filters.date_from || record.date >= filters.date_from) && (!filters.date_to || record.date <= filters.date_to)
+
+/** How many transactions an export with these dates would hold. */
+export function countEncryptedExportTransactions(authority: EncryptedFinancialAuthority, filters: { date_from?: string; date_to?: string }): number {
+  return authority.getState().transactions.filter((record) => !record.isDeleted).filter(inExportRange(filters)).length
+}
+
 export function exportEncryptedTransactionsCsv(authority: EncryptedFinancialAuthority, filters: { date_from?: string; date_to?: string }): string {
   const state = authority.getState()
-  const records = state.transactions.filter((record) => (!filters.date_from || record.date >= filters.date_from) && (!filters.date_to || record.date <= filters.date_to))
+  const records = state.transactions.filter(inExportRange(filters))
   return exportTransactions(records, {
     createdAt: "",
     updatedAt: "",

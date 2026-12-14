@@ -1,77 +1,73 @@
-# Settings: Data Import / Export
+# Settings: Import & export
 
 Status: Current
-Last reviewed: 2026-06-13
+Last reviewed: 2026-12-14
 
-The Settings -> Data page lets users import transactions from CSV and export transactions to CSV. The experience follows the same modern financial notebook direction as Settings, Budget, and Recurring: calm surfaces, clear copy, guided actions, and limited CTAs.
+`/settings/data` imports transactions from a CSV and exports them to one. Everything happens in the browser against the unlocked Vault: the file is read on the device, checked against the decrypted records, and written as encrypted records in one batch. The page is one column (`max-w-lg`), like the rest of Settings.
 
-## Landing Page
+Code: `app/settings/data/page.tsx` (state, import, undo, export, recovery), `_components/import-flow.tsx` (the import steps), `_components/data-page.tsx` (the page parts and sheets), `_lib/import-export.ts` (the pure rules, checked by `npm run test:import-flow`), `_lib/data-recovery.ts` (the recovery marker).
 
-- Import CSV explains the guided flow: upload a file, map columns, and review before importing.
-- Export CSV remains direct: export all transactions or choose a custom date range.
-- Recent Activity shows recent imports and exports with status, scope, timestamp, and import rollback where available.
+## The page
 
-## CSV Import Flow
+- **Import a file**: a card with "Choose a CSV file". Choosing a file reads it and opens the import at Columns. A file that isn't a CSV, has no column names or has no rows is turned away with a line on the page. `?start_import=1` (from Overview) focuses this button; a browser only opens a file picker on a tap.
+- **Export**: a row that opens the Export sheet.
+- **Past imports** (and past exports, if the history holds any): the newest 20. Each import reads like "Dec 3 · 412 added · 3 duplicates skipped" (with "· N left out" for blank amounts and rows that couldn't come in). An import that can be undone has **Undo**; one that was undone reads "undone Dec 5 · 412 removed"; one from before Undo existed says so.
+- A closing line: "Files are read and written on this device. Nothing leaves it unencrypted."
+- After an import or an undo, a line at the top says what happened ("Imported 409 transactions from chase-november.csv.").
 
-No transaction data is written during Upload, Map, Dates, Budget Groups, Spending Tags, or Review. Data is only written after the final import confirmation from the Review step.
+## Import
 
-The import flow uses the shared `ResponsiveDialog` shell so mobile tray behavior, desktop modal sizing, swipe-dismiss, close handling, scroll containment, and safe-area-aware footer spacing stay consistent with other settings flows.
+Four steps, shown as a bar at the top of the sheet: File (done once a file is chosen), Columns, Questions, Check. Nothing is written until the Import button on Check.
 
-Rollback confirmation now uses the shared `ResponsiveConfirmDialog` shell so destructive follow-up actions also stay in the same mobile tray / desktop modal system.
+### Columns
 
-1. Upload
-   - Choose a CSV file.
-   - Preview headers and sample rows.
-   - Communicate that nothing is written until review and confirmation.
+Each field gets a column, or "Not in file". Date, Description, Amount and Tag are needed; Card and Notes are optional; **More fields** holds Budget group, Context, Split, What you paid and Paid back (open from the start when the file fills any of them). A column can fill only one field.
 
-2. Map
-   - Match CSV columns to Budget fields: Date, Expense, Amount, Spending tag, Card, Split, What you paid and Paid back. `split_settle` and `split_paid_back_on` are matched by name. With What you paid, Amount is your share (see Split purchases in `docs/transactions.md`).
-   - Required fields stay marked.
-   - Sample rows remain available for visual confirmation.
+Columns are matched from their names (`suggestMapping`), using the names banks and spreadsheets use: Posting Date / Transaction Date, Description / Merchant / Payee, Debit, Memo, and so on. A **Category** column is read by what it holds:
 
-3. Dates
-   - Used only when the mapped date column has dates without a year.
-   - Applies one selected year before validation.
+- every value is Needs, Wants or Savings → it is the budget group, taken as-is;
+- otherwise, with no Tag column → it is the tags;
+- otherwise → labels to sort into Needs, Wants or Savings.
 
-4. Budget Groups
-   - Maps imported labels into Needs, Wants, or Savings.
-   - Debt-like labels should map to Needs; use the Spending Tags step to select or create `Debt`.
-   - Internal APIs may still use category naming, but the import flow uses Budget Groups for user-facing clarity.
+Our own export matches every column by name, so it imports back as-is.
 
-5. Spending Tags
-   - Matches imported labels to existing tags or creates new spending tags.
-   - Internal APIs may still use tag strategy naming.
+When the file has no card column and you have cards, **Card for every row** puts one card on all of them.
 
-6. Review
-   - Shows what will happen before anything is written.
-   - Summarizes rows checked, valid rows, rows that will import, duplicates, skipped rows, invalid rows, and any new tags/cards to be created.
+The first row is shown as it will look in Activity (description, date, tag, card and amount), with what keeps it from coming in if the date or amount can't be read.
 
-7. Import Complete
-   - Shows the result after the final write.
-   - Done is the primary action; Import another CSV is secondary.
+With What you paid, Amount is your share (see Split purchases in `docs/transactions.md`). `split_settle` and `split_paid_back_on` are matched by name only.
 
-## Mobile And iOS QA Checklist
+### Questions
 
-- Open Settings -> Data in Mobile Safari.
-- Open Settings -> Data from the iOS Home Screen web app.
-- Check light mode and dark mode.
-- Start Import CSV.
-- Upload a CSV.
-- Navigate every step: Upload, Map, Dates, Budget Groups, Spending Tags, Review, Import.
-- Confirm mobile step header shows Step X of 7 and current step title.
-- Confirm sticky footer clears the iPhone home indicator.
-- Confirm scrollable content has enough bottom padding and is not hidden behind the footer.
-- Confirm sample row tables/cards do not break viewport width.
-- Confirm selects and inputs remain reachable with the keyboard open.
-- Confirm closing the tray returns to a usable Data page.
-- Confirm bottom navigation does not interfere while the modal/tray is open.
-- Confirm rollback opens as a tray on mobile and as a modal on desktop.
-- Confirm export all time and custom date range still work.
+One card per question the file raises. A question the file answers itself starts folded to one line with **Change**.
 
-## Design Decisions
+- **Dates without a year** (only when some dates look like "11/28"): this year or the two before.
+- **Needs, Wants or Savings**: taken from the file's column (folded); or each label in the column gets Needs / Wants / Savings, guessed from its name; or, with no column, one group for every row.
+- **Tags in your file**: each label maps to a tag you have (matched by name, ignoring case) or becomes a new tag. Folded when every label matches.
 
-- The import flow uses "Budget Groups" for Needs / Wants / Savings.
-- The import flow uses "Spending Tags" for user labels such as Dining, Coffee, Utilities, and Transportation.
-- Helper copy emphasizes preview and review to reduce anxiety.
-- Review is the trust checkpoint; it describes what will be imported or skipped before data is written.
-- Simple steps use compact content while complex steps can scroll within the modal/tray.
+### Check
+
+The check runs as soon as this step opens; there is no separate Validate. It shows the number of transactions, their total and date range, the Needs / Wants / Savings split, any new tags and cards, and what's left out: duplicates of what's already here and blank amounts (each opens to list the rows), and each row that can't come in, in plain words ("Row 88, “Venmo Kato”: the amount “TBD” isn’t a number."). Those rows can be fixed in the file and imported again, or left out.
+
+**Import N transactions** builds the plan again and compares it with the one checked. If anything changed, the check updates and asks again instead of importing.
+
+## Undo
+
+Undo removes every transaction an import added, including ones edited since; tags and cards it created stay. The sheet says how many and asks to **Remove N transactions**. An older import that can be linked to its transactions automatically is linked first (`repairCsvImportLineage`), then undone, under the same button. An import from before Undo existed whose transactions can't be found without the original file can't be undone; its row says so.
+
+## Recovery
+
+An import or undo is saved as one batch. Before sending, the page stores a marker (`_lib/data-recovery.ts`), and import and Undo stay paused until the outcome is known:
+
+- If the response is lost, the page says "We couldn’t confirm it was saved." **Try again** sends exactly the same batch (so nothing is saved twice); **Check again** reloads the encrypted records and looks for it.
+- On the next visit, or in another tab, the page checks the marker against the records: "Your last import was saved." / "Your last undo was saved.", or "may not have been saved" while it can't tell. Try again appears only in the tab that still holds the prepared batch.
+- A definite rejection (a 4xx other than 408 and 429) clears the marker and shows the error, so the import or undo can be retried.
+
+## Export
+
+A sheet: **All time**, **This year** or **Pick dates**, with the number of transactions on the button ("Download CSV · 1,016 transactions"). It lists the columns, including the split columns, and says the file isn't encrypted. The file is `transactions.csv`, or `transactions-<from>-to-<to>.csv` for a range.
+
+## Tests
+
+- `npm run test:import-flow`: reading, column matching, questions, the check's words, past-import rows, Undo states and export ranges.
+- `npm run test:e2e:data`: `import-export.spec.ts` (a bank file through every step, export ranges, Undo), `csv-category-mapping.spec.ts` (sorting labels, a group column as-is, a bad row, round trip), `data-recovery.spec.ts` (lost responses, reloads and rejections for import and undo).

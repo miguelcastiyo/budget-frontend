@@ -1,11 +1,27 @@
-"use client"
+import type { Category, CsvImportField, CsvImportMapping, CsvImportTagStrategyEntry, DataRunItem, Tag } from "@/lib/domain/financial/app-types"
+import type { CsvImportPlan, CsvRow } from "@/lib/domain/financial/csv"
+import { normalizeCsvDate } from "@/lib/domain/financial/csv"
+import { parseMoneyCents } from "@/lib/domain/financial/money"
 
-import type { Category, CsvImportField, CsvImportMapping, CsvImportPreviewResponse, CsvImportResponse, CsvImportTagStrategyEntry, DataRunItem, DataRunStatus, Tag } from "@/lib/domain/financial/app-types"
+// Import & export, the pure part: reading the file, matching columns, the questions a file raises,
+// the wording of the check and of past imports, and export ranges. The page and the sheets render these.
 
-export type ExportDateMode = "all" | "custom"
-export type ImportStep = "upload" | "map" | "dates" | "categories" | "tags" | "review" | "done"
+export type ImportStep = "columns" | "questions" | "check"
+export const IMPORT_STEPS: Array<{ key: "file" | ImportStep; label: string }> = [
+  { key: "file", label: "File" },
+  { key: "columns", label: "Columns" },
+  { key: "questions", label: "Questions" },
+  { key: "check", label: "Check" },
+]
+export function importStepIndex(step: ImportStep): number {
+  return IMPORT_STEPS.findIndex((item) => item.key === step)
+}
+export function previousImportStep(step: ImportStep): ImportStep | null {
+  return step === "check" ? "questions" : step === "questions" ? "columns" : null
+}
+
+/** How Needs, Wants and Savings are decided: one for every row, the file's own column as-is, or a group per label in a column. */
 export type CategorySetupMode = "value_map" | "default" | "exact_column"
-export type HeaderImportField = Exclude<CsvImportField, "category">
 
 /** Resolve category setup without treating a missing mapping as a default. */
 export function resolveImportCategory(mode: CategorySetupMode, sourceValue: string | undefined, valueMap: Record<string, Category>, defaultCategory: Category): string | undefined {
@@ -14,236 +30,346 @@ export function resolveImportCategory(mode: CategorySetupMode, sourceValue: stri
   return category === "needs" || category === "wants" || category === "savings" ? category : undefined
 }
 
-export const HEADER_IMPORT_FIELDS: Array<{ key: HeaderImportField; label: string; required: boolean; hint: string }> = [
-  { key: "date", label: "Date", required: true, hint: "Transaction date" },
-  { key: "expense", label: "Expense", required: true, hint: "Merchant or description" },
-  { key: "amount", label: "Amount", required: true, hint: "Positive transaction amount" },
-  { key: "tag", label: "Spending tag", required: true, hint: "Creates or matches spending tags" },
-  { key: "card", label: "Card", required: false, hint: "Creates or matches cards" },
-  { key: "context", label: "Context", required: false, hint: "Encrypted mode: creates or matches contexts" },
-  { key: "is_split", label: "Split", required: false, hint: "Optional true/false flag" },
-  { key: "notes", label: "Note", required: false, hint: "Optional transaction note" },
-  { key: "split_total", label: "What you paid", required: false, hint: "Split purchases: Amount is then your share" },
-  { key: "split_paid_back", label: "Paid back", required: false, hint: "Split purchases: what came back so far" },
-]
-
-export const NONE_VALUE = "__none"
-
 export const CATEGORY_OPTIONS: Array<{ value: Category; label: string }> = [
   { value: "needs", label: "Needs" },
   { value: "wants", label: "Wants" },
   { value: "savings", label: "Savings" },
 ]
 
-const CATEGORY_SOURCE_HINTS = ["bank_category_guess", "category", "budget_category", "type", "label", "tag", "tags"]
+// ---------- Reading the file ----------
 
-function normalizedHeader(value: string): string {
-  return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")
+export interface ParsedCsv { headers: string[]; rows: Record<string, string>[] }
+
+/** RFC 4180-ish: quoted cells may hold commas, quotes ("") and line breaks. Blank lines and unnamed columns are dropped. */
+export function parseCsvText(text: string): ParsedCsv {
+  const rows: string[][] = []
+  let row: string[] = [], cell = "", quoted = false
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index]
+    if (character === '"') {
+      if (quoted && text[index + 1] === '"') { cell += '"'; index += 1 } else quoted = !quoted
+    } else if (character === "," && !quoted) { row.push(cell); cell = "" } else if ((character === "\n" || character === "\r") && !quoted) { if (character === "\r" && text[index + 1] === "\n") index += 1; row.push(cell); if (row.some((value) => value.trim())) rows.push(row); row = []; cell = "" } else cell += character
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row) }
+  const namedColumns = (rows.shift() ?? [])
+    .map((value, index) => ({ header: value.replace(/^﻿/, "").trim(), index }))
+    .filter(({ header }) => header.length > 0)
+  const headers = namedColumns.map(({ header }) => header)
+  return { headers, rows: rows.map((values) => Object.fromEntries(namedColumns.map(({ header, index }) => [header, values[index] ?? ""]))) }
 }
 
-function inferCategory(value: string): Category {
-  const normalized = value.toLowerCase().trim()
-  if (normalized === "needs" || normalized.includes("need")) {
-    return "needs"
+/** The distinct non-blank values of a column with how often each appears, most common first. */
+export function columnValues(rows: Record<string, string>[], header: string | undefined): Array<{ value: string; count: number }> {
+  if (!header) return []
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    const value = row[header]?.trim()
+    if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
   }
-  if (normalized === "wants" || normalized.includes("want")) {
-    return "wants"
+  return [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+}
+
+export function blankCount(rows: Record<string, string>[], header: string | undefined): number {
+  return header ? rows.filter((row) => !row[header]?.trim()).length : 0
+}
+
+/** Dates like "11/28" that need a year to be read. */
+export function yearlessDates(rows: Record<string, string>[], header: string | undefined): { count: number; example: string | null } {
+  if (!header) return { count: 0, example: null }
+  const matches = rows.map((row) => row[header]?.trim() ?? "").filter((value) => /^\d{1,2}\/\d{1,2}$/.test(value))
+  return { count: matches.length, example: matches[0] ?? null }
+}
+
+// ---------- Matching columns ----------
+
+/** The fields a column can fill, in the order the Columns step shows them. `category` is the budget group. */
+export type ColumnField = Exclude<CsvImportField, "split_settle" | "split_paid_back_on">
+export const MAIN_FIELDS: Array<{ key: ColumnField; label: string; required: boolean; hint?: string }> = [
+  { key: "date", label: "Date", required: true },
+  { key: "expense", label: "Description", required: true },
+  { key: "amount", label: "Amount", required: true },
+  { key: "tag", label: "Tag", required: true },
+  { key: "card", label: "Card", required: false },
+  { key: "notes", label: "Notes", required: false },
+]
+export const MORE_FIELDS: Array<{ key: ColumnField; label: string; required: boolean; hint?: string }> = [
+  { key: "category", label: "Budget group", required: false, hint: "Needs, Wants or Savings, or labels you sort into them" },
+  { key: "context", label: "Context", required: false, hint: "Trips, events and projects" },
+  { key: "is_split", label: "Split", required: false, hint: "true or false" },
+  { key: "split_total", label: "What you paid", required: false, hint: "Split purchases: Amount is then your share" },
+  { key: "split_paid_back", label: "Paid back", required: false, hint: "Split purchases: what came back so far" },
+]
+
+const normalize = (header: string) => header.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+
+const SYNONYMS: Record<CsvImportField, string[]> = {
+  date: ["date", "posting date", "posted date", "post date", "transaction date", "trans date", "txn date"],
+  expense: ["expense", "description", "merchant", "payee", "name", "details", "transaction", "merchant name"],
+  amount: ["amount", "debit", "amount usd", "value", "cost", "price"],
+  category: ["budget group", "group", "budget category", "budget"],
+  tag: ["tag", "tags", "spending tag"],
+  card: ["card", "card name", "account", "account name"],
+  context: ["context", "trip", "project", "event"],
+  is_split: ["is split", "split"],
+  notes: ["notes", "note", "memo", "comment", "comments"],
+  split_total: ["split total", "what you paid", "total paid"],
+  split_settle: ["split settle"],
+  split_paid_back: ["split paid back", "paid back"],
+  split_paid_back_on: ["split paid back on", "paid back on"],
+}
+
+const GROUP_WORDS = new Set(["needs", "wants", "savings", "debit"])
+/** A column whose every value is Needs, Wants or Savings is the budget group as-is. */
+export function isGroupColumn(rows: Record<string, string>[], header: string): boolean {
+  const values = columnValues(rows, header)
+  return values.length > 0 && values.every((item) => GROUP_WORDS.has(item.value.toLowerCase()))
+}
+
+/**
+ * Match columns by name, using the names banks and spreadsheets use. A "Category" column is read by
+ * what it holds: Needs, Wants or Savings make it the budget group as-is; anything else makes it the
+ * tags (or, when the file also has a Tag column, labels to sort into Needs, Wants or Savings).
+ */
+export function suggestMapping(parsed: ParsedCsv): { mapping: CsvImportMapping; categoryMode: CategorySetupMode } {
+  const byName = new Map(parsed.headers.map((header) => [normalize(header), header]))
+  const mapping: CsvImportMapping = {}
+  const taken = new Set<string>()
+  const claim = (field: CsvImportField, header: string | undefined) => {
+    if (!header || taken.has(header) || mapping[field]) return
+    mapping[field] = header
+    taken.add(header)
   }
-  if (["debt", "debts", "loan", "loans", "credit card payment", "credit card payments"].some((keyword) => normalized.includes(keyword))) {
-    return "needs"
+  for (const field of Object.keys(SYNONYMS) as CsvImportField[]) {
+    for (const name of SYNONYMS[field]) claim(field, byName.get(name))
   }
-  if (normalized.includes("savings")) {
-    return "savings"
+  const categoryHeader = byName.get("category") ?? byName.get("categories")
+  if (categoryHeader && !taken.has(categoryHeader)) {
+    if (isGroupColumn(parsed.rows, categoryHeader)) claim("category", categoryHeader)
+    else if (!mapping.tag) claim("tag", categoryHeader)
+    else claim("category", categoryHeader)
   }
-  if (["savings", "saving", "investment", "investments"].some((keyword) => normalized.includes(keyword))) {
-    return "savings"
-  }
-  if (["dining", "coffee", "entertainment", "shopping", "travel", "misc", "restaurant", "movie"].some((keyword) => normalized.includes(keyword))) {
-    return "wants"
-  }
+  if (mapping.category && isGroupColumn(parsed.rows, mapping.category)) return { mapping, categoryMode: "exact_column" }
+  return { mapping, categoryMode: mapping.category ? "value_map" : "default" }
+}
+
+export function missingRequired(mapping: CsvImportMapping): string[] {
+  return MAIN_FIELDS.filter((field) => field.required && !mapping[field.key]).map((field) => field.label)
+}
+export function hasDuplicateColumn(mapping: CsvImportMapping): boolean {
+  const used = Object.values(mapping).filter(Boolean)
+  return new Set(used).size !== used.length
+}
+
+// ---------- Questions ----------
+
+const WANT_WORDS = ["dining", "restaurant", "coffee", "entertainment", "shopping", "travel", "fun", "movie", "bar", "hobby", "misc"]
+const SAVING_WORDS = ["saving", "invest", "reserve", "retirement"]
+/** A first guess for a label; Needs when nothing hints otherwise. */
+export function guessCategory(label: string): Category {
+  const value = label.toLowerCase().trim()
+  if (value.includes("need") || ["debt", "loan", "credit card payment"].some((word) => value.includes(word))) return "needs"
+  if (value.includes("want") || WANT_WORDS.some((word) => value.includes(word))) return "wants"
+  if (SAVING_WORDS.some((word) => value.includes(word))) return "savings"
   return "needs"
 }
-
-export function bestCategorySource(preview: CsvImportPreviewResponse): string {
-  const headersByNormalized = new Map(preview.headers.map((header) => [normalizedHeader(header), header]))
-  for (const hint of CATEGORY_SOURCE_HINTS) {
-    const exact = headersByNormalized.get(hint)
-    if (exact) {
-      return exact
-    }
-  }
-
-  return preview.suggested_mapping.category ?? preview.suggested_mapping.tag ?? preview.headers[0] ?? ""
+export function defaultCategoryMap(rows: Record<string, string>[], header: string): Record<string, Category> {
+  return Object.fromEntries(columnValues(rows, header).map((item) => [item.value, guessCategory(item.value)]))
 }
-
-export function profileForHeader(preview: CsvImportPreviewResponse | null, header: string) {
-  return preview?.column_profiles.find((profile) => profile.header === header) ?? null
-}
-
-export function dateProfileForHeader(preview: CsvImportPreviewResponse | null, header: string) {
-  return preview?.date_profiles.find((profile) => profile.header === header) ?? null
-}
-
-export function defaultCategoryMap(preview: CsvImportPreviewResponse, sourceHeader: string): Record<string, Category> {
-  const profile = profileForHeader(preview, sourceHeader)
-  if (!profile) {
-    return {}
-  }
-
-  return Object.fromEntries(profile.unique_values.map((item) => [item.value, inferCategory(item.value)]))
-}
-
-export function currentImportYear(): number {
-  return new Date().getFullYear()
-}
-
-export function defaultTagValueMap(
-  preview: CsvImportPreviewResponse,
-  tagHeader: string,
-  tags: Tag[]
-): Record<string, CsvImportTagStrategyEntry> {
-  const profile = profileForHeader(preview, tagHeader)
-  if (!profile) {
-    return {}
-  }
-  const tagsByName = new Map(tags.map((tag) => [tag.name.trim().toLowerCase(), tag]))
-
-  return Object.fromEntries(profile.unique_values.map((item) => {
-    const existing = tagsByName.get(item.value.trim().toLowerCase())
-    return [
-      item.value,
-      existing ? { mode: "existing", tag_id: existing.id } : { mode: "new", name: item.value },
-    ]
+export function defaultTagValueMap(rows: Record<string, string>[], header: string | undefined, tags: Tag[]): Record<string, CsvImportTagStrategyEntry> {
+  const byName = new Map(tags.map((tag) => [tag.name.trim().toLowerCase(), tag]))
+  return Object.fromEntries(columnValues(rows, header).map((item) => {
+    const existing = byName.get(item.value.toLowerCase())
+    return [item.value, existing ? { mode: "existing", tag_id: existing.id } : { mode: "new", name: item.value }]
   }))
 }
 
-export function statusLabel(status: DataRunStatus): string {
-  if (status === "started") return "Started"
-  if (status === "completed") return "Completed"
-  if (status === "partial") return "Partial"
-  return "Failed"
+/** "3 match tags you have; 1 is new." */
+export function tagMatchLine(valueMap: Record<string, CsvImportTagStrategyEntry>): string {
+  const entries = Object.values(valueMap)
+  const matched = entries.filter((entry) => entry.mode === "existing").length
+  const fresh = entries.length - matched
+  if (entries.length === 0) return "No labels in that column."
+  if (fresh === 0) return entries.length === 1 ? "It matches a tag you have." : `All ${entries.length} match tags you have.`
+  if (matched === 0) return fresh === 1 ? "It will be a new tag." : `All ${fresh} will be new tags.`
+  return `${matched} ${matched === 1 ? "matches a tag" : "match tags"} you have; ${fresh} ${fresh === 1 ? "is" : "are"} new.`
 }
 
-export function activityStatusLabel(item: DataRunItem): string {
-  if (item.type === "import" && (item.is_rolled_back || item.rolled_back_at)) {
-    return "Rolled back"
+/** "Groceries and Gas are Needs, the rest Wants" style summary of a label map. */
+export function categoryMapLine(valueMap: Record<string, Category>): string {
+  const groups = CATEGORY_OPTIONS.map((option) => ({ label: option.label, names: Object.keys(valueMap).filter((key) => valueMap[key] === option.value) })).filter((group) => group.names.length > 0)
+  return groups.map((group) => `${group.label}: ${group.names.length > 3 ? `${group.names.slice(0, 3).join(", ")} and ${group.names.length - 3} more` : group.names.join(", ")}`).join(" · ")
+}
+
+// ---------- Building the rows ----------
+
+export interface ImportChoices {
+  mapping: CsvImportMapping
+  categoryMode: CategorySetupMode
+  categoryValueMap: Record<string, Category>
+  defaultCategory: Category
+  /** A card for every row, when the file has no card column. */
+  cardForAll: string
+}
+
+export function csvRows(parsed: ParsedCsv, choices: ImportChoices): CsvRow[] {
+  const { mapping } = choices
+  const contextHeader = mapping.context ?? parsed.headers.find((header) => normalize(header) === "context")
+  const cell = (item: Record<string, string>, header: string | undefined) => (header ? item[header] ?? "" : "")
+  return parsed.rows.map((item, index) => ({
+    row: index + 2,
+    date: cell(item, mapping.date),
+    expense: cell(item, mapping.expense),
+    amount: cell(item, mapping.amount),
+    externalCategory: resolveImportCategory(choices.categoryMode, mapping.category ? item[mapping.category] : undefined, choices.categoryValueMap, choices.defaultCategory),
+    tag: cell(item, mapping.tag),
+    card: mapping.card ? cell(item, mapping.card) : choices.cardForAll,
+    context: cell(item, contextHeader),
+    notes: cell(item, mapping.notes),
+    isSplit: cell(item, mapping.is_split).trim().toLowerCase() === "true",
+    splitTotal: cell(item, mapping.split_total),
+    splitSettle: cell(item, mapping.split_settle),
+    splitPaidBack: cell(item, mapping.split_paid_back),
+    splitPaidBackOn: cell(item, mapping.split_paid_back_on),
+  }))
+}
+
+const usd = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100)
+const shortDate = (iso: string, withYear = false) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}) })
+
+/** The first row as it will look in Activity, or what keeps it from coming in. */
+export function firstRowPreview(row: CsvRow | undefined, year: number): { expense: string; meta: string; amount: string | null; problem: string | null } | null {
+  if (!row) return null
+  let date: string | null = null
+  try { date = normalizeCsvDate(row.date, year) } catch { date = null }
+  let cents: number | null = null
+  try { cents = parseMoneyCents(row.amount.trim().replace(/^\$\s*/, "")) } catch { cents = null }
+  const meta = [date ? shortDate(date) : null, row.tag?.trim() || null, row.card?.trim() || null].filter(Boolean).join(" · ")
+  const problem = !date ? `The date “${row.date}” can’t be read.` : cents === null ? `The amount “${row.amount}” isn’t a number.` : cents <= 0 ? "Amounts need to be more than $0." : null
+  return { expense: row.expense.trim() || "No description", meta, amount: cents !== null && cents > 0 ? usd(cents) : null, problem }
+}
+
+// ---------- The check ----------
+
+export interface CheckSummary {
+  count: number
+  totalCents: number
+  firstDate: string | null
+  lastDate: string | null
+  groups: Array<{ category: Category; label: string; count: number; cents: number }>
+  newTags: string[]
+  newCards: string[]
+  duplicates: number
+  blankAmounts: number
+  problems: number
+}
+
+export function checkSummary(plan: CsvImportPlan): CheckSummary {
+  const dates = plan.accepted.map((item) => item.date).sort()
+  return {
+    count: plan.accepted.length,
+    totalCents: plan.accepted.reduce((sum, item) => sum + item.amountCents, 0),
+    firstDate: dates[0] ?? null,
+    lastDate: dates[dates.length - 1] ?? null,
+    groups: CATEGORY_OPTIONS.map((option) => {
+      const items = plan.accepted.filter((item) => item.category === option.value)
+      return { category: option.value, label: option.label, count: items.length, cents: items.reduce((sum, item) => sum + item.amountCents, 0) }
+    }),
+    newTags: plan.newTags,
+    newCards: plan.newCards,
+    duplicates: plan.duplicates.length,
+    blankAmounts: plan.skippedBlankAmountRows,
+    problems: plan.errors.length,
   }
-
-  return statusLabel(item.status)
 }
 
-export function statusClassName(status: DataRunStatus): string {
-  if (status === "completed") return "bg-success/10 text-success"
-  if (status === "partial") return "bg-warning/10 text-warning"
-  if (status === "started") return "bg-primary/10 text-primary"
-  return "bg-destructive/10 text-destructive"
+/** "transactions will be added · $18,240.55 · Oct 28 to Nov 30" */
+export function checkLine(summary: CheckSummary): string {
+  const noun = summary.count === 1 ? "transaction will be added" : "transactions will be added"
+  const range = summary.firstDate && summary.lastDate
+    ? summary.firstDate === summary.lastDate ? shortDate(summary.firstDate, true) : `${shortDate(summary.firstDate, summary.firstDate.slice(0, 4) !== summary.lastDate.slice(0, 4))} to ${shortDate(summary.lastDate, true)}`
+    : null
+  return [noun, usd(summary.totalCents), range].filter(Boolean).join(" · ")
 }
 
-export function activityStatusClassName(item: DataRunItem): string {
-  if (item.type === "import" && (item.is_rolled_back || item.rolled_back_at)) {
-    return "bg-muted text-muted-foreground"
+/** One row that can't come in, in plain words: "Row 88, “Venmo Kato”: the amount “TBD” isn’t a number." */
+export function problemLine(error: { row: number; field: string; message: string }, row: CsvRow | undefined): string {
+  const name = row?.expense.trim() ? `, “${row.expense.trim()}”` : ""
+  const reason = error.field === "amount" && /decimal/.test(error.message) ? `the amount “${row?.amount ?? ""}” isn’t a number`
+    : error.field === "amount" && /greater than 0/.test(error.message) ? "the amount needs to be more than $0"
+    : error.field === "date" ? `the date “${row?.date ?? ""}” can’t be read`
+    : error.field === "category" ? `“${row?.externalCategory ?? "this label"}” needs Needs, Wants or Savings`
+    : error.field === "split_total" || error.field === "split_paid_back" ? `the split ${error.message.replace(/^your /, "")}`
+    : error.message
+  return `Row ${error.row}${name}: ${reason}.`
+}
+
+// ---------- Past imports and exports ----------
+
+export type UndoState = "available" | "repair_first" | "too_old" | "undone" | "none"
+
+export function undoState(item: DataRunItem): UndoState {
+  if (item.type !== "import") return "none"
+  if (item.is_rolled_back || item.rolled_back_at) return "undone"
+  if (item.rollback_available) return "available"
+  if (item.lineage_repair_status === "repairable_automatically") return "repair_first"
+  if (item.rollback_unavailable_reason === "pre_rollback_feature") return "too_old"
+  return "none"
+}
+
+const runDate = (value: string) => {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) })
+}
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+
+export function runTitle(item: DataRunItem): string {
+  if (item.type === "import") return item.source_filename || "CSV import"
+  if (item.date_from && item.date_to) return `Exported ${shortDate(item.date_from, true)} to ${shortDate(item.date_to, true)}`
+  return "Exported all time"
+}
+
+/** "Dec 3 · 412 added · 3 duplicates skipped", or what became of it. */
+export function runLine(item: DataRunItem): string {
+  const parts = item.created_at ? [runDate(item.created_at)] : []
+  if (item.type === "export") {
+    if (item.total_rows != null) parts.push(count(item.total_rows, "transaction"))
+    return parts.join(" · ")
   }
-
-  return statusClassName(item.status)
-}
-
-export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
-  return `${count.toLocaleString()} ${count === 1 ? singular : plural}`
-}
-
-export function plannedImportCount(result: CsvImportResponse): number {
-  if (result.imported_rows > 0) {
-    return result.imported_rows
-  }
-
-  return Math.max(result.valid_rows - result.duplicate_rows - result.skipped_rows, 0)
-}
-
-export function reviewSummarySentence(result: CsvImportResponse): string {
-  return `${pluralize(result.total_rows, "row")} checked. ${plannedImportCount(result).toLocaleString()} will be imported. ${pluralize(result.duplicate_rows, "duplicate")} will be skipped.`
-}
-
-export function completeSummarySentence(result: CsvImportResponse): string {
-  const duplicateText = result.duplicate_rows > 0 ? ` Skipped ${pluralize(result.duplicate_rows, "duplicate")}.` : ""
-  const invalidText = result.invalid_rows > 0 ? ` Skipped ${pluralize(result.invalid_rows, "invalid row")}.` : ""
-  return `Imported ${pluralize(result.imported_rows, "row")}.${duplicateText}${invalidText}`
+  if (item.status === "failed") return [...parts, "didn’t finish"].join(" · ")
+  if (undoState(item) === "undone" && !item.rolled_back_at?.trim()) return [...parts, "undone"].join(" · ")
+  if (undoState(item) === "undone") return [...parts, `undone${item.rolled_back_at ? ` ${runDate(item.rolled_back_at)}` : ""}`, count(item.rolled_back_rows || item.imported_rows || 0, "removed", "removed")].join(" · ")
+  parts.push(`${(item.imported_rows ?? 0).toLocaleString()} added`)
+  if (item.duplicate_rows) parts.push(`${count(item.duplicate_rows, "duplicate")} skipped`)
+  const leftOut = (item.invalid_rows ?? 0) + (item.skipped_rows ?? 0)
+  if (leftOut) parts.push(`${leftOut.toLocaleString()} left out`)
+  return parts.join(" · ")
 }
 
 export function importRunIdFromDataRun(item: DataRunItem): string | null {
-  if (item.type !== "import") {
-    return null
-  }
-
-  if (!item.id.startsWith("import_")) {
-    return item.id || null
-  }
-
+  if (item.type !== "import") return null
+  if (!item.id.startsWith("import_")) return item.id || null
   const id = item.id.slice("import_".length)
   return /^\d+$/.test(id) ? id : null
 }
 
-export function importStepIndex(step: ImportStep): number {
-  if (step === "upload") return 0
-  if (step === "map") return 1
-  if (step === "dates") return 2
-  if (step === "categories") return 3
-  if (step === "tags") return 4
-  if (step === "review") return 5
-  return 6
+// ---------- Export ----------
+
+export type ExportRange = "all" | "year" | "custom"
+
+/** The dates an export covers, or why it can't run yet. `today` is a local YYYY-MM-DD. */
+export function exportFilters(range: ExportRange, from: string, to: string, today: string): { filters: { date_from?: string; date_to?: string } } | { error: string } {
+  if (range === "all") return { filters: {} }
+  if (range === "year") return { filters: { date_from: `${today.slice(0, 4)}-01-01`, date_to: today } }
+  if (!from || !to) return { error: "Pick both dates." }
+  if (from > to) return { error: "The first date needs to be on or before the second." }
+  return { filters: { date_from: from, date_to: to } }
 }
 
-export function nextImportStep(
-  step: ImportStep,
-  options: {
-    importPreview: CsvImportPreviewResponse | null
-    requiredMappingComplete: boolean
-    hasDuplicateMapping: boolean
-    needsDateSetup: boolean
-    dateSetupComplete: boolean
-    categorySetupComplete: boolean
-    canValidateImport: boolean
-  }
-): ImportStep | null {
-  if (step === "upload" && options.importPreview) {
-    return "map"
-  }
-  if (step === "map" && options.requiredMappingComplete && !options.hasDuplicateMapping) {
-    return options.needsDateSetup ? "dates" : "categories"
-  }
-  if (step === "dates" && options.dateSetupComplete) {
-    return "categories"
-  }
-  if (step === "categories" && options.categorySetupComplete) {
-    return "tags"
-  }
-  if (step === "tags" && options.canValidateImport) {
-    return "review"
-  }
-
-  return null
+export function exportFileName(filters: { date_from?: string; date_to?: string }): string {
+  return filters.date_from && filters.date_to ? `transactions-${filters.date_from}-to-${filters.date_to}.csv` : "transactions.csv"
 }
 
-export function previousImportStep(step: ImportStep, needsDateSetup: boolean): ImportStep | null {
-  if (step === "done") return "review"
-  if (step === "review") return "tags"
-  if (step === "tags") return "categories"
-  if (step === "categories") return needsDateSetup ? "dates" : "map"
-  if (step === "dates") return "map"
-  if (step === "map") return "upload"
-  return null
-}
-
-export function createEmptyImportState() {
-  return {
-    importFile: null as File | null,
-    importStep: "upload" as ImportStep,
-    importPreview: null as CsvImportPreviewResponse | null,
-    importMapping: {} as CsvImportMapping,
-    dateYear: "",
-    categoryMode: "value_map" as CategorySetupMode,
-    categorySourceHeader: "",
-    categoryValueMap: {} as Record<string, Category>,
-    tagValueMap: {} as Record<string, CsvImportTagStrategyEntry>,
-    defaultCategory: "needs" as Category,
-  }
+export function pluralize(n: number, singular: string, plural = `${singular}s`): string {
+  return count(n, singular, plural)
 }

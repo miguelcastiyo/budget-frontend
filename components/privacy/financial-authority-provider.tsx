@@ -24,7 +24,7 @@ import { createRecurringOperations } from "@/lib/privacy/encrypted-authority/rec
 import { closeEncryptedMonth, getEncryptedMonthCloseout, keepEncryptedMonthCloseout, reopenEncryptedMonth, updateEncryptedMonthCloseout } from "@/lib/privacy/encrypted-authority/closeout-operations"
 import { getEncryptedBudgetResolution, getEncryptedBudgetVersions, saveEncryptedBudget } from "@/lib/privacy/encrypted-authority/budget-operations"
 import { getEncryptedSavingsPlan, replaceEncryptedSavingsPlan } from "@/lib/privacy/encrypted-authority/savings-plan-operations"
-import { commitEncryptedCsvImport, exportEncryptedTransactionsCsv, getEncryptedDataRuns, getEncryptedImportTags, planEncryptedCsvImport, repairEncryptedCsvImportLineage, rollbackEncryptedCsvImport, type EncryptedCsvImportOptions } from "@/lib/privacy/encrypted-authority/import-operations"
+import { commitEncryptedCsvImport, exportEncryptedTransactionsCsv, countEncryptedExportTransactions, getEncryptedDataRuns, getEncryptedImportTags, planEncryptedCsvImport, repairEncryptedCsvImportLineage, rollbackEncryptedCsvImport, type EncryptedCsvImportOptions } from "@/lib/privacy/encrypted-authority/import-operations"
 import type { CsvImportPlan, CsvRow } from "@/lib/domain/financial/csv"
 import { materializeEncryptedRecurring, type RecurringMaterializationResult } from "@/lib/privacy/encrypted-authority/recurring-mutation"
 import { oldSplitsFromState, owedSplitsFromState, tagQuickPicksFromState, taxonomyFromState, transactionsPageFromState, type OwedSplits } from "@/lib/domain/financial/view-models"
@@ -108,6 +108,7 @@ interface FinancialAuthorityContextValue {
   repairCsvImportLineage: (importRunId: string) => Promise<void>
   getDataRuns: (limit: number) => Promise<DataRunItem[]>
   exportTransactionsCsv: (filters: { date_from?: string; date_to?: string }) => Promise<string>
+  countExportTransactions: (filters: { date_from?: string; date_to?: string }) => Promise<number>
   createFund: (input: CreateFundRequest) => Promise<FundListItem>
   updateFund: (fundId: string, input: UpdateFundRequest) => Promise<FundListItem>
   setFundStatus: (fundId: string, status: "active" | "archived") => Promise<void>
@@ -432,6 +433,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     repairCsvImportLineage: (importRunId: string) => runEncrypted((deps) => repairEncryptedCsvImportLineage(deps.authority, importRunId)),
     getDataRuns: async (limit: number) => runEncrypted((deps) => getEncryptedDataRuns(deps.authority, limit)),
     exportTransactionsCsv: async (filters: { date_from?: string; date_to?: string }) => runEncrypted((deps) => exportEncryptedTransactionsCsv(deps.authority, filters)),
+    countExportTransactions: async (filters: { date_from?: string; date_to?: string }) => runEncrypted((deps) => countEncryptedExportTransactions(deps.authority, filters)),
   }), [runEncrypted])
 
   const budgetOperations = useMemo(() => ({
