@@ -10,7 +10,7 @@ const handleOf = (tray: Locator) => tray.locator("[data-swipe-handle='true']").f
 
 async function openNewTransaction(page: Page) {
   await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await expect(editor).toBeVisible()
   return editor
 }

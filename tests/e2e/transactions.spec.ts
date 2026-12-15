@@ -4,7 +4,7 @@ import { openActivity, openOverview, setupEncryptedFixture } from "./encrypted-f
 test.use({ actionTimeout: 12000 })
 async function createTransaction(page: Page, description: string, amount: string) {
   await page.getByRole("button", { name: "Add Transaction" }).filter({ visible: true }).first().click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
   await editor.getByRole("button", { name: "New tag" }).click()

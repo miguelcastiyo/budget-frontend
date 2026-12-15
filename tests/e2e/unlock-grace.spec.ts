@@ -23,7 +23,7 @@ const signalVisible = (page: Page) => page.evaluate(() => document.dispatchEvent
 
 async function addTransaction(page: Page, description: string) {
   await page.getByRole("button", { name: "Add Transaction" }).filter({ visible: true }).first().click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill("9.25")
   await editor.getByLabel("Description", { exact: true }).fill(description)
   await editor.getByRole("button", { name: "New tag" }).click()

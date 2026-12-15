@@ -281,7 +281,7 @@ The pure rules (status line, device groups and every line of text) are in `app/s
 
 Hide amounts swaps every amount on screen for "••••", for when someone can see your screen (public transport, sharing a screen). It changes only what the screen shows, on this device. It is not protection: the data stays unlocked in memory. Lock now is what protects your data.
 
-- **Turning it on:** the eye button on Overview (next to the month) and on Activity (next to the month pill), or the **Hide amounts** switch in Privacy & Vault. All three are the same setting.
+- **Turning it on:** the eye button on Overview and Insights (right of the month) and on Activity (right of the month arrows), or the **Hide amounts** switch in Privacy & Vault. All three are the same setting.
 - **Saved per device**, in `localStorage` under `budget.hide-amounts` as `{ hide, startHidden, hideOnLeave }`, all off by default. It holds no financial data. Tabs on the same device follow each other through the `storage` event.
 - **Start with amounts hidden:** each time Budget opens (a full page load), amounts start hidden.
 - **Hide when you leave Budget:** when the page goes to the background (`visibilitychange` to hidden, or `pagehide`), amounts are hidden again.

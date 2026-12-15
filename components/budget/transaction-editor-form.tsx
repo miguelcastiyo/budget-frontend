@@ -1,9 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react"
-import { DialogClose, DialogTitle } from "@/components/ui/dialog"
 import { rememberLastFund, TransactionFundField, useTransactionFund } from "./transaction-fund-field"
-import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
+import { ResponsiveDialogFrame, TrayHeader } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -835,19 +834,7 @@ export function TransactionEditorForm({
         className="h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),44rem)] sm:h-auto sm:max-h-[min(90dvh,44rem)] sm:w-[min(calc(100dvw-2rem),36rem)] sm:max-w-[36rem]"
       >
         <form ref={formRef} onSubmit={handleSubmit} className="flex min-h-0 min-w-0 w-full flex-1 flex-col" autoComplete="off" data-form-type="other">
-          <div className="shrink-0 px-4 pt-2 sm:px-6 sm:pt-4">
-            <ResponsiveDialogHandle className="mb-1" />
-            <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center">
-              <DialogClose disabled={transitionBlocked} className="-ml-2.5 inline-flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-                <X className="size-5" aria-hidden="true" />
-                <span className="sr-only">Close</span>
-              </DialogClose>
-              <DialogTitle className="truncate text-center text-[17px] font-semibold">
-                {isEditMode ? "Edit Transaction" : "New Transaction"}
-              </DialogTitle>
-              <span aria-hidden="true" />
-            </div>
-          </div>
+          <TrayHeader title={isEditMode ? "Edit transaction" : "New transaction"} closeDisabled={transitionBlocked} />
 
           <div ref={scrollContainerRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-4 pt-1 sm:px-6 sm:pb-5">
             <div className="grid min-w-0 max-w-full gap-4">

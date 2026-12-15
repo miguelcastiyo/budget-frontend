@@ -7,7 +7,7 @@ const DEC_11 = new Date("2026-12-11T09:00:00")
 
 async function openEditor(page: Page, description: string, amount: string) {
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
   return editor

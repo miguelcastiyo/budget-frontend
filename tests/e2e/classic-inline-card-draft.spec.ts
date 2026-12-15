@@ -8,7 +8,7 @@ test("Classic keeps a transaction draft when an inline card is created", async (
   await page.setViewportSize({ width: 375, height: 667 })
   await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Log transaction" }).click()
 
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill("42.75")
   await editor.getByLabel("Description", { exact: true }).fill("Train pass")
   await editor.getByRole("button", { name: "New tag" }).click()
@@ -44,7 +44,7 @@ test("an unsaved transaction draft survives dismissing the editor and clears aft
   await setupEncryptedFixture(page, false)
   const openEditor = async () => {
     await page.getByRole("button", { name: "Add Transaction" }).filter({ visible: true }).first().click()
-    return page.getByRole("dialog", { name: "New Transaction" })
+    return page.getByRole("dialog", { name: "New transaction" })
   }
 
   let editor = await openEditor()

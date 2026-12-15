@@ -10,7 +10,7 @@ test("Add opens in place on any screen, keeps the draft across screens, and refr
 
   await openSettings(page)
   await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
-  let editor = page.getByRole("dialog", { name: "New Transaction" })
+  let editor = page.getByRole("dialog", { name: "New transaction" })
   await expect(editor).toBeVisible()
   await expect(page).toHaveURL(/\/settings$/)
   await editor.getByLabel("Amount", { exact: true }).fill("23.10")
@@ -21,7 +21,7 @@ test("Add opens in place on any screen, keeps the draft across screens, and refr
   await openInsights(page)
   await expect(page.getByText("No spending found for this range.")).toBeVisible()
   await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
-  editor = page.getByRole("dialog", { name: "New Transaction" })
+  editor = page.getByRole("dialog", { name: "New transaction" })
   await expect(page).toHaveURL(/\/insights$/)
   await expect(editor.getByLabel("Amount", { exact: true })).toHaveValue("23.10")
   await expect(editor.getByLabel("Description", { exact: true })).toHaveValue("Lunch")
@@ -43,7 +43,7 @@ test("on a phone the add sheet moves you along: Amount first, Enter on Descripti
 
   const open = async () => {
     await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
-    const sheet = page.getByRole("dialog", { name: "New Transaction" })
+    const sheet = page.getByRole("dialog", { name: "New transaction" })
     await expect(sheet).toBeVisible()
     return sheet
   }
@@ -115,7 +115,7 @@ test("logging again: one tap fills the setup, the category follows the tag, More
   await openActivity(page)
   const open = async () => {
     await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
-    const sheet = page.getByRole("dialog", { name: "New Transaction" })
+    const sheet = page.getByRole("dialog", { name: "New transaction" })
     await expect(sheet).toBeVisible()
     return sheet
   }
@@ -190,7 +190,7 @@ test("on a narrow phone, Log again and Tag each stay on one scrolling row inside
   await openActivity(page)
   const open = async () => {
     await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
-    const sheet = page.getByRole("dialog", { name: "New Transaction" })
+    const sheet = page.getByRole("dialog", { name: "New transaction" })
     await expect(sheet).toBeVisible()
     return sheet
   }
@@ -250,7 +250,7 @@ test("the Insights empty state opens the sheet without leaving Insights", async 
   await setupEncryptedFixture(page, false)
   await openInsights(page)
   await page.getByRole("button", { name: "Add transaction", exact: true }).click()
-  await expect(page.getByRole("dialog", { name: "New Transaction" })).toBeVisible()
+  await expect(page.getByRole("dialog", { name: "New transaction" })).toBeVisible()
   await expect(page).toHaveURL(/\/insights$/)
 })
 
@@ -267,7 +267,7 @@ test("Add with a locked Vault asks to unlock, then opens the sheet", async ({ pa
   await page.getByLabel("Vault passphrase", { exact: true }).fill("test v2 vault password 2026")
   await page.getByRole("button", { name: "Unlock Vault" }).click()
 
-  await expect(page.getByRole("dialog", { name: "New Transaction" })).toBeVisible({ timeout: 20000 })
+  await expect(page.getByRole("dialog", { name: "New transaction" })).toBeVisible({ timeout: 20000 })
   await expect(page).toHaveURL(/\/transactions(\?(?!.*add=1).*)?$/)
 })
 
@@ -296,7 +296,7 @@ test("removing a sign-in method asks for confirmation inside the profile dialog"
   await page.reload()
   await expect(page.getByText("Appearance", { exact: true })).toBeVisible({ timeout: 20000 })
   await page.getByRole("button", { name: /Tester/ }).filter({ visible: true }).first().click()
-  const profile = page.getByRole("dialog", { name: "Edit Profile" })
+  const profile = page.getByRole("dialog", { name: "Edit profile" })
   await expect(profile.getByText("tester@example.test")).toBeVisible()
 
   await profile.getByRole("button", { name: "Remove" }).nth(1).click()
@@ -323,7 +323,7 @@ test("Enter twice while saving saves once, and Enter on an unchanged edit saves 
   await page.route("**/api/v1/me/encrypted-records/batch", async (route) => { await new Promise((resolve) => setTimeout(resolve, 800)); await route.fallback() })
 
   await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill("9.00")
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill("Food")
@@ -342,7 +342,7 @@ test("Enter twice while saving saves once, and Enter on an unchanged edit saves 
   await page.getByRole("link", { name: /^(Transactions|Activity)$/ }).filter({ visible: true }).first().click()
   await page.getByRole("main").getByRole("button", { name: /Bagel/ }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Edit" }).click()
-  const edit = page.getByRole("dialog", { name: "Edit Transaction" })
+  const edit = page.getByRole("dialog", { name: "Edit transaction" })
   await expect(edit.getByRole("button", { name: /Save changes/i })).toBeDisabled()
   const saved = fixture.bodies.length
   await edit.getByLabel("Description", { exact: true }).press("Enter")

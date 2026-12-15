@@ -9,7 +9,7 @@ test("the Date row opens in place: Today, Yesterday or the phone's own picker, w
   await page.setViewportSize({ width: 375, height: 667 })
   await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Log transaction" }).click()
 
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill("18.25")
   await editor.getByLabel("Description", { exact: true }).fill("Groceries")
   const dateRow = editor.getByRole("button", { name: /^Date/ })

@@ -34,6 +34,10 @@ const checks = [
   ["the frame blocks swipe dismissal while dismissal is disabled", frame.includes("open: open && !dismissDisabled")],
   ["ResponsiveDialog and ResponsiveConfirmDialog block swipe while closing is disabled", (frame.match(/dismissDisabled=\{closeDisabled\}/g) || []).length === 1 && read("components/ui/responsive-confirm-dialog.tsx").includes("dismissDisabled={closeDisabled}")],
   ["tray heights use dvh, never vh, so they fit the iOS visible viewport", filesMatching(/\[[^\]\s]*\b\d+vh\b[^\]\s]*\]/).length === 0],
+  ["every tray's × is the shared TrayCloseButton", filesMatching(/<DialogClose\b/).join() === frameFile],
+  ["ResponsiveDialog, ResponsiveConfirmDialog, the transaction editor and the context picker share TrayHeader", ["components/ui/responsive-confirm-dialog.tsx", "components/budget/transaction-editor-form.tsx", "components/budget/context-picker-sheet.tsx"].every((file) => sources[file].includes("<TrayHeader")) && /export function ResponsiveDialog\([\s\S]*<TrayHeader/.test(frame)],
+  ["the detail tray keeps × on the right like every other tray", detailSheet.includes('<TrayCloseButton disabled={isDeleting} className="absolute -right-2.5')],
+  ["tray titles are in sentence case (names like Vault, Quick Unlock and the categories aside)", sources["components/budget/transaction-editor-form.tsx"].includes('isEditMode ? "Edit transaction" : "New transaction"') && files.flatMap((file) => [...sources[file].matchAll(/\btitle=\{?"([^"]+)"/g)].map((match) => match[1])).every((title) => title.split(" ").slice(1).every((word) => !/^[A-Z][a-z]/.test(word) || ["Vault", "Quick", "Unlock", "Needs", "Wants", "Savings"].includes(word.replace(/\W+$/, ""))))],
   ["deleting a transaction confirms inside the detail sheet", detailSheet.includes("setConfirmingDeleteId(transaction.id)") && detailSheet.includes("Delete transaction") && !detailSheet.includes("AlertDialog")],
 ]
 

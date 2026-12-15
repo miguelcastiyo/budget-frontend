@@ -42,7 +42,7 @@ async function setBudget(page: Page, income: string) {
 
 async function addSavingsTransaction(page: Page, description: string, amount: string, tag: string) {
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
   await editor.getByRole("button", { name: "New tag" }).click()
@@ -229,7 +229,7 @@ test("Logging Savings can put the money in a fund, and editing can take it out",
   // The Fund row appears for Savings only.
   await openOverview(page)
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  let editor = page.getByRole("dialog", { name: "New Transaction" })
+  let editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill("200.00")
   await editor.getByLabel("Description", { exact: true }).fill("Paycheck savings")
   await editor.getByRole("button", { name: "New tag" }).click()
@@ -252,7 +252,7 @@ test("Logging Savings can put the money in a fund, and editing can take it out",
   // The sheet remembers the last fund picked for Savings.
   await openOverview(page)
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  editor = page.getByRole("dialog", { name: "New Transaction" })
+  editor = page.getByRole("dialog", { name: "New transaction" })
   // Rainy day was filed under Savings, so picking it again brings Savings, and the fund last picked.
   await editor.getByRole("radiogroup", { name: "Choose a tag" }).getByRole("radio", { name: "Rainy day" }).click()
   await expect(editor.getByText("Counts as Savings")).toBeVisible()

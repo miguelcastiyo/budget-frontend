@@ -20,7 +20,7 @@ async function toSettings(page: Page) {
 /** Adds a Wants purchase split in half, the rest owed to you. */
 async function addSplit(page: Page, description: string, paid: string, tag: string, context: string | null, check?: (editor: ReturnType<Page["getByRole"]>) => Promise<void>) {
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(paid)
   await editor.getByLabel("Description", { exact: true }).fill(description)
   await editor.getByRole("button", { name: "New tag" }).click()

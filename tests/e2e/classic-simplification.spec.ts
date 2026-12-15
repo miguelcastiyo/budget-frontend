@@ -22,7 +22,7 @@ test("Classic Home and editor stay clear and usable at narrow mobile sizes", asy
   await page.setViewportSize({ width: 300, height: 520 })
   await page.getByRole("button", { name: "Add Transaction" }).click()
   const dialog = page.getByRole("dialog")
-  await expect(dialog.getByRole("heading", { name: "New Transaction" })).toBeVisible()
+  await expect(dialog.getByRole("heading", { name: "New transaction" })).toBeVisible()
   await expect(dialog.locator('input[name="transaction_amount"]')).toHaveAttribute("inputmode", "numeric")
   expect(await dialog.evaluate(element => element.getBoundingClientRect().right <= window.innerWidth + 1)).toBe(true)
   // At this size the save buttons still sit inside the screen.
@@ -46,7 +46,7 @@ test("Classic Review and Settings use one clear heading hierarchy", async ({ pag
   await expect(page.getByText("Capture now, organize later")).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Capture", exact: true })).toHaveCount(0)
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  const capture = page.getByRole("dialog", { name: "New Transaction" })
+  const capture = page.getByRole("dialog", { name: "New transaction" })
   await expect(page.getByText("Enter an amount, a description, or both.")).toHaveCount(0)
   await capture.getByLabel("Amount", { exact: true }).fill("5.00")
   await capture.getByRole("button", { name: "Save to Review for later" }).click()

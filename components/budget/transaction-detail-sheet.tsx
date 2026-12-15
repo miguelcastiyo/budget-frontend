@@ -2,13 +2,13 @@
 
 import { useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { DialogClose, DialogTitle } from "@/components/ui/dialog"
-import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
+import { DialogTitle } from "@/components/ui/dialog"
+import { ResponsiveDialogFrame, ResponsiveDialogHandle, TrayCloseButton } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { formatCurrency, formatCategory, getCategoryColorClass } from "@/lib/formatters"
 import { getTagIcon } from "@/lib/tag-icons"
 import type { Card, Tag, Transaction } from "@/lib/domain/financial/app-types"
-import { ChevronRight, HandCoins, Pencil, PiggyBank, Trash2, X } from "lucide-react"
+import { ChevronRight, HandCoins, Pencil, PiggyBank, Trash2 } from "lucide-react"
 import { SplitChip, SplitOfLine } from "@/components/budget/split-chip"
 import { waitingText } from "@/lib/domain/financial/split"
 import { getLocalDateKey } from "@/lib/date-filters"
@@ -110,13 +110,8 @@ export function TransactionDetailSheet({
       >
         <ResponsiveDialogHandle className="mt-1 mb-1" />
         <div className="relative pt-1 pb-4 text-center">
-          <DialogClose
-            disabled={isDeleting}
-            className="absolute -left-2 -top-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
-          >
-            <X className="h-5 w-5" />
-            <span className="sr-only">Close</span>
-          </DialogClose>
+          {/* × on the right, where every tray has it. */}
+          <TrayCloseButton disabled={isDeleting} className="absolute -right-2.5 -top-1" />
           <div aria-hidden="true" className={cn("mx-auto mt-2 flex size-12 items-center justify-center rounded-[14px]", getCategoryColorClass(transaction.category))}>
             <TagIcon className="size-6 text-white" />
           </div>

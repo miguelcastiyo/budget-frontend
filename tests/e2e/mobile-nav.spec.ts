@@ -43,5 +43,5 @@ test("the mobile tab bar is docked flush to the bottom edge and never covers the
 
   // Add stays in the middle and opens the transaction sheet.
   await nav.getByRole("button", { name: "Log transaction" }).click()
-  await expect(page.getByRole("dialog", { name: "New Transaction" })).toBeVisible()
+  await expect(page.getByRole("dialog", { name: "New transaction" })).toBeVisible()
 })

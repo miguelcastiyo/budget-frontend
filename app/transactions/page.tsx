@@ -12,7 +12,7 @@ import { ErrorDialog, transactionError, type ErrorDialogState } from "@/componen
 import { Button } from "@/components/ui/button"
 import { mergeTransactionPages, replaceTransaction } from "@/lib/transaction-collection"
 import { ApiError } from "@/lib/api/client"
-import { compareMonthKeys, getCurrentMonthKey, getLocalDateKey, getNextMonthKey, getPreviousMonthKey } from "@/lib/date-filters"
+import { compareMonthKeys, getLocalDateKey } from "@/lib/date-filters"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { useAuth } from "@/components/auth/auth-provider"
 import { readTransactionViewState, writeTransactionViewState } from "@/lib/transaction-view-state"
@@ -26,7 +26,6 @@ import {
   hasActiveFilters,
   loadMoreLabel,
   monthFilters,
-  monthName,
   moreLikeThisLine,
   partRows,
   recurringScheduleLine,
@@ -47,7 +46,8 @@ import type { OwedSummary } from "@/lib/domain/financial/split"
 import { PayFromFundSheet } from "./_components/pay-from-fund-sheet"
 import type { FundDelete } from "@/lib/domain/financial/fund-paid"
 import { ComingUpRow } from "./_components/coming-up-row"
-import { FilterChips, MonthPill, SearchField, SearchScopeToggle } from "./_components/activity-toolbar"
+import { FilterChips, SearchField, SearchScopeToggle } from "./_components/activity-toolbar"
+import { MonthSelector } from "@/components/budget/month-selector"
 import { FilterSheet } from "./_components/filter-sheet"
 import { BulkSheet, SelectActionBar, SelectHeader } from "./_components/select-several"
 import { bulkResultMessage, bulkUpdateInput, runBulk, selectedFundPaid, selectionLine, type BulkAction, type BulkKind } from "@/lib/domain/financial/bulk-edit"
@@ -460,7 +460,7 @@ export default function TransactionsPage() {
   const context = monthContext?.month === month ? monthContext : null
   const isCurrentMonth = month === currentMonth
   const monthWord = shortMonthName(month, today)
-  const showMonthPill = filters.when === "month" && !allTime
+  const showMonthStepper = filters.when === "month" && !allTime
   const remaining = Math.max(totalItems - transactions.length, 0)
   const recurringRule = selectedTransaction?.recurring_expense_id
     ? context?.recurring.find((item) => item.id === selectedTransaction.recurring_expense_id || item.series_id === selectedTransaction.recurring_expense_id)
@@ -492,13 +492,8 @@ export default function TransactionsPage() {
             <button type="button" onClick={() => { setSearchQuery(""); setDebouncedSearchQuery("") }} className="h-11 cursor-pointer px-1 text-[15px] font-semibold">Done</button>
           ) : (
             <div className="-mr-2 flex items-center gap-1">
-              {showMonthPill ? (
-                <MonthPill
-                  label={monthName(month).replace(/^(\w{3})\w*/, "$1")}
-                  onPrevious={() => changeMonth(getPreviousMonthKey(month))}
-                  onNext={() => changeMonth(getNextMonthKey(month))}
-                  canGoNext={compareMonthKeys(getNextMonthKey(month), getCurrentMonthKey()) <= 0}
-                />
+              {showMonthStepper ? (
+                <MonthSelector currentMonth={month} onChange={changeMonth} size="inline" labelTestId="activity-month" />
               ) : (
                 <span className="text-sm font-semibold text-muted-foreground">{whenLabel(filters.when, month, filters.custom, today)}</span>
               )}

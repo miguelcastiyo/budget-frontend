@@ -210,9 +210,9 @@ export default function BudgetSettingsPage() {
               <ChevronLeft className="size-5" aria-hidden="true" />Settings
             </Button>
           </Link>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">Budget</h1>
-            <MonthSelector currentMonth={selectedMonth} onChange={handleSelectedMonthChange} maxMonth={lastMonth} />
+            <MonthSelector currentMonth={selectedMonth} onChange={handleSelectedMonthChange} maxMonth={lastMonth} size="inline" as="h2" />
           </div>
         </div>
 

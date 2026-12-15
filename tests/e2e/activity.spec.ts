@@ -15,7 +15,7 @@ async function reopenActivity(page: Page) {
 
 async function addTransaction(page: Page, description: string, amount: string, tag: string, category: "Needs" | "Wants" = "Needs") {
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
   await editor.getByRole("button", { name: "New tag" }).click()

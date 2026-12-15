@@ -19,7 +19,7 @@ async function setBudget(page: Page, income: string) {
 
 async function addNeedsTransaction(page: Page, description: string, amount: string) {
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
   await editor.getByRole("button", { name: "New tag" }).click()
@@ -59,7 +59,7 @@ test("the current month shows what is left, the daily amount, pace and the To do
 
   await page.getByRole("link", { name: /Review/ }).filter({ visible: true }).first().click()
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  const capture = page.getByRole("dialog", { name: "New Transaction" })
+  const capture = page.getByRole("dialog", { name: "New transaction" })
   await capture.getByLabel("Amount", { exact: true }).fill("5.00")
   await capture.getByRole("button", { name: "Save to Review for later" }).click()
   await expect(capture).toHaveCount(0)
@@ -180,7 +180,7 @@ test("a closed month that changes afterwards asks for a review, and keeping it c
   // The December charge turns out to be $40 more, corrected in January after the month was closed.
   await page.getByRole("main").getByRole("button", { name: /Market/ }).first().click()
   await page.getByRole("dialog").getByRole("button", { name: "Edit" }).click()
-  const editor = page.getByRole("dialog", { name: "Edit Transaction" })
+  const editor = page.getByRole("dialog", { name: "Edit transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill("140.00")
   await editor.getByRole("button", { name: /Save changes/i }).click()
   await expect(editor).toHaveCount(0)
@@ -271,12 +271,12 @@ test("a transaction in Recent opens the same detail tray as Activity: edit, more
   await row.click()
   let tray = page.getByRole("dialog", { name: "Market" })
   await expect(tray).toContainText("Groceries")
-  await expect(page.getByRole("dialog", { name: "Edit Transaction" })).toHaveCount(0)
+  await expect(page.getByRole("dialog", { name: "Edit transaction" })).toHaveCount(0)
   await expect(tray.getByRole("button", { name: /More like this/ })).toContainText("Groceries · 1 this month · $100.00")
 
   // Edit goes on to the shared editor, and Overview shows the change.
   await tray.getByRole("button", { name: "Edit" }).click()
-  const editor = page.getByRole("dialog", { name: "Edit Transaction" })
+  const editor = page.getByRole("dialog", { name: "Edit transaction" })
   await editor.getByLabel("Description", { exact: true }).fill("Farmers market")
   await editor.getByRole("button", { name: /Save changes/i }).click()
   await expect(editor).toHaveCount(0)

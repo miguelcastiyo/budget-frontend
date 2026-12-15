@@ -230,7 +230,7 @@ async function addTransactionOn(page: Page, when: string, description: string, a
   await openSettings(page)
   await openOverview(page)
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
   const existing = editor.getByRole("radio", { name: tag, exact: true }).or(editor.getByRole("button", { name: tag, exact: true }))

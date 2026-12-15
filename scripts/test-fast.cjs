@@ -38,6 +38,7 @@ const checks = [
   ["Transaction sheet helpers", "test:log-sheet"],
   ["Responsive trays", "test:responsive-trays"],
   ["Mobile nav", "test:mobile-nav"],
+  ["Month stepper", "test:month-stepper"],
   ["Tags, contexts and cards", "test:taxonomy"],
   ["Browser test areas", "test:e2e-areas"],
   ["Compatibility audit", "test:compatibility-audit"],

@@ -98,6 +98,72 @@ export function ResponsiveDialogHandle({ className }: { className?: string }) {
   return <div data-swipe-handle="true" className={cn(mobileDrawerHandleClassName, "sm:hidden", className)} aria-hidden="true" />
 }
 
+/**
+ * The close button every tray uses: on the right, in line with the title. A 44px target with an 18px ×.
+ */
+export function TrayCloseButton({ disabled = false, className }: { disabled?: boolean; className?: string }) {
+  return (
+    <DialogClose
+      disabled={disabled}
+      className={cn(
+        "inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+        className
+      )}
+    >
+      <X className="size-[18px]" aria-hidden="true" />
+      <span className="sr-only">Close</span>
+    </DialogClose>
+  )
+}
+
+/**
+ * The one tray header: the drag handle, then the title on the left (a description under it), and × on the
+ * right in line with the title. `leading` puts a back button before the title for a tray opened from
+ * another tray; `accessory` goes under the title row (a step indicator, for example).
+ */
+export function TrayHeader({
+  title,
+  description,
+  leading,
+  accessory,
+  showClose = true,
+  closeDisabled = false,
+  className,
+}: {
+  title: ReactNode
+  description?: ReactNode
+  leading?: ReactNode
+  accessory?: ReactNode
+  showClose?: boolean
+  closeDisabled?: boolean
+  className?: string
+}) {
+  return (
+    <DialogHeader
+      data-tray-header="true"
+      className={cn(
+        "shrink-0 gap-0 border-b border-border/50 bg-background/95 px-4 pb-3 pt-2 text-left backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6 sm:py-4 sm:text-left",
+        className
+      )}
+    >
+      <ResponsiveDialogHandle className="mb-2" />
+      <div className="flex min-h-11 min-w-0 items-center gap-1">
+        {leading}
+        <div className="min-w-0 flex-1 py-1">
+          <DialogTitle className="truncate text-lg font-semibold leading-6"><AmountText>{title}</AmountText></DialogTitle>
+          {description && (
+            <DialogDescription className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground sm:text-sm">
+              <AmountText>{description}</AmountText>
+            </DialogDescription>
+          )}
+        </div>
+        {showClose && <TrayCloseButton disabled={closeDisabled} className="-mr-2.5 self-start" />}
+      </div>
+      {accessory && <div className="mt-3">{accessory}</div>}
+    </DialogHeader>
+  )
+}
+
 export function ResponsiveDialog({
   open,
   onOpenChange,
@@ -137,40 +203,14 @@ export function ResponsiveDialog({
         contentClassName
       )}
     >
-      <DialogHeader
-        className={cn(
-          "relative shrink-0 border-b border-border/50 bg-background/95 px-4 pb-3 pt-2 text-left backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6 sm:py-4",
-          headerClassName
-        )}
-      >
-        <ResponsiveDialogHandle className="mb-3" />
-        <div
-          className={cn(
-            "grid gap-3",
-            headerAccessory && "md:grid-cols-[minmax(0,1fr)_auto] md:items-center",
-            showCloseButton && "pr-12 sm:pr-14"
-          )}
-        >
-          <div className="min-w-0">
-            <DialogTitle className="truncate text-lg font-semibold sm:text-xl"><AmountText>{title}</AmountText></DialogTitle>
-            {description && (
-              <DialogDescription className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-                <AmountText>{description}</AmountText>
-              </DialogDescription>
-            )}
-          </div>
-          {headerAccessory}
-        </div>
-        {showCloseButton && (
-          <DialogClose
-            disabled={closeDisabled}
-            className="absolute right-4 top-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 sm:right-6 sm:top-4"
-          >
-            <X className="h-4 w-4" />
-            <span className="sr-only">Close</span>
-          </DialogClose>
-        )}
-      </DialogHeader>
+      <TrayHeader
+        title={title}
+        description={description}
+        accessory={headerAccessory}
+        showClose={showCloseButton}
+        closeDisabled={closeDisabled}
+        className={headerClassName}
+      />
 
       <div
         ref={scrollRef}

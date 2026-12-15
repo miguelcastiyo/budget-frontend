@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, Check, Plus, Search } from "lucide-react"
-import { DialogTitle } from "@/components/ui/dialog"
-import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
+import { ResponsiveDialogFrame, TrayHeader } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -130,15 +129,16 @@ export function ContextPickerSheet({
         contentClassName
       )}
     >
-      <div className="shrink-0 border-b border-border/50 bg-background/95 px-4 pb-3 pt-2 backdrop-blur sm:px-5 sm:py-4">
-        <ResponsiveDialogHandle className="mb-3" />
-        <div className="flex items-center gap-3">
-          <Button type="button" variant="ghost" size="icon" className="-ml-2 rounded-full" aria-label={mode === "create" ? "Back to context picker" : "Back to transaction"} onClick={handleBack}>
-            <ArrowLeft className="h-5 w-5" />
+      <TrayHeader
+        title={mode === "create" ? "New context" : "Context"}
+        showClose={false}
+        className="sm:px-5"
+        leading={
+          <Button type="button" variant="ghost" size="icon" className="-ml-2.5 size-11 shrink-0 rounded-full" aria-label={mode === "create" ? "Back to context picker" : "Back to transaction"} onClick={handleBack}>
+            <ArrowLeft className="size-5" aria-hidden="true" />
           </Button>
-          <DialogTitle className="flex-1 text-lg font-semibold">{mode === "create" ? "New context" : "Context"}</DialogTitle>
-        </div>
-      </div>
+        }
+      />
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 sm:py-5">
         {mode === "create" ? (

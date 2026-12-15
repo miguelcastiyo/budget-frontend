@@ -131,7 +131,7 @@ test("Quick Capture and Review persist, skip, finalize, and undo", async ({ page
   await page.locator("header").getByRole("link", { name: /Review/ }).click()
   if (process.env.PENDING_UI_TEST_ROLLBACK !== "1") {
     await page.getByRole("link", { name: "Full transaction entry" }).click()
-    await expect(page.getByRole("heading", { name: "New Transaction" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "New transaction" })).toBeVisible()
     await page.keyboard.press("Escape")
     await page.locator("header").getByRole("link", { name: /Review/ }).click()
   }

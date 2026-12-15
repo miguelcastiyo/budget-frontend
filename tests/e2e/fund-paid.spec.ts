@@ -20,7 +20,7 @@ async function toSettings(page: Page) {
 
 async function addPurchase(page: Page, description: string, amount: string, tag: string, context: string | null, category: "Needs" | "Wants" = "Wants") {
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
   await editor.getByRole("button", { name: "New tag" }).click()

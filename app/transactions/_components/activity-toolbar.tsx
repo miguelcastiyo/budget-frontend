@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, SquareCheck, X } from "lucide-react"
+import { Search, SlidersHorizontal, SquareCheck, X } from "lucide-react"
 import { CATEGORIES, CATEGORY_LABELS, type FilterChip } from "@/lib/domain/financial/activity"
 import type { Category } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
@@ -11,18 +11,6 @@ const chipClass = (on: boolean) => cn(
   "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors",
   on ? "bg-foreground text-background" : "border border-border bg-card text-foreground hover:bg-accent",
 )
-
-/** Steps through months; the forward arrow stops at this month. */
-export function MonthPill({ label, onPrevious, onNext, canGoNext }: { label: string; onPrevious: () => void; onNext: () => void; canGoNext: boolean }) {
-  const arrow = "flex size-9 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-accent disabled:cursor-default disabled:text-muted-foreground/50 disabled:hover:bg-transparent"
-  return (
-    <div className="flex items-center gap-0.5 rounded-full border border-border/70 bg-card p-1">
-      <button type="button" className={arrow} onClick={onPrevious} aria-label="Previous month"><ChevronLeft className="size-[18px]" aria-hidden="true" /></button>
-      <span className="min-w-[86px] text-center text-sm font-semibold" data-testid="activity-month">{label}</span>
-      <button type="button" className={arrow} onClick={onNext} disabled={!canGoNext} aria-label="Next month"><ChevronRight className="size-[18px]" aria-hidden="true" /></button>
-    </div>
-  )
-}
 
 /** Search, and beside it the way into selecting several. */
 export function SearchField({ value, onChange, onSelectMany }: { value: string; onChange: (value: string) => void; onSelectMany?: () => void }) {

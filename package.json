@@ -45,6 +45,7 @@
     "test:budget-plan": "node scripts/test-budget-plan.cjs",
     "test:activity": "node scripts/test-activity.cjs",
     "test:mobile-nav": "node scripts/test-mobile-nav.cjs",
+    "test:month-stepper": "node scripts/test-month-stepper.cjs",
     "test:taxonomy": "node scripts/test-taxonomy.cjs",
     "test:pending-rollout": "node scripts/test-pending-rollout.cjs",
     "test:review-swipe": "node scripts/test-review-swipe.cjs",

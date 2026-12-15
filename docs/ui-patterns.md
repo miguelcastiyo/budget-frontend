@@ -19,10 +19,25 @@ Put a `ResponsiveDialogHandle` at the top of the tray so it can be dragged; tapp
 Prefer `ResponsiveDialog` or `ResponsiveConfirmDialog`, which are built on the frame. Use the frame directly only when the header/body/footer layout does not fit:
 
 - the New/Edit Transaction editor, which follows the iOS keyboard with its own height and offset
-- the transaction context picker, which has a back button in place of a close button
+- the transaction context picker, which has a back button (`TrayHeader`'s `leading`) in place of a close button
 - the Activity transaction detail tray, which has a custom header
 
 Screens never render `DialogContent`, `SheetContent` or `AlertDialogContent` themselves; the global error dialog is the only exception. `npm run test:responsive-trays` enforces this, along with the shared swipe and handle wiring and `dvh` sizing.
+
+## Tray Header
+
+Every tray has the same header, `TrayHeader` in `components/ui/responsive-dialog.tsx`: the drag handle, then the title on the left with an optional description under it, and × (`TrayCloseButton`, a 44px target) on the right, in line with the title. `ResponsiveDialog`, `ResponsiveConfirmDialog`, the transaction editor and the context picker all render it. A tray opened from another tray puts a back button before the title (`leading`) instead of ×. The transaction detail tray keeps its centred icon, name and amount, with the same × at the top right.
+
+Tray titles are in sentence case ("New transaction", "Edit budget", "Create fund"). Names keep their capitals: Vault, Quick Unlock, and the categories Needs, Wants and Savings. `npm run test:responsive-trays` checks that × only comes from `TrayCloseButton`, that these trays use `TrayHeader`, and the title casing.
+
+## Month Stepper
+
+Every screen that steps through months uses `PeriodStepper` (`components/budget/month-selector.tsx`), usually through `MonthSelector`: ‹ label › with bare 44px arrows, the label in a fixed width so the arrows never move, and the forward arrow off past the last month.
+
+- `size="page"` (Overview, Insights): centred at the top of the screen, the full label ("December 2026"), as the page's heading, with the hide-amounts eye on the right.
+- `size="inline"` (Activity, Settings -> Budget): beside the page title, the short label ("Dec 2026").
+
+Insights passes its own label and unit for 3M, 6M and Year ("Previous period", "Next year"). The month pickers inside forms (a fund's target month, a recurring end month) are pop-up month grids, not steppers. `npm run test:month-stepper` checks that each of the four screens uses the shared stepper.
 
 ## Responsive Dialog / Tray
 

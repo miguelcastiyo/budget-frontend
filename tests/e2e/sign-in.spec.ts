@@ -50,7 +50,7 @@ test("after signing in, the account's sign-in methods are known without a reload
   await expect(page).toHaveURL(/\/settings\/vault$/)
   await openSettings(page)
   await page.getByRole("button", { name: /Tester/ }).filter({ visible: true }).first().click()
-  const profile = page.getByRole("dialog", { name: "Edit Profile" })
+  const profile = page.getByRole("dialog", { name: "Edit profile" })
   await expect(profile.getByText("Sign-in methods")).toBeVisible()
   await expect(profile.getByText("Password", { exact: true })).toBeVisible()
   await expect(profile.getByRole("button", { name: "Add password" })).toHaveCount(0)

@@ -1,7 +1,7 @@
 "use client"
 
-import { ChevronLeft, ChevronRight } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { PeriodStepper } from "@/components/budget/month-selector"
+import { HideAmountsButton } from "@/components/privacy/amount"
 import { cn } from "@/lib/utils"
 import {
   canStepInsightsPeriodForward,
@@ -19,19 +19,17 @@ export function InsightsPeriodPicker({ period, today, onChange }: { period: Insi
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-center gap-2">
-        <Button variant="ghost" size="icon" className="size-11 rounded-full" onClick={() => onChange(stepInsightsPeriod(period, -1))}>
-          <ChevronLeft className="size-5" aria-hidden="true" />
-          <span className="sr-only">Previous {unit}</span>
-        </Button>
-        <h1 className="min-w-[190px] text-center text-lg font-semibold">
-          <span className="sr-only">Insights, </span>
-          {insightsPeriodLabel(period)}
-        </h1>
-        <Button variant="ghost" size="icon" className="size-11 rounded-full" disabled={!canGoForward} onClick={() => onChange(stepInsightsPeriod(period, 1))}>
-          <ChevronRight className="size-5" aria-hidden="true" />
-          <span className="sr-only">Next {unit}</span>
-        </Button>
+      {/* The same stepper and row as Overview: the period centred, the eye on the right. */}
+      <div className="relative">
+        <PeriodStepper
+          label={<><span className="sr-only">Insights, </span>{insightsPeriodLabel(period)}</>}
+          onPrevious={() => onChange(stepInsightsPeriod(period, -1))}
+          onNext={() => onChange(stepInsightsPeriod(period, 1))}
+          canGoNext={canGoForward}
+          unit={unit}
+          as="h1"
+        />
+        <HideAmountsButton className="absolute top-1/2 right-0 -mr-2 -translate-y-1/2" />
       </div>
       <div role="tablist" aria-label="Period length" className="grid h-9 grid-cols-4 rounded-full bg-muted p-[3px]">
         {insightsPeriodKinds.map(({ kind, label }) => {

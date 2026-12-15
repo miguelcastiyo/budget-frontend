@@ -240,7 +240,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
     <ResponsiveDialog
       open={open}
       onOpenChange={handleOpenChange}
-      title="Edit Profile"
+      title="Edit profile"
       description="Update your account details and sign-in options."
       mobileSize="compact"
       desktopClassName="sm:w-[min(calc(100dvw-2rem),34rem)] sm:max-w-[34rem]"

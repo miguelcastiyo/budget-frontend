@@ -9,7 +9,7 @@ test("one form: with no tag picked, Save to Review for later captures what was t
   const nav = page.getByRole("navigation", { name: "Primary", exact: true })
   await nav.getByRole("link", { name: "Overview" }).click()
   await nav.getByRole("button", { name: "Log transaction" }).click()
-  const dialog = page.getByRole("dialog", { name: "New Transaction" })
+  const dialog = page.getByRole("dialog", { name: "New transaction" })
   await expect(dialog).toBeVisible()
   // No mode switch any more.
   await expect(dialog.getByRole("button", { name: "Quick Add" })).toHaveCount(0)
@@ -46,7 +46,7 @@ test("Save to Review for later is not offered while capturing is off", async ({ 
   await page.setViewportSize({ width: 375, height: 667 })
   await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("link", { name: "Overview" }).click()
   await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Log transaction" }).click()
-  const dialog = page.getByRole("dialog", { name: "New Transaction" })
+  const dialog = page.getByRole("dialog", { name: "New transaction" })
   await expect(dialog).toBeVisible()
   await dialog.getByLabel("Amount", { exact: true }).fill("12.50")
   await expect(dialog.getByRole("button", { name: "Enter amount" }).or(dialog.getByRole("button", { name: "Add description" }))).toBeVisible()
