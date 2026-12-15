@@ -25,7 +25,7 @@ async function addNeedsTransaction(page: Page, description: string, amount: stri
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill("Groceries")
   await editor.getByRole("button", { name: "Add tag" }).click()
-  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await editor.getByRole("button", { name: /^Add · / }).click()
   await expect(editor).toHaveCount(0)
 }
 
@@ -59,10 +59,9 @@ test("the current month shows what is left, the daily amount, pace and the To do
 
   await page.getByRole("link", { name: /Review/ }).filter({ visible: true }).first().click()
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  await page.getByRole("dialog").getByRole("button", { name: "Quick Add" }).click()
-  const capture = page.getByRole("form", { name: "Quick Add" })
+  const capture = page.getByRole("dialog", { name: "New Transaction" })
   await capture.getByLabel("Amount", { exact: true }).fill("5.00")
-  await capture.getByRole("button", { name: "Save to Review" }).click()
+  await capture.getByRole("button", { name: "Save to Review for later" }).click()
   await expect(capture).toHaveCount(0)
   await openOverview(page)
   const todo = page.getByRole("region", { name: "To do" })

@@ -16,24 +16,24 @@ async function addTransaction(page: Page, description: string, amount: string, t
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill(tag)
   await editor.getByRole("button", { name: "Add tag" }).click()
-  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await editor.getByRole("button", { name: /^Add · / }).click()
   await expect(editor).toHaveCount(0)
 }
 
-/** Captures through Add; the sheet remembers Quick Add after the first switch. */
+/** Captures through Add: with no tag picked, "Save to Review for later" saves what was typed. */
 async function capture(page: Page, amount: string, description: string, date?: string) {
   await page.getByRole("button", { name: /^(Add Transaction|Log transaction)$/ }).filter({ visible: true }).first().click()
-  const quick = page.getByRole("form", { name: "Quick Add" })
-  const switchToQuick = page.getByRole("dialog").getByRole("button", { name: "Quick Add" })
-  await expect(quick.or(switchToQuick)).toBeVisible()
-  if (await switchToQuick.isVisible()) await switchToQuick.click()
-  await expect(quick).toBeVisible()
-  if (amount) await quick.getByLabel("Amount", { exact: true }).fill(amount)
-  await quick.getByLabel("Description").fill(description)
-  if (date) await quick.getByLabel("Date").fill(date)
-  await expect(quick.getByLabel("Description")).toHaveValue(description)
-  await quick.getByRole("button", { name: "Save to Review" }).click()
-  await expect(quick).toHaveCount(0)
+  const editor = page.getByRole("dialog", { name: "New Transaction" })
+  await expect(editor).toBeVisible()
+  if (amount) await editor.getByLabel("Amount", { exact: true }).fill(amount)
+  await editor.getByLabel("Description", { exact: true }).fill(description)
+  if (date) {
+    await editor.getByRole("button", { name: /^Date/ }).click()
+    await editor.getByLabel("Pick a date").fill(date)
+  }
+  await expect(editor.getByLabel("Description", { exact: true })).toHaveValue(description)
+  await editor.getByRole("button", { name: "Save to Review for later" }).click()
+  await expect(editor).toHaveCount(0)
 }
 
 /** Drags the card sideways from its top line, where no field or chip starts the gesture. */

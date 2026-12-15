@@ -1,7 +1,7 @@
 # UI Patterns
 
 Status: Current  
-Last reviewed: 2026-12-10
+Last reviewed: 2026-12-14
 
 This document tracks shared frontend patterns that should be reused before adding page-specific UI plumbing.
 
@@ -64,25 +64,35 @@ A page grid that turns into columns at a breakpoint (`lg:grid-cols-2`) also need
 `components/budget/transaction-sheet-provider.tsx` owns the app's only New Transaction sheet and only Edit Transaction sheet. It is mounted once in `app/layout.tsx`, inside `EncryptedVaultBoundary`, so every screen shares them:
 
 - `useTransactionSheet().openCreate()` opens New Transaction over the current screen. The bottom-nav Log button, the desktop `FloatingAddButton` and empty states all use it; none of them navigate.
-- The create sheet opens on the mode the person last picked with its **Quick Add** / **Full Entry** switch. Only that choice is stored, in `localStorage` (`budget.add-sheet-mode`, see `lib/add-sheet-mode.ts`); with capturing off it always opens on Full Entry. Each open starts without the last visit's messages ("Saved to Review." or an error), unless a Quick Add save is still uncertain and must be retried or synced first.
+- New Transaction is one form. With capturing on, a new transaction with no tag picked yet and something typed also offers **Save to Review for later**, which saves the amount, description and date as a capture (the former Quick Add). Each open starts without the last visit's messages, unless a capture save is still uncertain and must be retried or synced first.
+- After a save the sheet closes and a bar above the nav says what happened: "Added Blue Bottle · $12.50" with **Undo** for six seconds, or "Saved to Review" (`transaction-added-snackbar.tsx`). Undo deletes the purchase (a fund that paid gets its money back) and the screens refresh. A save that also started a recurring rule has no Undo. On Activity the new row is tinted for a moment (`useRecentlyAddedTransactionId`).
 - `useTransactionSheet().openEdit(transaction, onUpdated)` opens the editor for an existing transaction and calls `onUpdated` after a successful save.
 - `useTransactionCreated(callback)` lets a screen refresh after a transaction is created from anywhere. Overview, Activity and Insights use it.
 - Because the create sheet stays mounted, a typed draft survives dismissing the sheet and moving between screens. It clears after saving, and when the Vault locks.
 - With a locked Vault, `openCreate()` goes to `/transactions?add=1`, which shows the unlock screen. `?add=1` on any screen opens the sheet once the Vault is unlocked, then the parameter is removed from the URL.
 
-### Full Entry flow
+### The form
 
-The create form moves the person from field to field, so the keyboard never strands them:
+From the top, the way a Letterboxd log reads: what it cost, what it was, how you file it, then a short list of facts you tap to change.
 
-- Amount has focus when the sheet opens, on phones too. The iOS number pad has no Return key, so moving on from Amount is a tap on Description.
+1. **Amount**, large, with focus when the sheet opens, on phones too.
+2. **Description** ("What was it?"). Typing two letters shows up to three matches from before, floating over the form so nothing moves, each with what it fills in and how often you used it ("Rides · Wants · Amex Gold · 23 times"). The first one's rest shows as grey text in the field.
+3. **Log again** (new transactions): what you log most often in the last 60 days, as chips. One tap fills the description, tag, category, card and split, and moves to Amount if it is empty. Bills a recurring rule logs are left out. It goes at the first letter typed in Description, never on a tap elsewhere, so nothing moves under a tap.
+4. **Tag**: the five tags you use most, plus the one picked, then **More**, which opens **Choose tag**: every tag, most used first, with search, each tag's usual category, and New tag. **New tag** on the Tag row creates one in place.
+5. **Counts as Wants · Change** (once a tag is picked, and when editing). Picking a tag sets its usual category: the most common one among its last ten uses (`tagCategoriesFromState`). **Change** picks one by hand, and a category picked by hand stays when the tag changes. A tag never used keeps the category as it is. Savings adds the Fund row.
+6. **Details**, rows that show their value and open in place: **Date** (Today, Yesterday, or Pick a date, the phone's own date picker), **Card** (the cards, favourite starred, No card, New card), **Split** (a switch; on, it shows Your share and The rest), **Repeat monthly** (a switch, with the schedule), **Context** (opens the context picker; × removes it) and **Note**.
+
+Moving through it:
+
+- The iOS number pad has no Return key, so moving on from Amount is a tap on Description (or on a Log again chip).
 - On Description, the keyboard key says **Next** until amount, description and tag are filled in, then **Done**.
-  - Next accepts the grey completion and its previous setup (tag, category, card).
+  - Next takes the first match (the grey completion) with its setup.
   - It then closes the keyboard and scrolls the Tag row into view with a short highlight. If Amount is still empty, applying a setup focuses Amount instead.
   - Done saves, under the same rule as the save button: not while a save is running, while tags load, with an invalid repeat schedule, or (editing) with nothing changed. Every way of saving goes through one guard, so pressing Enter twice saves once.
-- The "Use previous setup" suggestion has a fixed-height slot while Description has focus, so nothing below moves as suggestions come and go.
-- While the phone keyboard is up and another field has focus, the amount shrinks to one line (`AmountInput` `compact`) to leave room for Description and the suggestion. The keyboard counts as up when the visual viewport is more than 120px shorter than the window.
-- **Split it** under More details (`split-field.tsx`) turns the amount into **Amount you paid** and adds Your share and The rest; the save button stays off while Other amount is more than what you paid. See `docs/transactions.md`.
-- The save button names the first empty required field ("Enter amount", "Add description", "Choose tag", from `missingField` in `transaction-editor-types.ts`). Tapping it takes the person there instead of doing nothing.
+- While the phone keyboard is up and another field has focus, the amount shrinks to one line (`AmountInput` `compact`) to leave room for Description and its matches. The keyboard counts as up when the visual viewport is more than 120px shorter than the window.
+- **Split** turns the amount into **Amount you paid** and adds Your share and The rest; the save button stays off while Other amount is more than what you paid. See `docs/transactions.md`.
+- The save button names the first empty required field ("Enter amount", "Add description", "Choose tag", from `missingField` in `transaction-editor-types.ts`); tapping it takes the person there. Once everything is in, it says what will be added: "Add · $12.50", or "Add · $6.25 your share" for a split. Editing says "Save Changes".
+- Log again, the tag order and each tag's usual category come with the sheet's references (`getTransactionReferences`: `recentSetups`, `tagsByUse`, `tagCategories`), worked out from your own records in the browser. `npm run test:log-sheet` checks them, the button's words and the Date row's words.
 
 Pages must not render `TransactionEditorForm` themselves; `npm run test:shared-transaction-sheet` enforces this.
 

@@ -20,7 +20,7 @@ async function newTag(editor: ReturnType<Page["getByRole"]>, tag: string) {
 }
 
 async function save(editor: ReturnType<Page["getByRole"]>) {
-  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await editor.getByRole("button", { name: /^Add · / }).click()
   await expect(editor).toHaveCount(0)
 }
 
@@ -142,9 +142,9 @@ test("contexts and cards: totals and dates, removal can clear, and the default i
   await openActivity(page)
   const editor = await openEditor(page, "Ramen", "18.40")
   await newTag(editor, "Dining")
-  await editor.getByRole("button", { name: /More details/ }).click()
-  await editor.getByRole("button", { name: "Choose a context for this transaction" }).click()
+  await editor.getByRole("button", { name: /^Context/ }).click()
   await page.getByRole("dialog", { name: "Context" }).getByRole("button", { name: /Japan trip/ }).click()
+  await editor.getByRole("button", { name: /^Card/ }).click()
   await editor.getByRole("button", { name: "New card" }).click()
   await editor.getByPlaceholder("Card name").fill("Amex")
   await editor.getByRole("button", { name: "Add card" }).click()

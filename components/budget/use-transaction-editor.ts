@@ -38,7 +38,6 @@ export function useTransactionEditor({
   const [newCardName, setNewCardName] = useState("")
   const [contextId, setContextId] = useState("")
   const [contextPickerOpen, setContextPickerOpen] = useState(false)
-  const [showMoreDetails, setShowMoreDetails] = useState(false)
 
   const [isLoadingTaxonomy, setIsLoadingTaxonomy] = useState(false)
   const [isLoadingContexts, setIsLoadingContexts] = useState(false)
@@ -70,7 +69,7 @@ export function useTransactionEditor({
     tags, setTags, quickPickTags, setQuickPickTags, cards, setCards, contexts, setContexts,
     showNewTag, setShowNewTag, newTagName, setNewTagName, newTagIconKey, setNewTagIconKey,
     showNewCard, setShowNewCard, newCardName, setNewCardName, contextId, setContextId,
-    contextPickerOpen, setContextPickerOpen, showMoreDetails, setShowMoreDetails,
+    contextPickerOpen, setContextPickerOpen,
     isLoadingTaxonomy, setIsLoadingTaxonomy, isLoadingContexts, setIsLoadingContexts,
     contextLoadError, setContextLoadError, isSubmitting, setIsSubmitting, suggestions, setSuggestions,
     isCreatingTag, setIsCreatingTag, isCreatingCard, setIsCreatingCard,

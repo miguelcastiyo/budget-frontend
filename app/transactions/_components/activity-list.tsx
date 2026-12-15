@@ -8,6 +8,7 @@ import { dayLabel, groupTotal, monthName, shortDate } from "@/lib/domain/financi
 import type { Transaction, TransactionMark, TransactionSummary } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { Amount } from "@/components/privacy/amount"
+import { useRecentlyAddedTransactionId } from "@/components/budget/transaction-sheet-provider"
 
 const MARK_ICONS: Record<TransactionMark, { icon: typeof Repeat; label: string }> = {
   recurring: { icon: Repeat, label: "Recurring" },
@@ -58,14 +59,17 @@ export interface ListSelection {
 export function ActivityRow({ transaction, withDate = false, onSelect, selection, className }: { transaction: Transaction; withDate?: boolean; onSelect: (transaction: Transaction) => void; selection?: ListSelection; className?: string }) {
   const TagIcon = getTagIcon(transaction.tag.name, transaction.tag.icon_key)
   const checked = selection ? selection.ids.has(transaction.id) : false
+  // Just added from the sheet: tinted for a moment, so you see where it landed.
+  const justAdded = useRecentlyAddedTransactionId() === transaction.id
   return (
     <button
       type="button"
       data-transaction-row="true"
+      data-just-added={justAdded || undefined}
       role={selection ? "checkbox" : undefined}
       aria-checked={selection ? checked : undefined}
       onClick={() => (selection ? selection.onToggle(transaction) : onSelect(transaction))}
-      className={cn("flex min-h-[60px] w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none", checked && "bg-secondary/70", className)}
+      className={cn("flex min-h-[60px] w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none duration-700", checked && "bg-secondary/70", justAdded && "bg-primary/10", className)}
     >
       {selection && (
         <span aria-hidden="true" className={cn("flex size-[22px] shrink-0 items-center justify-center rounded-[7px]", checked ? "bg-primary text-primary-foreground" : "border-2 border-muted-foreground/40")}>

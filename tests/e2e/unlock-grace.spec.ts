@@ -29,7 +29,7 @@ async function addTransaction(page: Page, description: string) {
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill("Coffee")
   await editor.getByRole("button", { name: "Add tag" }).click()
-  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await editor.getByRole("button", { name: /^Add · / }).click()
   await expect(editor).toHaveCount(0)
 }
 

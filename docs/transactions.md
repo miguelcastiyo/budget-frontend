@@ -1,9 +1,9 @@
 # Activity (transactions)
 
 Status: Current
-Last reviewed: 2026-12-13
+Last reviewed: 2026-12-14
 
-`/transactions` (named **Activity** in the nav) lists what was spent, one month at a time, with search, one filter sheet and a detail sheet for each transaction. Adding and editing go through the shared transaction sheet (`useTransactionSheet`); Activity only lists, filters and deletes.
+`/transactions` (named **Activity** in the nav) lists what was spent, one month at a time, with search, one filter sheet and a detail sheet for each transaction. Adding and editing go through the shared transaction sheet (`useTransactionSheet`, see `docs/ui-patterns.md`); Activity only lists, filters and deletes. A transaction just added from the sheet is tinted in the list for a moment.
 
 ## Words
 
@@ -90,7 +90,7 @@ The model, in `lib/domain/financial/split.ts`:
 - Half gives you the odd cent (`halfShareCents`). Your share can't be more than what you paid, and what you paid can't drop below your share plus what already came back.
 - An edit that doesn't send `split` keeps it. Turning Split off clears it.
 
-**Adding one.** The Split field (`components/budget/split-field.tsx`, under More details) has a **Split it** switch, **Your share** (Half · $456.20, or Other amount) and **The rest** (They’ll pay me back, the default, or Already settled), with a line such as "Your $456.20 share counts toward December. $456.20 is owed to you." While split, the amount field reads **Amount you paid**; the sheet sends the share as `amount` and `split: { total, settle }`. A suggestion that was split turns Split on at Half. Editing an old-style split shows the switch on with no share picked until you pick one.
+**Adding one.** The Split row in the sheet's details (a switch named **Split it**; `components/budget/split-field.tsx` holds the rest) has **Your share** (Half · $456.20, or Other amount) and **The rest** (They’ll pay me back, the default, or Already settled), with a line such as "Your $456.20 share counts toward December. $456.20 is owed to you." While split, the amount field reads **Amount you paid**; the sheet sends the share as `amount` and `split: { total, settle }`. A suggestion that was split turns Split on at Half. Editing an old-style split shows the switch on with no share picked until you pick one.
 
 **On screen.** A split row shows the share, "of $912.40" under it, and an amber **Owed $456.20** chip, or a green **Paid back Dec 9** chip once it all came back. In the month view, an **Owed to you** row ("2 splits waiting · oldest 27 days", the total across months) links to the Owed to you page; Overview's To do adds "Owed to you · $X" when anything is owed.
 

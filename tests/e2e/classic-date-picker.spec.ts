@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test"
-import { format } from "date-fns"
+import { format, subDays } from "date-fns"
 import { setupEncryptedFixture } from "./encrypted-fixture"
 
-test("Classic mobile calendar closes after selecting a date without changing the draft", async ({ page }) => {
+test("the Date row opens in place: Today, Yesterday or the phone's own picker, without touching the draft", async ({ page }) => {
   test.setTimeout(90000)
   await setupEncryptedFixture(page, false)
   await page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first().click()
@@ -12,27 +12,26 @@ test("Classic mobile calendar closes after selecting a date without changing the
   const editor = page.getByRole("dialog", { name: "New Transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill("18.25")
   await editor.getByLabel("Description", { exact: true }).fill("Groceries")
-  const dateButton = editor.getByText("Date", { exact: true }).locator("..").getByRole("button").last()
-  const expectedDate = format(new Date(new Date().getFullYear(), new Date().getMonth(), 15), "MMM d, yyyy")
+  const dateRow = editor.getByRole("button", { name: /^Date/ })
+  await expect(dateRow).toContainText("Today")
+  await expect(dateRow).toHaveAttribute("aria-expanded", "false")
 
-  await dateButton.click()
-  const calendar = page.locator('[data-slot="popover-content"]')
-  await expect(calendar).toBeVisible()
-  await calendar.locator(".rdp-day_button").filter({ hasText: /^15$/ }).first().click()
-  await expect(calendar).toHaveCount(0)
-  await expect(dateButton).toContainText(expectedDate)
+  await dateRow.click()
+  await expect(dateRow).toHaveAttribute("aria-expanded", "true")
+  const choices = editor.getByRole("radiogroup", { name: "Date" })
+  await expect(choices.getByRole("radio", { name: "Today" })).toHaveAttribute("aria-checked", "true")
+  await choices.getByRole("radio", { name: "Yesterday" }).click()
+  await expect(dateRow).toContainText("Yesterday")
+
+  // Another day comes from the native date picker; the row names it.
+  const day = subDays(new Date(), 9)
+  await editor.getByLabel("Pick a date").fill(format(day, "yyyy-MM-dd"))
+  await expect(dateRow).toContainText(format(day, "MMM d"))
+  await expect(choices.getByRole("radio", { name: "Yesterday" })).toHaveAttribute("aria-checked", "false")
   await expect(editor.getByLabel("Amount", { exact: true })).toHaveValue("18.25")
   await expect(editor.getByLabel("Description", { exact: true })).toHaveValue("Groceries")
 
-  await dateButton.click()
-  await expect(calendar).toBeVisible()
-  await calendar.locator(".rdp-day_button").filter({ hasText: /^15$/ }).first().click()
-  await expect(calendar).toHaveCount(0)
-  await expect(dateButton).toContainText(expectedDate)
-
-  await dateButton.click()
-  await expect(calendar).toBeVisible()
-  await page.keyboard.press("Escape")
-  await expect(calendar).toHaveCount(0)
-  await expect(dateButton).toContainText(expectedDate)
+  await dateRow.click()
+  await expect(choices).toHaveCount(0)
+  await expect(dateRow).toContainText(format(day, "MMM d"))
 })

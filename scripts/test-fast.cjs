@@ -35,6 +35,7 @@ const checks = [
   ["Unlock grace", "test:unlock-grace"],
   ["Backend proxy", "test:backend-proxy"],
   ["Shared transaction sheet", "test:shared-transaction-sheet"],
+  ["Transaction sheet helpers", "test:log-sheet"],
   ["Responsive trays", "test:responsive-trays"],
   ["Mobile nav", "test:mobile-nav"],
   ["Tags, contexts and cards", "test:taxonomy"],

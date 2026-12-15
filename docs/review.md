@@ -1,15 +1,15 @@
 # Review
 
 Status: Active  
-Last reviewed: 2026-12-11
+Last reviewed: 2026-12-14
 
 ## UX Overview
 
-Review (`/review`) is where captured expenses get filed. A capture is a pending transaction: an amount, a description, or both, saved quickly from Quick Add. Review turns each one into a finalized transaction. It is designed phone-first and shows one card at a time.
+Review (`/review`) is where captured expenses get filed. A capture is a pending transaction: an amount, a description, or both, saved quickly from the Add sheet's **Save to Review for later**. Review turns each one into a finalized transaction. It is designed phone-first and shows one card at a time.
 
 From top to bottom:
 
-1. Title. Captures are made from the shared Add sheet's Quick Add, which the sheet remembers once picked.
+1. Title. Captures are made from the shared Add sheet: with no tag picked, **Save to Review for later** saves the amount, description and date.
 2. Progress ("3 of 7", filed and skipped counts) and the **Stack / List** switch.
 3. Notices: recovery, Review unavailable, errors (with Sync) and confirmations.
 4. The current card, the hint line and the action bar (**Skip** and **Finalize**).
@@ -42,7 +42,7 @@ The list shows every waiting and skipped capture, with what each still needs or 
 
 ### End of a pass
 
-When nothing is left, "All caught up" sums up what was filed this visit by category, lists anything skipped, and links to Overview and Activity. With nothing captured at all, it reads "Nothing to review yet." and points to + and Quick Add.
+When nothing is left, "All caught up" sums up what was filed this visit by category, lists anything skipped, and links to Overview and Activity. With nothing captured at all, it reads "Nothing to review yet." and points to + and Save to Review for later.
 
 ### Ways in
 

@@ -9,18 +9,23 @@ interface TransactionNotesFieldProps {
   value: string
   onChange: (value: string) => void
   error?: string | null
+  /** Inside the sheet's Note row, which already says Note: the label is for screen readers only. */
+  hideLabel?: boolean
+  autoFocus?: boolean
 }
 
 export function TransactionNotesField({
   value,
   onChange,
   error = null,
+  hideLabel = false,
+  autoFocus = false,
 }: TransactionNotesFieldProps) {
   const shouldShowCounter = value.length >= TRANSACTION_NOTES_COUNTER_THRESHOLD
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="transaction-notes" className="text-sm font-medium">
+      <Label htmlFor="transaction-notes" className={cn("text-sm font-medium", hideLabel && "sr-only")}>
         Note
       </Label>
 
@@ -30,6 +35,7 @@ export function TransactionNotesField({
         onChange={(event) => onChange(event.target.value)}
         placeholder="Add a short note..."
         rows={3}
+        autoFocus={autoFocus}
         maxLength={TRANSACTION_NOTES_MAX_LENGTH}
         aria-invalid={error ? "true" : "false"}
         className={cn(

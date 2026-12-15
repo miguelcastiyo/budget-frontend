@@ -23,20 +23,20 @@ async function addSplit(page: Page, description: string, paid: string, tag: stri
   const editor = page.getByRole("dialog", { name: "New Transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(paid)
   await editor.getByLabel("Description", { exact: true }).fill(description)
-  await editor.getByRole("radiogroup", { name: "Category" }).getByRole("radio", { name: "Wants" }).click()
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill(tag)
   await editor.getByRole("button", { name: "Add tag" }).click()
-  await editor.getByRole("button", { name: /More details/ }).click()
+  await editor.getByRole("button", { name: "Change" }).click()
+  await editor.getByRole("radiogroup", { name: "Category" }).getByRole("radio", { name: "Wants" }).click()
   if (context) {
-    await editor.getByRole("button", { name: "Choose a context for this transaction" }).click()
+    await editor.getByRole("button", { name: /^Context/ }).click()
     await page.getByRole("dialog", { name: "Context" }).getByRole("button", { name: new RegExp(context) }).click()
   }
   await editor.getByRole("switch", { name: "Split it" }).click()
   await expect(editor.getByRole("radio", { name: /^Half/ })).toHaveAttribute("aria-checked", "true")
   await expect(editor.getByRole("radio", { name: "They’ll pay me back" })).toHaveAttribute("aria-checked", "true")
   if (check) await check(editor)
-  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await editor.getByRole("button", { name: /^Add · / }).click()
   await expect(editor).toHaveCount(0)
 }
 

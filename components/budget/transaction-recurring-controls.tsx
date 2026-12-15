@@ -21,6 +21,8 @@ interface RecurringControlsProps {
   onScheduleTouched: () => void
   shouldInitializeSchedule: (nextValue: boolean) => boolean
   onInitializeSchedule: () => void
+  /** Inside the transaction sheet's Repeat row: the row has the switch, so only the schedule shows, while repeating. */
+  embedded?: boolean
 }
 
 export function TransactionRecurringControls({
@@ -38,12 +40,13 @@ export function TransactionRecurringControls({
   onScheduleTouched,
   shouldInitializeSchedule,
   onInitializeSchedule,
+  embedded = false,
 }: RecurringControlsProps) {
   return (
     <>
-      {canCreateRecurringRule && (
-        <div className="space-y-2.5 rounded-xl border border-border/60 p-3">
-          <div className="flex items-center justify-between gap-3">
+      {canCreateRecurringRule && (!embedded || makeRecurring) && (
+        <div className={embedded ? "pb-3" : "space-y-2.5 rounded-xl border border-border/60 p-3"}>
+          {!embedded && <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <Label className="text-sm font-medium">Make recurring</Label>
               <p className="text-xs text-muted-foreground">Automatically add this every month</p>
@@ -55,7 +58,7 @@ export function TransactionRecurringControls({
                 if (shouldInitializeSchedule(checked)) onInitializeSchedule()
               }}
             />
-          </div>
+          </div>}
           {makeRecurring && (
             <div className="min-w-0">
               <Label className="text-xs text-muted-foreground">Schedule</Label>

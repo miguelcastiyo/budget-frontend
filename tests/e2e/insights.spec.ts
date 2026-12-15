@@ -8,7 +8,6 @@ async function addTransaction(page: Page, description: string, amount: string, t
   const editor = page.getByRole("dialog", { name: "New Transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
-  if (category) await editor.getByRole("radiogroup", { name: "Category" }).getByRole("radio", { name: category }).click()
   const existing = editor.getByRole("radio", { name: tag, exact: true }).or(editor.getByRole("button", { name: tag, exact: true }))
   if (await existing.first().isVisible().catch(() => false)) {
     await existing.first().click()
@@ -17,7 +16,11 @@ async function addTransaction(page: Page, description: string, amount: string, t
     await editor.getByPlaceholder("Tag name").fill(tag)
     await editor.getByRole("button", { name: "Add tag" }).click()
   }
-  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  if (category) {
+    await editor.getByRole("button", { name: "Change" }).click()
+    await editor.getByRole("radiogroup", { name: "Category" }).getByRole("radio", { name: category }).click()
+  }
+  await editor.getByRole("button", { name: /^Add · / }).click()
   await expect(editor).toHaveCount(0)
 }
 

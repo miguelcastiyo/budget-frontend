@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { openInsights, openSettings, setupEncryptedFixture } from "./encrypted-fixture"
+import { openActivity, openInsights, openSettings, setupEncryptedFixture } from "./encrypted-fixture"
 
 const primaryNav = (page: Page) => page.getByRole("navigation", { name: "Primary", exact: true })
 
@@ -29,7 +29,7 @@ test("Add opens in place on any screen, keeps the draft across screens, and refr
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill("Food")
   await editor.getByRole("button", { name: "Add tag" }).click()
-  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await editor.getByRole("button", { name: /^Add · / }).click()
   await expect(editor).toHaveCount(0)
   await expect(page).toHaveURL(/\/insights$/)
   await expect(page.getByText("No spending found for this range.")).toHaveCount(0)
@@ -72,27 +72,107 @@ test("on a phone the add sheet moves you along: Amount first, Enter on Descripti
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill("Food")
   await editor.getByRole("button", { name: "Add tag" }).click()
-  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await editor.getByRole("button", { name: /^Add · / }).click()
   await expect(editor).toHaveCount(0)
 
   // Next time, Enter takes the grey completion with its previous setup, and nothing below moves while typing.
   editor = await open()
   await amount.fill("12.00")
   await description.click()
-  const categoryLabel = editor.getByText("Category", { exact: true })
-  const before = (await categoryLabel.boundingBox())?.y
-  await description.pressSequentially("Lu")
-  await expect(editor.getByRole("button", { name: "Use previous transaction setup" })).toBeVisible()
-  expect((await categoryLabel.boundingBox())?.y).toBe(before)
+  // Log again offers Lunch while Description is empty, and goes at the first letter.
+  await expect(editor.getByRole("button", { name: /^Log Lunch again/ })).toBeVisible()
+  await description.pressSequentially("L")
+  await expect(editor.getByTestId("log-again")).toHaveCount(0)
+  // The matches float over the form: nothing below moves when they appear.
+  const tagLabel = editor.getByText("Tag", { exact: true })
+  const before = (await tagLabel.boundingBox())?.y
+  await description.pressSequentially("u")
+  await expect(editor.getByRole("button", { name: /^Use Lunch: Food/ })).toBeVisible()
+  expect((await tagLabel.boundingBox())?.y).toBe(before)
   await description.press("Enter")
   await expect(description).toHaveValue("Lunch")
   await expect(editor.getByRole("radiogroup", { name: "Choose a tag" }).getByRole("radio", { name: "Food" })).toHaveAttribute("aria-checked", "true")
-  await expect(editor.getByRole("button", { name: "Add Transaction", exact: true })).toBeVisible()
+  await expect(editor.getByRole("button", { name: "Add · $12.00" })).toBeVisible()
 
   // With everything filled in, Enter on Description saves.
   await description.focus()
   await description.press("Enter")
   await expect(editor).toHaveCount(0)
+})
+
+test("logging again: one tap fills the setup, the category follows the tag, More finds every tag, and Undo takes it back", async ({ page }) => {
+  test.setTimeout(120000)
+  await setupEncryptedFixture(page, false)
+  await page.setViewportSize({ width: 393, height: 852 })
+  await openActivity(page)
+  const open = async () => {
+    await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
+    const sheet = page.getByRole("dialog", { name: "New Transaction" })
+    await expect(sheet).toBeVisible()
+    return sheet
+  }
+  const snackbar = page.getByTestId("transaction-snackbar")
+
+  // The first time: nothing to log again yet. Coffee, filed under Wants, on Visa.
+  let editor = await open()
+  await expect(editor.getByTestId("log-again")).toHaveCount(0)
+  await editor.getByLabel("Amount", { exact: true }).fill("4.50")
+  await editor.getByLabel("Description", { exact: true }).fill("Blue Bottle")
+  await editor.getByRole("button", { name: "New tag" }).click()
+  await editor.getByPlaceholder("Tag name").fill("Coffee")
+  await editor.getByRole("button", { name: "Add tag" }).click()
+  await expect(editor.getByText("Counts as Needs")).toBeVisible()
+  await editor.getByRole("button", { name: "Change" }).click()
+  await editor.getByRole("radiogroup", { name: "Category" }).getByRole("radio", { name: "Wants" }).click()
+  await editor.getByRole("button", { name: /^Card/ }).click()
+  await editor.getByRole("button", { name: "New card" }).click()
+  await editor.getByPlaceholder("Card name").fill("Visa")
+  await editor.getByRole("button", { name: "Add card" }).click()
+  await editor.getByRole("button", { name: "Add · $4.50" }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(snackbar).toContainText("Added Blue Bottle · $4.50")
+  await expect(snackbar.getByRole("button", { name: "Undo" })).toBeVisible()
+
+  // Log again: one tap fills description, tag, category and card; the amount is next.
+  editor = await open()
+  await editor.getByRole("button", { name: /^Log Blue Bottle again: Coffee · Wants · Visa/ }).click()
+  await expect(editor.getByLabel("Description", { exact: true })).toHaveValue("Blue Bottle")
+  await expect(editor.getByRole("radiogroup", { name: "Choose a tag" }).getByRole("radio", { name: "Coffee" })).toHaveAttribute("aria-checked", "true")
+  await expect(editor.getByText("Counts as Wants")).toBeVisible()
+  await expect(editor.getByRole("button", { name: /^Card/ })).toContainText("Visa")
+  await expect(editor.getByLabel("Amount", { exact: true })).toBeFocused()
+  await editor.getByLabel("Amount", { exact: true }).fill("5.25")
+  await editor.getByRole("button", { name: "Add · $5.25" }).click()
+  await expect(editor).toHaveCount(0)
+
+  // Picking Coffee by hand brings its usual category too; More finds a tag by name.
+  editor = await open()
+  await editor.getByLabel("Amount", { exact: true }).fill("3.00")
+  await editor.getByLabel("Description", { exact: true }).fill("Beans")
+  await editor.getByRole("button", { name: "New tag" }).click()
+  await editor.getByPlaceholder("Tag name").fill("Groceries")
+  await editor.getByRole("button", { name: "Add tag" }).click()
+  await editor.getByRole("button", { name: "All tags" }).click()
+  const picker = page.getByRole("dialog", { name: "Choose tag" })
+  await expect(picker.getByRole("list", { name: "Tags" }).getByRole("button")).toHaveCount(2)
+  await picker.getByLabel("Search tags").fill("cof")
+  await expect(picker.getByRole("list", { name: "Tags" }).getByRole("button")).toHaveCount(1)
+  await expect(picker.getByRole("button", { name: /Coffee/ })).toContainText("Wants")
+  await picker.getByRole("button", { name: /Coffee/ }).click()
+  await expect(picker).toHaveCount(0)
+  await expect(editor.getByRole("radiogroup", { name: "Choose a tag" }).getByRole("radio", { name: "Coffee" })).toHaveAttribute("aria-checked", "true")
+  await expect(editor.getByText("Counts as Wants")).toBeVisible()
+  await editor.getByRole("button", { name: "Add · $3.00" }).click()
+  await expect(editor).toHaveCount(0)
+
+  // The new row is tinted where it landed; Undo removes it.
+  const list = page.getByRole("main")
+  await expect(list.locator("[data-just-added]")).toContainText("Beans")
+  await expect(snackbar).toContainText("Added Beans · $3.00")
+  await snackbar.getByRole("button", { name: "Undo" }).click()
+  await expect(snackbar).toContainText("Removed Beans")
+  await expect(list.getByRole("button", { name: /Beans/ })).toHaveCount(0)
+  await expect(list.getByRole("button", { name: /Blue Bottle/ })).toHaveCount(2)
 })
 
 test("the Insights empty state opens the sheet without leaving Insights", async ({ page }) => {
@@ -181,7 +261,7 @@ test("Enter twice while saving saves once, and Enter on an unchanged edit saves 
   const description = editor.getByLabel("Description", { exact: true })
   await description.fill("Bagel")
   await expect(editor.getByRole("radiogroup", { name: "Choose a tag" }).getByRole("radio", { name: "Food" })).toHaveAttribute("aria-checked", "true")
-  await expect(editor.getByRole("button", { name: "Add Transaction", exact: true })).toBeEnabled()
+  await expect(editor.getByRole("button", { name: /^Add · / })).toBeEnabled()
   const before = fixture.bodies.length
   await description.press("Enter")
   await expect(editor.getByRole("button", { name: /Saving|Adding/ })).toBeVisible()

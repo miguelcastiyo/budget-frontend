@@ -8,7 +8,7 @@ import type { FundListItem } from "@/lib/domain/financial/app-types"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { formatSavingsCurrency } from "@/lib/formatters"
 
-/** The Add sheet remembers the last fund picked for Savings on this device, like its mode. Only the fund's opaque id is stored. */
+/** The Add sheet remembers the last fund picked for Savings on this device. Only the fund's opaque id is stored. */
 const LAST_FUND_KEY = "budget.add-sheet-fund"
 export function readLastFund(): string {
   try { return window.localStorage.getItem(LAST_FUND_KEY) ?? "" } catch { return "" }

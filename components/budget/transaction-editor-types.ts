@@ -1,13 +1,18 @@
 import type { Category, RecurringBillingType, Transaction } from "@/lib/domain/financial/app-types"
+import { formatCurrencyCents } from "@/lib/formatters"
+import { parseMoneyCents } from "@/lib/domain/financial/money"
+
+/** What a save from the New Transaction sheet made: a transaction (Undo can remove it), or a capture saved to Review. */
+export type TransactionCreatedEvent = { kind: "added"; transaction: Transaction; undoable: boolean } | { kind: "review" }
 
 export interface AddTransactionSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onTransactionCreated?: () => void
+  /** After a save; no event when Review was synced and the capture was found there. */
+  onTransactionCreated?: (event?: TransactionCreatedEvent) => void
   onTransactionUpdated?: (transaction: Transaction) => void
   mode?: "create" | "edit"
   transaction?: Transaction | null
-  initialCapture?: boolean
 }
 
 export type RecurringEditScope = "transaction" | "future"
@@ -40,6 +45,8 @@ export function submitLabel({
   normalizedAmount,
   expense,
   tagId,
+  savedAmount = normalizedAmount,
+  split = false,
 }: {
   isEditMode: boolean
   isSubmitting: boolean
@@ -47,15 +54,41 @@ export function submitLabel({
   normalizedAmount: string | null
   expense: string
   tagId: string
+  /** What the record will count: your share for a split. Defaults to the amount. */
+  savedAmount?: string | null
+  split?: boolean
 }): string {
   if (isSubmitting) return recurringEditScope === "future" ? "Applying..." : isEditMode ? "Saving..." : "Adding..."
   const missing = missingField({ normalizedAmount, expense, tagId })
   if (missing === "amount") return "Enter amount"
   if (missing === "description") return "Add description"
   if (missing === "tag") return "Choose tag"
-  return isEditMode
-    ? recurringEditScope === "future" ? "Save and apply to future" : "Save Changes"
-    : "Add Transaction"
+  if (isEditMode) return recurringEditScope === "future" ? "Save and apply to future" : "Save Changes"
+  // New: the button says what will be added ("Add · $12.50", or "Add · $6.25 your share").
+  const amount = savedAmount ?? normalizedAmount
+  return amount ? `Add · ${formatCurrencyCents(parseMoneyCents(amount))}${split ? " your share" : ""}` : "Add Transaction"
+}
+
+/** The Date row's value: Today, Yesterday, or the weekday and date ("Fri, Dec 12", with the year when it isn't this year). */
+export function dateRowLabel(date: string, today: string): string {
+  if (date === today) return "Today"
+  const [year, month, day] = date.split("-").map(Number)
+  const [todayYear, todayMonth, todayDay] = today.split("-").map(Number)
+  const value = new Date(year, month - 1, day)
+  const yesterday = new Date(todayYear, todayMonth - 1, todayDay - 1)
+  if (value.getTime() === yesterday.getTime()) return "Yesterday"
+  const weekday = value.toLocaleDateString("en-US", { weekday: "short" })
+  const monthDay = value.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  return year === todayYear ? `${weekday}, ${monthDay}` : `${monthDay}, ${year}`
+}
+
+/**
+ * The category after picking a tag: the tag's usual one, unless the person picked a category
+ * themselves on this visit (then it stays). A tag never used keeps the current category.
+ */
+export function categoryForTag(tagId: string, tagCategories: Record<string, Category>, current: Category, categoryPicked: boolean): Category {
+  if (categoryPicked) return current
+  return tagCategories[tagId] ?? current
 }
 
 export type MissingTransactionField = "amount" | "description" | "tag"

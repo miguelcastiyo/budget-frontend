@@ -1,34 +1,28 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import { DialogClose, DialogTitle } from "@/components/ui/dialog"
-import { readAddSheetMode, rememberAddSheetMode } from "@/lib/add-sheet-mode"
 import { rememberLastFund, TransactionFundField, useTransactionFund } from "./transaction-fund-field"
 import { ResponsiveDialogFrame, ResponsiveDialogHandle } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import type { Card as CardType, TransactionSuggestion, CreateTransactionRequest, UpdateTransactionRequest } from "@/lib/domain/financial/app-types"
-import { Calendar } from "@/components/ui/calendar"
+import type { Card as CardType, Category, Tag, TransactionSuggestion, CreateTransactionRequest, UpdateTransactionRequest } from "@/lib/domain/financial/app-types"
 import { AmountInput } from "@/components/budget/amount-input"
-import { FormChipRail, type FormChipRailItem } from "@/components/budget/form-chip-rail"
-import { InlineCreateCardControl, InlineCreateTagControl } from "@/components/budget/inline-create-controls"
+import { InlineCreateCardControl } from "@/components/budget/inline-create-controls"
 import { ContextPickerSheet } from "@/components/budget/context-picker-sheet"
 import { FundChangeQuestion, type FundChangeQuestionState } from "@/components/budget/fund-change-question"
+import { SplitField } from "@/components/budget/split-field"
+import { TransactionNotesField } from "@/components/budget/transaction-notes-field"
 import { amountChangeQuestion, type FundChange } from "@/lib/domain/financial/fund-paid"
 import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import { halfShareCents } from "@/lib/domain/financial/split"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { CalendarIcon, ChevronDown, CreditCard, Plus, Star, X } from "lucide-react"
+import { CalendarIcon, Clock, CreditCard, Inbox, MapPin, PenLine, Plus, Repeat, Star, Users, X } from "lucide-react"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { ApiError } from "@/lib/api/client"
 import { sortCards } from "@/lib/cards"
-import { parseDateValue } from "@/lib/date-filters"
+import { getLocalDateKey, parseDateValue } from "@/lib/date-filters"
 import {
   normalizeTransactionNotesForSubmit,
   validateTransactionNotes,
@@ -36,17 +30,23 @@ import {
 import { getContextIcon, getTagIcon } from "@/lib/tag-icons"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { initialRecurringSchedule, recurringSchedulePayload, shouldInitializeRecurringOnEnable } from "@/lib/domain/financial/recurring-form"
-import { CATEGORY_CONFIG, hasRecurringSchedule, missingField, normalizeAmount, submitLabel } from "./transaction-editor-types"
+import { CATEGORY_CONFIG, categoryForTag, dateRowLabel, hasRecurringSchedule, missingField, normalizeAmount, submitLabel } from "./transaction-editor-types"
 import { useTransactionEditor } from "./use-transaction-editor"
-import { TransactionDetailsSection } from "./transaction-details-section"
-import { TransactionCategoryPicker } from "./transaction-category-picker"
+import { TransactionTagField } from "./transaction-tag-field"
+import { TransactionRecurringControls } from "./transaction-recurring-controls"
+import { DetailRow, DetailRows, DetailSwitchRow, NativeDateChip, RowChip } from "./transaction-detail-rows"
 import { canonicalIsoDate, canonicalMoney, canonicalNullableId, canonicalText, equalCanonicalSnapshots } from "@/lib/form-state/canonical-snapshot"
 import { useQuickCapture } from "@/components/review/use-quick-capture"
-import { getLocalDateKey } from "@/lib/date-filters"
 import { useAuth } from "@/components/auth/auth-provider"
 import { clearRememberedCapture, getRememberedCapture } from "@/components/review/capture-recovery"
+import { Amount } from "@/components/privacy/amount"
 
 import type { AddTransactionSheetProps } from "./transaction-editor-types"
+export type { TransactionCreatedEvent } from "./transaction-editor-types"
+
+/** How many matches show under Description while typing. */
+const SHOWN_SUGGESTIONS = 3
+type OpenRow = "date" | "card" | "note"
 
 export function TransactionEditorForm({
   open,
@@ -55,12 +55,11 @@ export function TransactionEditorForm({
   onTransactionUpdated,
   mode = "create",
   transaction = null,
-  initialCapture = false,
 }: AddTransactionSheetProps) {
   const financialAuthority = useFinancialAuthority()
   const { profile } = useAuth()
   const isEditMode = mode === "edit" && transaction !== null
-  const classicQuickAdd = !isEditMode
+  const isCreate = !isEditMode
   const transactionAlreadyRecurring = transaction?.recurring_expense_id != null
   const editor = useTransactionEditor({ mode, transaction })
   const {
@@ -68,10 +67,10 @@ export function TransactionEditorForm({
     splitShareMode, setSplitShareMode, splitOtherShare, setSplitOtherShare, splitSettle, setSplitSettle,
     tagId, setTagId, cardId, setCardId, notes, setNotes, makeRecurring, setMakeRecurring,
     recurringEditScope, setRecurringEditScope, recurringBillingType, setRecurringBillingType,
-    recurringBillingDay, setRecurringBillingDay, tags, setTags, quickPickTags, setQuickPickTags,
+    recurringBillingDay, setRecurringBillingDay, tags, setTags, setQuickPickTags,
     cards, setCards, contexts, setContexts, showNewTag, setShowNewTag, newTagName, setNewTagName,
     newTagIconKey, setNewTagIconKey, showNewCard, setShowNewCard, newCardName, setNewCardName,
-    contextId, setContextId, contextPickerOpen, setContextPickerOpen, showMoreDetails, setShowMoreDetails,
+    contextId, setContextId, contextPickerOpen, setContextPickerOpen,
     isLoadingTaxonomy, setIsLoadingTaxonomy, isLoadingContexts, setIsLoadingContexts,
     contextLoadError, setContextLoadError, isSubmitting, setIsSubmitting, suggestions, setSuggestions,
     isCreatingTag, setIsCreatingTag, isCreatingCard, setIsCreatingCard, isCreatingContext, setIsCreatingContext,
@@ -79,44 +78,49 @@ export function TransactionEditorForm({
     suggestionRequestRef, appliedSuggestionExpenseRef, didAutoFocusOnOpenRef, recurringScheduleTouchedRef,
     canCreateRecurringRule,
   } = editor
-  const [captureMode, setCaptureMode] = useState(initialCapture)
+  // Every tag most used first, each tag's usual category, and Log again: all worked out from your own history, in this browser.
+  const [tagsByUse, setTagsByUse] = useState<Tag[]>([])
+  const [tagCategories, setTagCategories] = useState<Record<string, Category>>({})
+  const [recentSetups, setRecentSetups] = useState<TransactionSuggestion[]>([])
+  // A category picked by hand with Change stays when the tag changes.
+  const [categoryPicked, setCategoryPicked] = useState(false)
+  const [tagPickerOpen, setTagPickerOpen] = useState(false)
+  const [openRows, setOpenRows] = useState<ReadonlySet<OpenRow>>(new Set())
+  const toggleRow = (row: OpenRow) => setOpenRows((current) => {
+    const next = new Set(current)
+    if (next.has(row)) next.delete(row)
+    else next.add(row)
+    return next
+  })
   const fundChoice = useTransactionFund({ open, transactionId: isEditMode && transaction ? transaction.id : null })
   // Spending paid from a fund keeps its fund; a recurring "future" edit doesn't move money between funds.
   const fundEditable = !fundChoice.paidFrom
   const [captureError, setCaptureError] = useState("")
   const [captureNotice, setCaptureNotice] = useState("")
   const [wasOpen, setWasOpen] = useState(open)
-  const chooseCaptureMode = (quick: boolean) => {
-    setCaptureMode(quick)
-    rememberAddSheetMode(quick ? "quick" : "full")
-  }
-  const [datePickerOpen, setDatePickerOpen] = useState(false)
   const [captureBusy, setCaptureBusy] = useState(false)
   const [visibleViewport, setVisibleViewport] = useState<{ height: number; bottomInset: number; mobile: boolean } | null>(null)
-  const captureDescriptionRef = useRef<HTMLInputElement>(null)
   const tagSectionRef = useRef<HTMLDivElement>(null)
   const [focusedField, setFocusedField] = useState<"amount" | "description" | null>(null)
   const [highlightTag, setHighlightTag] = useState(false)
   const initializedEditorKey = useRef<string | null>(null)
   const getTransactionReferences = financialAuthority.getTransactionReferences
+  // Save for later: with capturing on, a new transaction with no tag yet can go to Review as it is.
+  const captureEnabled = isCreate && financialAuthority.pendingCaptureEnabled
   const quick = useQuickCapture({
-    authority: classicQuickAdd ? financialAuthority.authority : null,
+    authority: isCreate ? financialAuthority.authority : null,
     busy: captureBusy,
     setBusy: setCaptureBusy,
     onError: setCaptureError,
     onNotice: setCaptureNotice,
-    draft: classicQuickAdd ? { amount, setAmount, description: expense, setDescription: setExpense, date: format(date, "yyyy-MM-dd"), setDate: (value) => { const next = parseDateValue(value); if (next) setDate(next) } } : undefined,
-    onSaved: () => { resetForm(); onTransactionCreated?.(); onOpenChange(false) },
-    accountId: classicQuickAdd ? profile?.id : undefined,
+    draft: isCreate ? { amount, setAmount, description: expense, setDescription: setExpense, date: format(date, "yyyy-MM-dd"), setDate: (value) => { const next = parseDateValue(value); if (next) setDate(next) } } : undefined,
+    onSaved: () => { resetForm(); setCaptureNotice(""); onTransactionCreated?.({ kind: "review" }); onOpenChange(false) },
+    accountId: isCreate ? profile?.id : undefined,
   })
-  // Each open starts on the mode the person last picked (Quick Add only while capturing is on).
-  // The mode is set while rendering the opening frame, so the sheet never shows the other form
-  // while it slides in or out.
+  // Messages belong to the last visit: a fresh open never shows an old error.
+  // An uncertain save keeps its message, since it must be retried or synced first.
   if (open !== wasOpen) {
     setWasOpen(open)
-    if (open && classicQuickAdd) setCaptureMode(initialCapture || (financialAuthority.pendingCaptureEnabled && readAddSheetMode() === "quick"))
-    // Messages belong to the last visit: a fresh open never shows an old "Saved to Review." or error.
-    // An uncertain save keeps its message, since it must be retried or synced first.
     if (open && !quick.captureBatch) { setCaptureNotice(""); setCaptureError("") }
   }
   const transitionBlocked = isSubmitting || isCreatingTag || isCreatingCard || isCreatingContext || captureBusy || Boolean(quick.captureBatch)
@@ -179,24 +183,12 @@ export function TransactionEditorForm({
   }
 
   const focusAmountInput = () => {
-    window.requestAnimationFrame(() => {
-      if (classicQuickAdd && captureMode) quick.amountRef.current?.focus()
-      else amountInputRef.current?.focus()
-    })
+    window.requestAnimationFrame(() => amountInputRef.current?.focus())
   }
 
   const focusExpenseInput = () => {
-    window.requestAnimationFrame(() => {
-      if (classicQuickAdd && captureMode) captureDescriptionRef.current?.focus()
-      else expenseInputRef.current?.focus()
-    })
+    window.requestAnimationFrame(() => expenseInputRef.current?.focus())
   }
-
-  useEffect(() => {
-    if (!open || !classicQuickAdd || !captureMode) return
-    const frame = window.requestAnimationFrame(() => quick.amountRef.current?.focus())
-    return () => window.cancelAnimationFrame(frame)
-  }, [open, classicQuickAdd, captureMode])
 
   const loadTaxonomy = useCallback(async () => {
     setIsLoadingTaxonomy(true)
@@ -206,6 +198,9 @@ export function TransactionEditorForm({
       const references = await getTransactionReferences()
       setTags(references.tags)
       setQuickPickTags(references.quickPickTags)
+      setTagsByUse(references.tagsByUse)
+      setTagCategories(references.tagCategories)
+      setRecentSetups(references.recentSetups)
       setCards(sortCards(references.cards))
     } catch (err) {
       if (err instanceof ApiError) {
@@ -240,9 +235,9 @@ export function TransactionEditorForm({
   useEffect(() => {
     if (!open) {
       setContextPickerOpen(false)
-      setDatePickerOpen(false)
+      setTagPickerOpen(false)
     }
-  }, [open, classicQuickAdd])
+  }, [open])
 
   useEffect(() => {
     if (!open) {
@@ -266,6 +261,7 @@ export function TransactionEditorForm({
       const split = transaction.split && transaction.split.status !== "legacy" ? transaction.split : null
       setAmount(split ? split.total : transaction.amount)
       setCategory(transaction.category)
+      setCategoryPicked(false)
       setIsSplit(transaction.is_split)
       setSplitShareMode(!transaction.is_split ? "half" : !split ? "unset" : parseMoneyCents(transaction.amount) === halfShareCents(parseMoneyCents(split.total)) ? "half" : "other")
       setSplitOtherShare(split ? transaction.amount : "")
@@ -279,7 +275,7 @@ export function TransactionEditorForm({
       setNewTagIconKey("")
       setShowNewCard(false)
       setNewCardName("")
-      setShowMoreDetails(Boolean(transaction.card || transaction.context || transaction.is_split || transaction.recurring_expense_id != null))
+      setOpenRows(new Set())
       setMakeRecurring(false)
       setRecurringEditScope("transaction")
       setRecurringBillingType("day_of_month")
@@ -362,6 +358,7 @@ export function TransactionEditorForm({
     setExpense("")
     setAmount("")
     setCategory("needs")
+    setCategoryPicked(false)
     setIsSplit(false)
     setSplitShareMode("half")
     setSplitOtherShare("")
@@ -376,7 +373,7 @@ export function TransactionEditorForm({
     setNewTagIconKey("")
     setShowNewCard(false)
     setNewCardName("")
-    setShowMoreDetails(false)
+    setOpenRows(new Set())
     setMakeRecurring(false)
     setRecurringEditScope("transaction")
     setSuggestions([])
@@ -387,8 +384,10 @@ export function TransactionEditorForm({
     setNotesError(null)
   }
 
-  const updateTransactionDate = (nextDate: Date) => {
-    setDate(nextDate)
+  /** Picks a tag; the category follows it (its usual one) unless one was picked by hand. */
+  const pickTag = (nextTagId: string) => {
+    setTagId(nextTagId)
+    setCategory((current) => categoryForTag(nextTagId, tagCategories, current, categoryPicked))
   }
 
   const applySuggestion = (suggestion: TransactionSuggestion) => {
@@ -397,11 +396,11 @@ export function TransactionEditorForm({
     setExpense(suggestion.expense)
     setTagId(suggestion.tag.id)
     setCategory(suggestion.category)
+    setCategoryPicked(false)
     setCardId(suggestion.card?.id ?? "")
     setIsSplit(suggestion.is_split)
     setSplitShareMode("half")
     setSplitSettle("owed")
-    setShowMoreDetails(false)
     setSuggestions([])
     if (shouldFocusAmount) {
       focusAmountInput()
@@ -438,11 +437,13 @@ export function TransactionEditorForm({
         icon_key: newTagIconKey || null,
       })
       setTags((prev) => [...prev.filter((tag) => tag.id !== created.id), created])
+      setTagsByUse((prev) => [created, ...prev.filter((tag) => tag.id !== created.id)])
       setQuickPickTags((prev) => [created, ...prev.filter((tag) => tag.id !== created.id)].slice(0, 5))
       setTagId(created.id)
       setNewTagName("")
       setNewTagIconKey("")
       setShowNewTag(false)
+      setTagPickerOpen(false)
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.error.message)
@@ -581,6 +582,7 @@ export function TransactionEditorForm({
 
     if (nextNotesError) {
       setNotesError(nextNotesError)
+      setOpenRows((current) => new Set(current).add("note"))
       return
     }
 
@@ -711,7 +713,8 @@ export function TransactionEditorForm({
           }
         }
 
-        onTransactionCreated?.()
+        // Undo removes the purchase; one that also started a recurring rule is undone from Recurring instead.
+        onTransactionCreated?.({ kind: "added", transaction: created, undoable: !makeRecurring })
         resetForm()
       }
 
@@ -725,6 +728,7 @@ export function TransactionEditorForm({
               ? "Notes must be 255 characters or fewer."
               : fieldError.message
           )
+          setOpenRows((current) => new Set(current).add("note"))
         }
         setError(fieldError && err.error.details?.length === 1 ? null : err.error.message)
       } else {
@@ -745,148 +749,106 @@ export function TransactionEditorForm({
 
   const categoryConfig = CATEGORY_CONFIG
   const primarySuggestion = !isEditMode ? suggestions[0] : undefined
-  const primarySuggestionParts = primarySuggestion
-    ? [
-      primarySuggestion.tag.name,
-      categoryConfig[primarySuggestion.category].label,
-      primarySuggestion.card?.name,
-      primarySuggestion.is_split ? "Split" : null,
-    ].filter(Boolean)
-    : []
-  const primarySuggestionSetup = primarySuggestionParts.join(" · ")
+  const shownSuggestions = !isEditMode ? suggestions.slice(0, SHOWN_SUGGESTIONS) : []
   const primarySuggestionIsPrefixMatch =
     primarySuggestion &&
     expense.length > 0 &&
     primarySuggestion.expense.toLocaleLowerCase().startsWith(expense.toLocaleLowerCase())
-  const primarySuggestionCompletesDescription =
-    primarySuggestion &&
-    expense.trim().length > 0 &&
-    primarySuggestion.expense.trim().toLocaleLowerCase() !== expense.trim().toLocaleLowerCase()
-  const primarySuggestionShowsCompletion =
-    primarySuggestionCompletesDescription && !primarySuggestionIsPrefixMatch
-  const primarySuggestionLabel = primarySuggestionShowsCompletion ? "Suggested match" : "Use previous setup"
-  const primarySuggestionTitle = primarySuggestionShowsCompletion
-    ? primarySuggestion?.expense
-    : primarySuggestionSetup
-  const primarySuggestionDescription = primarySuggestionShowsCompletion
-    ? `Will use ${primarySuggestionSetup}`
-    : null
   const expenseAutocompleteCompletion =
     primarySuggestionIsPrefixMatch &&
     primarySuggestion.expense.length > expense.length
       ? primarySuggestion.expense.slice(expense.length)
       : ""
-  const quickPickTagIds = new Set(quickPickTags.map((tag) => tag.id))
-  const displayedQuickPickTags = [
-    ...quickPickTags,
-    ...tags.filter((tag) => !quickPickTagIds.has(tag.id)),
-  ]
-  const cardChipLabel = (card: CardType) => (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      <span>{card.name.trim().replace(/\s+/g, " ")}</span>
-      {card.is_favorite && <Star className="h-3 w-3 fill-amber-400 text-amber-500" />}
-    </span>
-  )
-  const submitButtonLabel = submitLabel({ isEditMode, isSubmitting, recurringEditScope, normalizedAmount, expense, tagId })
+  /** "Rides · Wants · Amex Gold · 23 times": what using it fills in, and how often you used it. */
+  const setupLine = (suggestion: TransactionSuggestion) => [
+    suggestion.tag.name,
+    categoryConfig[suggestion.category].label,
+    suggestion.card?.name,
+    suggestion.is_split ? "Split" : null,
+    suggestion.usage_count > 1 ? `${suggestion.usage_count} times` : null,
+  ].filter(Boolean).join(" · ")
+  const cardChipLabel = (card: CardType) => card.name.trim().replace(/\s+/g, " ")
+  const selectedCard = cards.find((card) => card.id === cardId) ?? (transaction?.card?.id === cardId ? transaction.card : null)
+  const selectedContext = contextId ? contexts.find((context) => context.id === contextId) ?? (transaction?.context?.id === contextId ? transaction.context : null) : null
+  const SelectedContextIcon = selectedContext ? getContextIcon(selectedContext.name, selectedContext.icon_key) : null
+  const today = getLocalDateKey()
+  const yesterdayDate = new Date()
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1)
+  const yesterday = format(yesterdayDate, "yyyy-MM-dd")
+  const submitButtonLabel = submitLabel({ isEditMode, isSubmitting, recurringEditScope, normalizedAmount, expense, tagId, savedAmount, split: splitActive })
   const missing = missingField({ normalizedAmount, expense, tagId })
+  // Save for later: offered while no tag is picked and something is typed, or to retry an uncertain save.
+  const showSaveForLater = captureEnabled && (Boolean(quick.captureBatch) || (!tagId && Boolean(amount || normalizedExpense)))
+  const saveForLater = () => { void quick.capture({ preventDefault: () => undefined } as FormEvent) }
   // The keyboard is up when the visible viewport is clearly shorter than the window.
   const keyboardOpen = Boolean(visibleViewport?.mobile && typeof window !== "undefined" && window.innerHeight - visibleViewport.height > 120)
-  const detailControls = <TransactionDetailsSection
-    split={{
-      isSplit,
-      onSplitChange: (value) => {
-        setIsSplit(value)
-        if (value && splitShareMode === "unset" && !(transaction?.is_split)) setSplitShareMode("half")
-      },
-      totalCents,
-      shareMode: splitShareMode,
-      onShareModeChange: setSplitShareMode,
-      otherShare: splitOtherShare,
-      onOtherShareChange: setSplitOtherShare,
-      shareCents,
-      settle: splitSettle,
-      onSettleChange: (value) => setSplitSettle(value === "settled" ? "settled" : "owed"),
-      shareError,
-      monthName: format(date, "MMMM"),
-    }}
-    notes={notes}
-    notesError={notesError}
-    onNotesChange={(value) => {
-      setNotes(value)
-      if (notesError) setNotesError(validateTransactionNotes(value))
-    }}
-    canCreateRecurringRule={canCreateRecurringRule}
-    makeRecurring={makeRecurring}
-    onMakeRecurringChange={setMakeRecurring}
-    recurringBillingType={recurringBillingType}
-    onBillingTypeChange={setRecurringBillingType}
-    recurringBillingDay={recurringBillingDay}
-    onBillingDayChange={setRecurringBillingDay}
-    isEditMode={isEditMode}
-    transactionAlreadyRecurring={transactionAlreadyRecurring}
-    recurringEditScope={recurringEditScope}
-    onEditScopeChange={setRecurringEditScope}
-    onScheduleTouched={() => { recurringScheduleTouchedRef.current = true }}
-    shouldInitializeSchedule={(nextValue) => shouldInitializeRecurringOnEnable(nextValue, makeRecurring, recurringScheduleTouchedRef.current)}
-    onInitializeSchedule={() => applyRecurringDefaultsFromDate(date)}
-  />
+  const amountCompact = keyboardOpen && focusedField !== "amount"
+  // Log again shows while Description is empty. It goes at the first letter typed (while the
+  // fingers are on the keyboard), never on a tap elsewhere, so nothing moves under a tap.
+  const showLogAgain = isCreate && recentSetups.length > 0 && normalizedExpense === ""
+  const showSuggestions = focusedField === "description" && shownSuggestions.length > 0
+  const splitProps = {
+    isSplit,
+    onSplitChange: (value: boolean) => {
+      setIsSplit(value)
+      if (value && splitShareMode === "unset" && !(transaction?.is_split)) setSplitShareMode("half")
+    },
+    totalCents,
+    shareMode: splitShareMode,
+    onShareModeChange: setSplitShareMode,
+    otherShare: splitOtherShare,
+    onOtherShareChange: setSplitOtherShare,
+    shareCents,
+    settle: splitSettle,
+    onSettleChange: (value: string) => setSplitSettle(value === "settled" ? "settled" : "owed"),
+    shareError,
+    monthName: format(date, "MMMM"),
+  }
+  const recurringProps = {
+    canCreateRecurringRule,
+    makeRecurring,
+    onMakeRecurringChange: setMakeRecurring,
+    recurringBillingType,
+    onBillingTypeChange: setRecurringBillingType,
+    recurringBillingDay,
+    onBillingDayChange: setRecurringBillingDay,
+    isEditMode,
+    transactionAlreadyRecurring,
+    recurringEditScope,
+    onEditScopeChange: setRecurringEditScope,
+    onScheduleTouched: () => { recurringScheduleTouchedRef.current = true },
+    shouldInitializeSchedule: (nextValue: boolean) => shouldInitializeRecurringOnEnable(nextValue, makeRecurring, recurringScheduleTouchedRef.current),
+    onInitializeSchedule: () => applyRecurringDefaultsFromDate(date),
+  }
   return (
     <>
       <ResponsiveDialogFrame
         open={open}
         onOpenChange={requestOpenChange}
         scrollRef={scrollContainerRef}
-        style={visibleViewport ? ({
-          ...(visibleViewport.mobile ? {
-            height: `min(calc(${visibleViewport.height}px - env(safe-area-inset-top) - .75rem),${classicQuickAdd && captureMode ? "30rem" : "44rem"})`,
-            bottom: `${visibleViewport.bottomInset}px`,
-          } : {}),
+        style={visibleViewport?.mobile ? ({
+          height: `min(calc(${visibleViewport.height}px - env(safe-area-inset-top) - .75rem),44rem)`,
+          bottom: `${visibleViewport.bottomInset}px`,
         } as CSSProperties) : undefined}
-        className={cn(
-          "h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),44rem)] sm:h-auto sm:max-h-[min(90dvh,44rem)] sm:w-[min(calc(100dvw-2rem),36rem)] sm:max-w-[36rem]",
-          classicQuickAdd && captureMode && "h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),30rem)] sm:max-w-md"
-        )}
+        className="h-[min(calc(100dvh-env(safe-area-inset-top)-0.75rem),44rem)] sm:h-auto sm:max-h-[min(90dvh,44rem)] sm:w-[min(calc(100dvw-2rem),36rem)] sm:max-w-[36rem]"
       >
-        {classicQuickAdd && captureMode && <form onSubmit={quick.capture} className="flex min-h-0 min-w-0 w-full flex-1 flex-col" aria-label="Quick Add">
-          <div className="flex shrink-0 items-center justify-between border-b border-border/50 px-4 py-3">
-            <DialogTitle className="text-lg font-semibold">Quick Add</DialogTitle>
-            <div className="flex shrink-0 items-center gap-1">
-              <button type="button" disabled={transitionBlocked} onClick={() => chooseCaptureMode(false)} className="min-h-10 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Full Entry</button>
-              <DialogClose aria-label="Close" disabled={transitionBlocked} className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-accent"><X className="size-4" /></DialogClose>
-            </div>
-          </div>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">
-            <AmountInput ref={quick.amountRef} id="classic-quick-add-amount" name="capture_amount" value={amount} onValueChange={setAmount} onEnter={focusExpenseInput} maxDigits={8} readOnly={transitionBlocked} />
-            <label className="block space-y-2 text-sm font-medium">Description<input ref={captureDescriptionRef} className="flex h-11 w-full rounded-md border border-input bg-transparent px-3 text-base font-normal" value={expense} disabled={transitionBlocked} onChange={(event) => setExpense(event.target.value)} placeholder="Optional" enterKeyHint="done" /></label>
-            <label className="block space-y-2 text-sm font-medium">Date<input className="flex h-11 w-full rounded-md border border-input bg-transparent px-3 text-base font-normal" aria-label="Date" type="date" max={getLocalDateKey()} value={format(date, "yyyy-MM-dd")} disabled={transitionBlocked} onChange={(event) => { const next = parseDateValue(event.target.value); if (next) setDate(next) }} /></label>
-            {quick.captureBatch && <p className="text-sm text-muted-foreground">The save outcome is uncertain. Retry the same save before leaving.</p>}
-            {captureError && <p role="alert" className="text-sm text-destructive">{captureError}</p>}
-            {captureNotice && <p role="status" className="text-sm text-foreground">{captureNotice}</p>}
-            {quick.captureBatch && <Button type="button" variant="outline" disabled={captureBusy || !financialAuthority.authority} onClick={() => void synchronizeCapture()}>Sync Review</Button>}
-          </div>
-          <div className="shrink-0 border-t border-border/50 bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"><Button type="submit" className="h-11 w-full" disabled={captureBusy || !financialAuthority.pendingCaptureEnabled || !financialAuthority.authority}>Save to Review</Button></div>
-        </form>}
-        <form ref={formRef} onSubmit={handleSubmit} className={cn("flex min-h-0 min-w-0 w-full flex-1 flex-col", classicQuickAdd && captureMode && "hidden")} autoComplete="off" data-form-type="other">
-          <div className="shrink-0 border-b border-border/50 bg-background/95 px-4 pb-3 pt-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-6 sm:py-4">
-            <ResponsiveDialogHandle className="mb-3" />
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <DialogTitle className="truncate text-lg font-semibold sm:text-xl">
-                  {isEditMode ? "Edit Transaction" : "New Transaction"}
-                </DialogTitle>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                {classicQuickAdd && financialAuthority.pendingCaptureEnabled && <button type="button" disabled={transitionBlocked} onClick={() => chooseCaptureMode(true)} className="min-h-10 rounded-lg px-2.5 text-xs font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Quick Add</button>}
-                <DialogClose className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-                  <X className="h-4 w-4" />
-                  <span className="sr-only">Close</span>
-                </DialogClose>
-              </div>
+        <form ref={formRef} onSubmit={handleSubmit} className="flex min-h-0 min-w-0 w-full flex-1 flex-col" autoComplete="off" data-form-type="other">
+          <div className="shrink-0 px-4 pt-2 sm:px-6 sm:pt-4">
+            <ResponsiveDialogHandle className="mb-1" />
+            <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center">
+              <DialogClose disabled={transitionBlocked} className="-ml-2.5 inline-flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                <X className="size-5" aria-hidden="true" />
+                <span className="sr-only">Close</span>
+              </DialogClose>
+              <DialogTitle className="truncate text-center text-[17px] font-semibold">
+                {isEditMode ? "Edit Transaction" : "New Transaction"}
+              </DialogTitle>
+              <span aria-hidden="true" />
             </div>
           </div>
 
-          <div ref={scrollContainerRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
-            <div className="grid min-w-0 max-w-full gap-4 overflow-x-hidden">
+          <div ref={scrollContainerRef} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-4 pt-1 sm:px-6 sm:pb-5">
+            <div className="grid min-w-0 max-w-full gap-4">
               <AmountInput
                 ref={amountInputRef}
                 id="transaction-amount"
@@ -897,358 +859,286 @@ export function TransactionEditorForm({
                 onEnter={focusExpenseInput}
                 onFocus={() => setFocusedField("amount")}
                 onBlur={() => setFocusedField((current) => current === "amount" ? null : current)}
-                compact={keyboardOpen && focusedField !== "amount"}
+                compact={amountCompact}
+                className={amountCompact ? "border-0 bg-muted/60" : "border-0 bg-transparent py-2"}
                 required
               />
 
-              <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden">
-                <div className="grid min-w-0 max-w-full gap-4 overflow-x-hidden sm:grid-cols-2">
-                  <div className="min-w-0 space-y-2 sm:col-span-2">
-                    <Label htmlFor="expense" className="text-sm font-medium">
-                      Description
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        ref={expenseInputRef}
-                        id="expense"
-                        placeholder="What did you spend on?"
-                        value={expense}
-                        onChange={(e) => setExpense(e.target.value)}
-                        onFocus={() => setFocusedField("description")}
-                        onBlur={() => setFocusedField((current) => current === "description" ? null : current)}
-                        onKeyDown={(event) => {
-                          if (event.key !== "Enter" || event.nativeEvent.isComposing) return
-                          event.preventDefault()
-                          // Done: everything is filled in, so Enter saves.
-                          if (normalizedAmount && expense.trim() && tagId) {
-                            if (canSave) event.currentTarget.form?.requestSubmit()
-                            return
-                          }
-                          // Next: accept the grey completion with its previous setup, then go on.
-                          const suggestion = expenseAutocompleteCompletion || (primarySuggestion && primarySuggestion.expense.trim().toLocaleLowerCase() === expense.trim().toLocaleLowerCase()) ? primarySuggestion : undefined
-                          if (suggestion) applySuggestion(suggestion)
-                          const missing = missingField({ normalizedAmount, expense: suggestion ? suggestion.expense : expense, tagId: suggestion ? suggestion.tag.id : tagId })
-                          if (missing === "amount") return
-                          if (missing === "description") return
-                          if (missing === "tag") showTagSection()
-                          else event.currentTarget.blur()
-                        }}
-                        enterKeyHint={normalizedAmount && expense.trim() && tagId ? "done" : "next"}
-                        className="relative z-10 h-12 rounded-xl border-border/60 bg-transparent focus-visible:border-ring focus-visible:ring-0 dark:bg-transparent"
-                        required
-                      />
-                      {expenseAutocompleteCompletion && (
-                        <div
-                          className="pointer-events-none absolute inset-0 z-20 flex h-12 items-center overflow-hidden rounded-xl px-3 text-base md:text-sm"
-                          aria-hidden="true"
-                        >
-                          <span className="invisible whitespace-pre">{expense}</span>
-                          <span className="whitespace-pre text-muted-foreground/55">{expenseAutocompleteCompletion}</span>
-                        </div>
-                      )}
+              <div className="relative flex min-w-0 flex-col gap-1.5">
+                <Label htmlFor="expense" className="mx-1 text-sm font-medium text-muted-foreground">
+                  Description
+                </Label>
+                <div className="relative">
+                  <Input
+                    ref={expenseInputRef}
+                    id="expense"
+                    placeholder="What was it?"
+                    value={expense}
+                    onChange={(e) => setExpense(e.target.value)}
+                    onFocus={() => setFocusedField("description")}
+                    onBlur={() => setFocusedField((current) => current === "description" ? null : current)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" || event.nativeEvent.isComposing) return
+                      event.preventDefault()
+                      // Done: everything is filled in, so Enter saves.
+                      if (normalizedAmount && expense.trim() && tagId) {
+                        if (canSave) event.currentTarget.form?.requestSubmit()
+                        return
+                      }
+                      // Next: take the first match (the grey completion) with its setup, then go on.
+                      const suggestion = expenseAutocompleteCompletion || (primarySuggestion && primarySuggestion.expense.trim().toLocaleLowerCase() === expense.trim().toLocaleLowerCase()) ? primarySuggestion : undefined
+                      if (suggestion) applySuggestion(suggestion)
+                      const nextMissing = missingField({ normalizedAmount, expense: suggestion ? suggestion.expense : expense, tagId: suggestion ? suggestion.tag.id : tagId })
+                      if (nextMissing === "amount") return
+                      if (nextMissing === "description") return
+                      if (nextMissing === "tag") showTagSection()
+                      else event.currentTarget.blur()
+                    }}
+                    enterKeyHint={normalizedAmount && expense.trim() && tagId ? "done" : "next"}
+                    aria-autocomplete="list"
+                    aria-controls={showSuggestions ? "transaction-suggestions" : undefined}
+                    className="relative z-10 h-[3.25rem] rounded-xl border-border bg-card text-base focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary dark:bg-card md:text-base"
+                    required
+                  />
+                  {expenseAutocompleteCompletion && (
+                    <div
+                      className="pointer-events-none absolute inset-0 z-20 flex h-[3.25rem] items-center overflow-hidden rounded-xl px-3 text-base"
+                      aria-hidden="true"
+                    >
+                      <span className="invisible whitespace-pre">{expense}</span>
+                      <span className="whitespace-pre text-muted-foreground/55">{expenseAutocompleteCompletion}</span>
                     </div>
-                    {/* A fixed slot while there is a description (or it has focus), so the form doesn't jump
-                        when a suggestion appears or goes, or when Description loses focus mid-tap. */}
-                    {(primarySuggestion || focusedField === "description" || expense.trim() !== "") && (
-                    <div className="h-[4.5rem]" data-testid="suggestion-slot">
-                    {primarySuggestion && (
-                      <button
-                        type="button"
-                        onClick={() => applySuggestion(primarySuggestion)}
-                        aria-label={primarySuggestionShowsCompletion ? `Use ${primarySuggestion.expense}` : "Use previous transaction setup"}
-                        onPointerDown={(event) => event.preventDefault()}
-                        className="flex h-full w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                            {primarySuggestionLabel}
-                          </p>
-                          <p className="truncate text-sm font-semibold leading-5">
-                            {primarySuggestionTitle}
-                          </p>
-                          {primarySuggestionDescription && (
-                            <p className="mt-0.5 truncate text-xs text-muted-foreground">{primarySuggestionDescription}</p>
-                          )}
-                        </div>
-                        <span className="inline-flex h-9 shrink-0 items-center rounded-lg bg-secondary px-3 text-sm font-medium text-secondary-foreground">
-                          Apply
-                        </span>
-                      </button>
-                    )}
-                    </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0 space-y-2 sm:col-span-2">
-                    <div className="min-w-0 max-w-full space-y-2 sm:col-span-2">
-                    <Label className="text-sm font-medium">Category</Label>
-                    <TransactionCategoryPicker value={category} onChange={setCategory} />
-                  </div>
-
-                  {category === "savings" && fundEditable && (
-                    <TransactionFundField funds={fundChoice.funds} fundId={fundChoice.fundId} onChange={fundChoice.setFundId} amount={normalizedAmount ?? ""} showEffect={!isEditMode || fundChoice.changed} />
                   )}
-                  {fundChoice.paidFrom && <p className="text-xs text-muted-foreground sm:col-span-2">Paid from {fundChoice.paidFrom}. The fund changes with this transaction.</p>}
-
-                  <div
-                    ref={tagSectionRef}
-                    data-highlight={highlightTag || undefined}
-                    className="-mx-2 scroll-mt-4 space-y-2 rounded-xl px-2 py-1 transition-colors duration-500 data-[highlight]:bg-primary/10 data-[highlight]:ring-1 data-[highlight]:ring-primary/40"
-                  >
-                  <div className="flex items-center justify-between">
-                      <Label className="text-sm font-medium">Tag</Label>
-                      {!showNewTag && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNewTagIconKey("")
-                            setShowNewTag(true)
-                          }}
-                          className="flex cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          New tag
-                        </button>
-                      )}
-                    </div>
-
-                    {showNewTag ? (
-                      <InlineCreateTagControl
-                        name={newTagName}
-                        iconKey={newTagIconKey}
-                        onNameChange={setNewTagName}
-                        onIconKeyChange={setNewTagIconKey}
-                        onCancel={() => {
-                          setShowNewTag(false)
-                          setNewTagName("")
-                          setNewTagIconKey("")
-                        }}
-                        onSubmit={() => void handleCreateTag()}
-                        isSubmitting={isCreatingTag}
-                        subtitle="It will be selected for this transaction."
-                      />
-                    ) : (
-                      <div className="min-w-0 max-w-full overflow-hidden">
-                        {displayedQuickPickTags.length > 0 ? (
-                          <FormChipRail
-                            items={displayedQuickPickTags.map((tag) => {
-                              const QuickPickIcon = getTagIcon(tag.name, tag.icon_key)
-                              return {
-                                value: tag.id,
-                                label: tag.name.trim().replace(/\s+/g, " "),
-                                icon: <QuickPickIcon className="h-4 w-4 shrink-0" />,
-                                ariaLabel: tag.name,
-                                title: tag.name,
-                              } satisfies FormChipRailItem
-                            })}
-                            value={tagId}
-                            onValueChange={setTagId}
-                            ariaLabel="Choose a tag"
-                          />
-                        ) : (
-                          <div className="rounded-xl border border-dashed border-border/60 px-3 py-2 text-sm text-muted-foreground">Create a tag to use it for this transaction.</div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  </div>
-
-                  <div className="min-w-0 max-w-full space-y-2 sm:col-span-2">
-                    <Label className="text-sm font-medium">Date</Label>
-                    <div className="grid min-w-0 max-w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="h-11 rounded-xl px-3 text-sm"
-                        onClick={() => updateTransactionDate(new Date())}
-                      >
-                        Today
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="h-11 rounded-xl px-3 text-sm"
-                        onClick={() => {
-                          const yesterday = new Date()
-                          yesterday.setDate(yesterday.getDate() - 1)
-                          updateTransactionDate(yesterday)
-                        }}
-                      >
-                        Yesterday
-                      </Button>
-                      <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className={cn(
-                              "h-11 min-w-0 rounded-xl border-border/60 px-3 font-normal hover:border-foreground/20",
-                              !date && "text-muted-foreground"
-                            )}
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                            <span className="truncate">
-                              {date ? format(date, "MMM d, yyyy") : "Pick date"}
-                            </span>
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="end">
-                          <Calendar
-                            mode="single"
-                            selected={date}
-                            onSelect={(d) => {
-                              if (d) updateTransactionDate(d)
-                              setDatePickerOpen(false)
-                            }}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                    </div>
-                  </div>
                 </div>
-
-                <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border/60 bg-card">
-                  <button
-                    type="button"
-                    onClick={() => setShowMoreDetails((current) => !current)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left"
-                    aria-expanded={showMoreDetails}
-                  >
-                    <span className="text-sm font-medium">More details</span>
-                    <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", showMoreDetails && "rotate-180")} />
-                  </button>
-
-                  {showMoreDetails && (
-                    <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden border-t border-border/50 p-4">
-                      <div className="min-w-0 max-w-full space-y-2">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-sm font-medium">Context</Label>
-                        </div>
-                        {contextId ? (() => {
-                          const selectedContext = contexts.find((context) => context.id === contextId) ?? transaction?.context
-                          const SelectedContextIcon = selectedContext ? getContextIcon(selectedContext.name, selectedContext.icon_key) : null
-                          return selectedContext ? (
-                            <div className="flex min-w-0 items-center gap-2">
-                              <button type="button" onClick={() => setContextPickerOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border/60 bg-background px-3 py-2.5 text-left hover:border-foreground/20">
-                                {SelectedContextIcon && <SelectedContextIcon className="h-4 w-4 shrink-0 text-muted-foreground" />}
-                                <span className="min-w-0 flex-1 truncate text-sm font-medium">{selectedContext.name}</span>
-                              </button>
-                              <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full" aria-label="Remove context" onClick={() => setContextId("")}>
-                                <X className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          ) : null
-                        })() : (
+                {/* Matches float over what's below, so nothing moves while you type. */}
+                {showSuggestions && (
+                  <div id="transaction-suggestions" role="list" aria-label="Matches from before" className="absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-2xl bg-card shadow-lg ring-1 ring-border/60">
+                    {shownSuggestions.map((suggestion, index) => {
+                      const Icon = getTagIcon(suggestion.tag.name, suggestion.tag.icon_key)
+                      const typed = expense.trim()
+                      const boldLength = suggestion.expense.toLocaleLowerCase().startsWith(typed.toLocaleLowerCase()) ? typed.length : 0
+                      return (
+                        <div role="listitem" key={`${suggestion.expense}-${index}`} className={cn(index > 0 && "border-t border-border/60")}>
                           <button
                             type="button"
-                            onClick={() => setContextPickerOpen(true)}
-                            className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-border/60 px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                            aria-label="Choose a context for this transaction"
+                            onPointerDown={(event) => event.preventDefault()}
+                            onClick={() => applySuggestion(suggestion)}
+                            aria-label={`Use ${suggestion.expense}: ${setupLine(suggestion)}`}
+                            className={cn("flex min-h-14 w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left hover:bg-muted/50", index === 0 && "bg-muted/30")}
                           >
-                            <span>Choose a context for this transaction</span>
-                            <Plus className="h-4 w-4 shrink-0" />
+                            <span className="flex size-[2.125rem] shrink-0 items-center justify-center rounded-[10px] bg-muted"><Icon className="size-[17px] text-muted-foreground" aria-hidden="true" /></span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[15px]"><b className="font-semibold">{suggestion.expense.slice(0, boldLength)}</b>{suggestion.expense.slice(boldLength)}</span>
+                              <span className="block truncate text-[13px] text-muted-foreground">{setupLine(suggestion)}</span>
+                            </span>
+                            {index === 0 && <span className="hidden shrink-0 text-xs font-semibold text-primary sm:inline">Enter ↵</span>}
                           </button>
-                        )}
-                      </div>
-
-                      <div className="min-w-0 max-w-full space-y-2">
-                        <div className="flex items-center justify-between">
-                            <Label className="text-sm font-medium">Card</Label>
-                          {!showNewCard && (
-                            <button
-                              type="button"
-                              onClick={() => setShowNewCard(true)}
-                              className="flex cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                            >
-                              <Plus className="h-3.5 w-3.5" />
-                              New card
-                            </button>
-                          )}
                         </div>
-
-                        {showNewCard ? (
-                          <InlineCreateCardControl
-                            name={newCardName}
-                            onNameChange={setNewCardName}
-                            onCancel={() => {
-                              setShowNewCard(false)
-                              setNewCardName("")
-                            }}
-                            onSubmit={() => void handleCreateCard()}
-                            isSubmitting={isCreatingCard}
-                            subtitle="It will be selected for this transaction."
-                            surfaceClassName="bg-background"
-                          />
-                        ) : <FormChipRail
-                            items={[
-                              {
-                                value: "",
-                                label: "No card",
-                                icon: <CreditCard className="h-4 w-4 shrink-0" />,
-                                selectedTone: "neutral",
-                              },
-                              ...cards.map((card) => ({
-                                value: card.id,
-                                label: cardChipLabel(card),
-                                icon: <CreditCard className="h-4 w-4 shrink-0" />,
-                                ariaLabel: card.name,
-                                title: card.name,
-                              })),
-                              ...(isLoadingTaxonomy && cards.length === 0
-                                ? [{
-                                  value: "__loading",
-                                  label: "Loading cards...",
-                                  selectedTone: "neutral" as const,
-                                  disabled: true,
-                                }]
-                                : []),
-                            ]}
-                            value={cardId}
-                            onValueChange={(value) => {
-                              if (value !== "__loading") {
-                                setCardId(value)
-                              }
-                            }}
-                            ariaLabel="Choose a card"
-                            fadeClassName="from-card via-card/80 to-transparent"
-                          />}
-                      </div>
-
-                      {detailControls}
-                    </div>
-                  )}
-                </div>
-
-                {error && (
-                  <p className="rounded-lg bg-destructive/10 p-2 text-sm text-destructive">{error}</p>
+                      )
+                    })}
+                  </div>
                 )}
               </div>
+
+              {showLogAgain && (
+                <div className="space-y-2" data-testid="log-again">
+                  <div className="mx-1 flex items-center justify-between gap-2">
+                    <p className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground" id="log-again-label"><Clock className="size-3.5" aria-hidden="true" />Log again</p>
+                    <p className="truncate text-xs text-muted-foreground">fills tag, card, category</p>
+                  </div>
+                  <div role="list" aria-labelledby="log-again-label" className="flex flex-wrap gap-2">
+                    {recentSetups.map((setup) => {
+                      const Icon = getTagIcon(setup.tag.name, setup.tag.icon_key)
+                      return (
+                        <div role="listitem" key={setup.expense} className="max-w-full">
+                          <button
+                            type="button"
+                            onPointerDown={(event) => event.preventDefault()}
+                            onClick={() => applySuggestion(setup)}
+                            aria-label={`Log ${setup.expense} again: ${setupLine(setup)}`}
+                            className="inline-flex h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted/50"
+                          >
+                            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                            <span className="truncate">{setup.expense}</span>
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <TransactionTagField
+                tags={tagsByUse.length > 0 || tags.length === 0 ? tagsByUse : tags}
+                value={tagId}
+                onChange={pickTag}
+                category={category}
+                onCategoryPick={(next) => { setCategory(next); setCategoryPicked(true) }}
+                showCategory={Boolean(tagId) || isEditMode}
+                tagCategories={tagCategories}
+                pickerOpen={tagPickerOpen}
+                onPickerOpenChange={setTagPickerOpen}
+                create={{
+                  open: showNewTag,
+                  name: newTagName,
+                  iconKey: newTagIconKey,
+                  submitting: isCreatingTag,
+                  onOpenChange: (next) => { setShowNewTag(next); if (!next) { setNewTagName(""); setNewTagIconKey("") } },
+                  onNameChange: setNewTagName,
+                  onIconKeyChange: setNewTagIconKey,
+                  onSubmit: () => void handleCreateTag(),
+                }}
+                loading={isLoadingTaxonomy}
+                highlight={highlightTag}
+                sectionRef={tagSectionRef}
+              />
+
+              {category === "savings" && fundEditable && (
+                <TransactionFundField funds={fundChoice.funds} fundId={fundChoice.fundId} onChange={fundChoice.setFundId} amount={normalizedAmount ?? ""} showEffect={!isEditMode || fundChoice.changed} />
+              )}
+              {fundChoice.paidFrom && <p className="mx-1 text-xs text-muted-foreground">Paid from {fundChoice.paidFrom}. The fund changes with this transaction.</p>}
+
+              <DetailRows>
+                <DetailRow icon={CalendarIcon} label="Date" value={dateRowLabel(normalizedDate, today)} expanded={openRows.has("date")} onToggle={() => toggleRow("date")} testId="date-row">
+                  <div role="radiogroup" aria-label="Date" className="flex flex-wrap gap-2">
+                    <RowChip selected={normalizedDate === today} onClick={() => setDate(new Date())}>Today</RowChip>
+                    <RowChip selected={normalizedDate === yesterday} onClick={() => setDate(yesterdayDate)}>Yesterday</RowChip>
+                    <NativeDateChip value={normalizedDate} selected={normalizedDate !== today && normalizedDate !== yesterday} onChange={(value) => { const next = parseDateValue(value); if (next) setDate(next) }} />
+                  </div>
+                </DetailRow>
+                <DetailRow
+                  icon={CreditCard}
+                  label="Card"
+                  value={selectedCard ? <span className="inline-flex items-center gap-1">{cardChipLabel(selectedCard)}{selectedCard.is_favorite && <Star className="size-3 fill-amber-400 text-amber-500" aria-hidden="true" />}</span> : "None"}
+                  valueMuted={!selectedCard}
+                  expanded={openRows.has("card")}
+                  onToggle={() => toggleRow("card")}
+                  testId="card-row"
+                >
+                  {showNewCard ? (
+                    <InlineCreateCardControl
+                      name={newCardName}
+                      onNameChange={setNewCardName}
+                      onCancel={() => { setShowNewCard(false); setNewCardName("") }}
+                      onSubmit={() => void handleCreateCard()}
+                      isSubmitting={isCreatingCard}
+                      subtitle="It will be selected for this transaction."
+                      surfaceClassName="bg-background"
+                    />
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <div role="radiogroup" aria-label="Choose a card" className="contents">
+                        {cards.map((card) => (
+                          <RowChip key={card.id} selected={card.id === cardId} onClick={() => setCardId(card.id)} ariaLabel={card.name} icon={card.is_favorite ? <Star className={cn("size-3.5", card.id === cardId ? "fill-current" : "fill-amber-400 text-amber-500")} aria-hidden="true" /> : undefined}>
+                            <span className="truncate">{cardChipLabel(card)}</span>
+                          </RowChip>
+                        ))}
+                        <RowChip selected={!cardId} onClick={() => setCardId("")}>No card</RowChip>
+                      </div>
+                      {isLoadingTaxonomy && cards.length === 0 && <span className="inline-flex h-10 items-center px-2 text-sm text-muted-foreground">Loading cards…</span>}
+                      <button type="button" onClick={() => setShowNewCard(true)} className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-border px-3.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+                        <Plus className="size-4" aria-hidden="true" />New card
+                      </button>
+                    </div>
+                  )}
+                </DetailRow>
+                <DetailSwitchRow icon={Users} label="Split" ariaLabel="Split it" checked={isSplit} onCheckedChange={splitProps.onSplitChange} testId="split-row">
+                  <SplitField {...splitProps} embedded />
+                </DetailSwitchRow>
+                {canCreateRecurringRule && (
+                  <DetailSwitchRow
+                    icon={Repeat}
+                    label="Repeat monthly"
+                    checked={makeRecurring}
+                    onCheckedChange={(checked) => {
+                      setMakeRecurring(checked)
+                      if (recurringProps.shouldInitializeSchedule(checked)) recurringProps.onInitializeSchedule()
+                    }}
+                    testId="repeat-row"
+                  >
+                    <TransactionRecurringControls {...recurringProps} embedded />
+                  </DetailSwitchRow>
+                )}
+                <DetailRow
+                  icon={MapPin}
+                  label="Context"
+                  value={selectedContext ? <span className="inline-flex items-center gap-1.5">{SelectedContextIcon && <SelectedContextIcon className="size-4 text-muted-foreground" aria-hidden="true" />}{selectedContext.name}</span> : "None"}
+                  valueMuted={!selectedContext}
+                  onPress={() => setContextPickerOpen(true)}
+                  trailing={selectedContext ? (
+                    <Button type="button" variant="ghost" size="icon" className="size-10 shrink-0 rounded-full" aria-label="Remove context" onClick={() => setContextId("")}>
+                      <X className="size-4" aria-hidden="true" />
+                    </Button>
+                  ) : undefined}
+                  testId="context-row"
+                />
+                <DetailRow
+                  icon={PenLine}
+                  label="Note"
+                  value={notes.trim() ? notes.trim() : "Add"}
+                  valueMuted
+                  expanded={openRows.has("note") || Boolean(notesError)}
+                  onToggle={() => toggleRow("note")}
+                  testId="note-row"
+                >
+                  <TransactionNotesField
+                    value={notes}
+                    onChange={(value) => {
+                      setNotes(value)
+                      if (notesError) setNotesError(validateTransactionNotes(value))
+                    }}
+                    error={notesError}
+                    hideLabel
+                  />
+                </DetailRow>
+              </DetailRows>
+
+              {isEditMode && transactionAlreadyRecurring && <TransactionRecurringControls {...recurringProps} />}
+
+              {error && (
+                <p className="rounded-lg bg-destructive/10 p-2 text-sm text-destructive">{error}</p>
+              )}
+              {quick.captureBatch && <p className="text-sm text-muted-foreground">The save outcome is uncertain. Retry the same save before leaving.</p>}
+              {captureError && <p role="alert" className="text-sm text-destructive">{captureError}</p>}
+              {captureNotice && <p role="status" className="text-sm text-foreground">{captureNotice}</p>}
+              {quick.captureBatch && <Button type="button" variant="outline" disabled={captureBusy || !financialAuthority.authority} onClick={() => void synchronizeCapture()}>Sync Review</Button>}
             </div>
           </div>
 
-          <div className="shrink-0 border-t border-border/50 bg-background/95 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:p-6 sm:pt-4">
+          <div className="shrink-0 border-t border-border/50 bg-background px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-5">
             <Button
               type={missing ? "button" : "submit"}
-              className={cn("w-full h-12 rounded-xl text-base font-semibold", missing && "bg-primary/45 hover:bg-primary/55")}
+              className={cn("h-12 w-full rounded-full text-base font-semibold", missing && "bg-primary/45 hover:bg-primary/55")}
               // With a required field empty, the button takes you there instead of doing nothing.
               onClick={missing ? () => goToMissingField(missing) : undefined}
-              disabled={missing ? isSubmitting || isLoadingTaxonomy || !hasValidRecurringConfig : !canSave}
+              disabled={missing ? isSubmitting || isLoadingTaxonomy || !hasValidRecurringConfig || captureBusy : !canSave || captureBusy}
             >
-              {submitButtonLabel}
+              <Amount>{submitButtonLabel}</Amount>
             </Button>
+            {showSaveForLater && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="mt-1.5 h-10 w-full gap-2 text-[15px] font-semibold text-primary hover:text-primary"
+                disabled={captureBusy || isSubmitting || !financialAuthority.authority}
+                onClick={saveForLater}
+              >
+                <Inbox className="size-4" aria-hidden="true" />{quick.captureBatch ? "Retry saving to Review" : "Save to Review for later"}
+              </Button>
+            )}
           </div>
         </form>
       </ResponsiveDialogFrame>
       <ContextPickerSheet
-      open={contextPickerOpen}
-      onOpenChange={setContextPickerOpen}
-      contexts={contexts}
-      selectedContextId={contextId}
-      isLoading={isLoadingContexts}
-      error={contextLoadError}
-      onRetry={() => void loadContexts()}
-      onSelect={setContextId}
-      onCreate={handleCreateContext}
+        open={contextPickerOpen}
+        onOpenChange={setContextPickerOpen}
+        contexts={contexts}
+        selectedContextId={contextId}
+        isLoading={isLoadingContexts}
+        error={contextLoadError}
+        onRetry={() => void loadContexts()}
+        onSelect={setContextId}
+        onCreate={handleCreateContext}
       />
       {fundQuestion && <FundChangeQuestion
         question={fundQuestion}

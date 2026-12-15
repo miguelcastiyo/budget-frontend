@@ -23,16 +23,18 @@ async function addPurchase(page: Page, description: string, amount: string, tag:
   const editor = page.getByRole("dialog", { name: "New Transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
-  if (category !== "Needs") await editor.getByRole("radiogroup", { name: "Category" }).getByRole("radio", { name: category }).click()
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill(tag)
   await editor.getByRole("button", { name: "Add tag" }).click()
+  if (category !== "Needs") {
+    await editor.getByRole("button", { name: "Change" }).click()
+    await editor.getByRole("radiogroup", { name: "Category" }).getByRole("radio", { name: category }).click()
+  }
   if (context) {
-    await editor.getByRole("button", { name: /More details/ }).click()
-    await editor.getByRole("button", { name: "Choose a context for this transaction" }).click()
+    await editor.getByRole("button", { name: /^Context/ }).click()
     await page.getByRole("dialog", { name: "Context" }).getByRole("button", { name: new RegExp(context) }).click()
   }
-  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await editor.getByRole("button", { name: /^Add · / }).click()
   await expect(editor).toHaveCount(0)
 }
 
@@ -272,7 +274,7 @@ test("a goal fund that paid for the trip reads spent, moves what's left and arch
   await expect(move.getByTestId("move-effect")).toContainText("Emergency Fund goes up to $1,020")
   await move.getByRole("button", { name: "Move $20 to Emergency Fund" }).click()
   await expect(move).toHaveCount(0)
-  await expect(page.getByRole("status")).toContainText("Moved $20 to Emergency Fund. Japan vacation is archived.")
+  await expect(page.getByRole("status").filter({ hasText: "Moved $20" })).toContainText("Moved $20 to Emergency Fund. Japan vacation is archived.")
   await expect(hero).toContainText("Archived")
   await expect(hero).toContainText("$0")
   const activity = page.getByRole("region", { name: "Activity" })

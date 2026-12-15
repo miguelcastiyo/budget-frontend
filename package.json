@@ -58,6 +58,7 @@
     "test:unlock-grace": "node scripts/test-unlock-grace.cjs",
     "test:backend-proxy": "node scripts/test-backend-proxy.cjs",
     "test:shared-transaction-sheet": "node scripts/test-shared-transaction-sheet.cjs",
+    "test:log-sheet": "node scripts/test-log-sheet.cjs",
     "test:responsive-trays": "node scripts/test-responsive-trays.cjs",
     "test:compatibility-audit": "node scripts/test-compatibility-audit.cjs",
     "test:encrypted-record-adapters": "node scripts/test-encrypted-record-adapters.cjs",

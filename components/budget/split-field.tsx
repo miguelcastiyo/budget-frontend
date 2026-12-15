@@ -30,6 +30,8 @@ interface SplitFieldProps {
   recurring?: boolean
   /** "Amount you pay" on a recurring bill. */
   idPrefix?: string
+  /** Inside the transaction sheet's Split row: no box and no switch of its own (the row has them); shows only while split. */
+  embedded?: boolean
 }
 
 function Choice({ selected, onSelect, children, testId }: { selected: boolean; onSelect: () => void; children: React.ReactNode; testId?: string }) {
@@ -52,19 +54,19 @@ function Choice({ selected, onSelect, children, testId }: { selected: boolean; o
 
 /** The Add sheet's Split: what you paid, your share, and whether the rest is owed to you or already settled. */
 export function SplitField(props: SplitFieldProps) {
-  const { isSplit, onSplitChange, totalCents, shareMode, onShareModeChange, otherShare, onOtherShareChange, shareCents, settle, onSettleChange, shareError, monthName, recurring = false, idPrefix = "split" } = props
+  const { isSplit, onSplitChange, totalCents, shareMode, onShareModeChange, otherShare, onOtherShareChange, shareCents, settle, onSettleChange, shareError, monthName, recurring = false, idPrefix = "split", embedded = false } = props
   const half = totalCents > 0 ? halfShareCents(totalCents) : null
   const ready = shareMode !== "unset" && shareCents != null && !shareError && totalCents > 0
   const summary = !ready ? null : recurring ? recurringSplitSummaryLine(shareCents, totalCents, settle) : splitSummaryLine(shareCents, totalCents, settle === "settled" ? "settled" : "owed", monthName)
   return (
-    <div className="space-y-3 rounded-xl border border-border/60 p-3" data-testid="split-field">
-      <div className="flex items-center justify-between gap-3">
+    <div className={embedded ? "space-y-3 pb-3" : "space-y-3 rounded-xl border border-border/60 p-3"} data-testid="split-field" hidden={embedded && !isSplit}>
+      {!embedded && <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <Label htmlFor={`${idPrefix}-switch`} className="text-sm font-medium">Split it</Label>
           <p className="text-xs text-muted-foreground">Count only your share. Track what you’re owed.</p>
         </div>
         <Switch id={`${idPrefix}-switch`} aria-label="Split it" checked={isSplit} onCheckedChange={onSplitChange} />
-      </div>
+      </div>}
       {isSplit && (
         <>
           {shareMode === "unset" && <p className="text-xs text-muted-foreground">This was marked Split before shares. Pick your share to keep track of what’s owed.</p>}

@@ -22,7 +22,7 @@ async function createTransaction(page: Page, description: string, amount: string
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill("Groceries")
   await editor.getByRole("button", { name: "Add tag" }).click()
-  await editor.getByRole("button", { name: "Add Transaction", exact: true }).click()
+  await editor.getByRole("button", { name: /^Add · / }).click()
   await expect(editor).toHaveCount(0)
 }
 
@@ -61,8 +61,7 @@ test("tapping the handle dismisses the context picker and the filters tray", asy
   await openActivity(page)
 
   const editor = await openNewTransaction(page)
-  await editor.getByRole("button", { name: "More details" }).click()
-  await editor.getByRole("button", { name: "Choose a context for this transaction" }).click()
+  await editor.getByRole("button", { name: /^Context/ }).click()
   const picker = page.getByRole("dialog", { name: "Context" })
   await expect(picker).toBeVisible()
   await handleOf(picker).click()

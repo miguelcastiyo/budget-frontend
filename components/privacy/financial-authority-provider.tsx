@@ -6,7 +6,7 @@ import { ApiError, apiClient } from "@/lib/api/client"
 import { EncryptedFinancialAuthority } from "@/lib/privacy/encrypted-authority"
 import { VaultManager } from "@/lib/privacy/vault-manager"
 import { createPassphraseWrapper, createRecoveryWrapper, generateRecoverySecret, type VaultInitializationPayload } from "@/lib/privacy/vault-crypto"
-import type { TransactionFilters, TransactionMark, Card, Context, CreateTransactionRequest, CreateFundEntryRequest, CreateFundRequest, DataRunItem, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Tag, Transaction, TransactionSuggestionsResponse, UpdateFundEntryRequest, UpdateFundRequest, UpdateTransactionRequest, MonthCloseoutResponse, CloseMonthRequest, UpdateMonthCloseoutRequest, ReplaceSavingsPlanRequest, InsightsMetricsResponse, InsightsTagDetailResponse, CommitmentsResponse } from "@/lib/domain/financial/app-types"
+import type { TransactionFilters, TransactionMark, Card, Context, CreateTransactionRequest, CreateFundEntryRequest, CreateFundRequest, DataRunItem, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Tag, Transaction, TransactionSuggestion, TransactionSuggestionsResponse, Category, UpdateFundEntryRequest, UpdateFundRequest, UpdateTransactionRequest, MonthCloseoutResponse, CloseMonthRequest, UpdateMonthCloseoutRequest, ReplaceSavingsPlanRequest, InsightsMetricsResponse, InsightsTagDetailResponse, CommitmentsResponse } from "@/lib/domain/financial/app-types"
 import { encryptedCommitments, encryptedFundCloseoutSummary, encryptedInsights, encryptedInsightsTag, encryptedMonthOverview, encryptedRecurring } from "@/lib/privacy/encrypted-authority/derived"
 import { requireEncryptedAuthority, type EncryptedOperationDependencies } from "@/lib/privacy/encrypted-authority/authority-adapters"
 import { pendingDevelopmentEnabled } from "@/lib/privacy/encrypted-authority/pending-development"
@@ -27,11 +27,13 @@ import { getEncryptedSavingsPlan, replaceEncryptedSavingsPlan } from "@/lib/priv
 import { commitEncryptedCsvImport, exportEncryptedTransactionsCsv, countEncryptedExportTransactions, getEncryptedDataRuns, getEncryptedImportTags, planEncryptedCsvImport, repairEncryptedCsvImportLineage, rollbackEncryptedCsvImport, type EncryptedCsvImportOptions } from "@/lib/privacy/encrypted-authority/import-operations"
 import type { CsvImportPlan, CsvRow } from "@/lib/domain/financial/csv"
 import { materializeEncryptedRecurring, type RecurringMaterializationResult } from "@/lib/privacy/encrypted-authority/recurring-mutation"
-import { oldSplitsFromState, owedSplitsFromState, tagQuickPicksFromState, taxonomyFromState, transactionsPageFromState, type OwedSplits } from "@/lib/domain/financial/view-models"
+import { oldSplitsFromState, owedSplitsFromState, recentSetupsFromState, tagCategoriesFromState, tagsByUseFromState, taxonomyFromState, transactionsPageFromState, type OwedSplits } from "@/lib/domain/financial/view-models"
 import { getLocalDateKey } from "@/lib/date-filters"
 import { enrollQuickUnlock as enrollQuickUnlockClient, quickUnlockCapability, resolveQuickUnlockCapability, unlockWithQuickUnlockKeys } from "@/lib/privacy/quick-unlock"
 import { UNLOCK_GRACE_ACTIVITY_INTERVAL_MS, clearStoredUnlockGrace, establishUnlockGrace, redeemStoredUnlockGrace } from "@/lib/privacy/unlock-grace"
 
+
+export interface TransactionReferences { tags: Tag[]; quickPickTags: Tag[]; tagsByUse: Tag[]; tagCategories: Record<string, Category>; recentSetups: TransactionSuggestion[]; cards: Card[]; contexts: Context[] }
 interface FinancialAuthorityContextValue {
   isVaultSetupRequired: boolean
   isLoading: boolean
@@ -77,7 +79,11 @@ interface FinancialAuthorityContextValue {
   getContexts: () => Promise<{ items: Context[] }>
   getTags: () => Promise<Tag[]>
   getCards: () => Promise<Card[]>
-  getTransactionReferences: () => Promise<{ tags: Tag[]; quickPickTags: Tag[]; cards: Card[]; contexts: Context[] }>
+  /**
+   * Tags, cards and contexts for the transaction sheet. `tagsByUse` is every tag, most used first, and `quickPickTags` its first five;
+   * `tagCategories` is each used tag's usual category; `recentSetups` is Log again (see `recentSetupsFromState`).
+   */
+  getTransactionReferences: () => Promise<TransactionReferences>
   getOldestTransactionDate: () => Promise<string | null>
   getTransactionsPage: (filters: TransactionFilters, page?: number) => Promise<any>
   createTag: (input: { name: string; icon_key?: string | null }) => Promise<Tag>
@@ -381,7 +387,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     getContexts: async () => runEncrypted((deps) => getEncryptedContexts(deps)),
     getTags: async () => runEncrypted((deps) => getEncryptedTags(deps)),
     getCards: async () => runEncrypted((deps) => getEncryptedCards(deps)),
-    getTransactionReferences: async () => runEncrypted((deps) => { const state = deps.authority.getState(); const references = taxonomyFromState(state); return { tags: references.tags, quickPickTags: tagQuickPicksFromState(state, 5), cards: references.cards, contexts: references.contexts } }),
+    getTransactionReferences: async () => runEncrypted((deps) => { const state = deps.authority.getState(); const references = taxonomyFromState(state); const tagsByUse = tagsByUseFromState(state); return { tags: references.tags, quickPickTags: tagsByUse.slice(0, 5), tagsByUse, tagCategories: tagCategoriesFromState(state), recentSetups: recentSetupsFromState(state, getLocalDateKey(), 5), cards: references.cards, contexts: references.contexts } }),
     getOldestTransactionDate: async () => runEncrypted((deps) => {
       const transactions = deps.authority.getState().transactions
       return transactions.reduce<string | null>((oldest, transaction) => oldest === null || transaction.date < oldest ? transaction.date : oldest, null)
