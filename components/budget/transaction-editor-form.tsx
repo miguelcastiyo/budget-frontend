@@ -941,22 +941,27 @@ export function TransactionEditorForm({
               </div>
 
               {showLogAgain && (
-                <div className="space-y-2" data-testid="log-again">
+                <div className="min-w-0 space-y-2" data-testid="log-again">
                   <div className="mx-1 flex items-center justify-between gap-2">
                     <p className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground" id="log-again-label"><Clock className="size-3.5" aria-hidden="true" />Log again</p>
                     <p className="truncate text-xs text-muted-foreground">fills tag, card, category</p>
                   </div>
-                  <div role="list" aria-labelledby="log-again-label" className="flex flex-wrap gap-2">
+                  {/* One row that scrolls sideways; the fade and the matching right padding hint that more chips sit past the edge. */}
+                  <div
+                    role="list"
+                    aria-labelledby="log-again-label"
+                    className="-mx-1 flex gap-2 overflow-x-auto px-1 pr-8 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  >
                     {recentSetups.map((setup) => {
                       const Icon = getTagIcon(setup.tag.name, setup.tag.icon_key)
                       return (
-                        <div role="listitem" key={setup.expense} className="max-w-full">
+                        <div role="listitem" key={setup.expense} className="shrink-0">
                           <button
                             type="button"
                             onPointerDown={(event) => event.preventDefault()}
                             onClick={() => applySuggestion(setup)}
                             aria-label={`Log ${setup.expense} again: ${setupLine(setup)}`}
-                            className="inline-flex h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted/50"
+                            className="inline-flex h-10 max-w-[14rem] cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm font-medium hover:bg-muted/50"
                           >
                             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                             <span className="truncate">{setup.expense}</span>

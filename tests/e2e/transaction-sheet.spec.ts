@@ -175,6 +175,55 @@ test("logging again: one tap fills the setup, the category follows the tag, More
   await expect(list.getByRole("button", { name: /Blue Bottle/ })).toHaveCount(2)
 })
 
+test("on a narrow phone, Log again stays on one scrolling row and tag rows reach the right edge", async ({ page }) => {
+  test.setTimeout(120000)
+  await setupEncryptedFixture(page, false)
+  await page.setViewportSize({ width: 320, height: 640 })
+  await openActivity(page)
+  const open = async () => {
+    await primaryNav(page).getByRole("button", { name: "Log transaction" }).click()
+    const sheet = page.getByRole("dialog", { name: "New Transaction" })
+    await expect(sheet).toBeVisible()
+    return sheet
+  }
+
+  // Three places, each with its own long tag, so Log again has three chips and the tags wrap.
+  for (const [expense, tag] of [["Blue Bottle Coffee", "Coffee shops"], ["Trader Joe's", "Groceries and household"], ["Corner Laundromat", "Laundry"]]) {
+    const editor = await open()
+    await editor.getByLabel("Amount", { exact: true }).fill("4.50")
+    await editor.getByLabel("Description", { exact: true }).fill(expense)
+    await editor.getByRole("button", { name: "New tag" }).click()
+    await editor.getByPlaceholder("Tag name").fill(tag)
+    await editor.getByRole("button", { name: "Add tag" }).click()
+    await editor.getByRole("button", { name: "Add · $4.50" }).click()
+    await expect(editor).toHaveCount(0)
+  }
+
+  const editor = await open()
+  const logAgain = editor.getByTestId("log-again").getByRole("listitem")
+  await expect(logAgain).toHaveCount(3)
+  // The row scrolls inside the sheet instead of widening it.
+  const logAgainBox = await editor.getByTestId("log-again").boundingBox()
+  expect(logAgainBox!.x).toBeGreaterThanOrEqual(0)
+  expect(logAgainBox!.x + logAgainBox!.width).toBeLessThanOrEqual(320)
+  const tops = await logAgain.evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)))
+  expect(new Set(tops).size).toBe(1)
+
+  const chips = editor.getByTestId("tag-chips")
+  const layout = await chips.evaluate((wrap) => {
+    const right = wrap.getBoundingClientRect().right
+    const rows = new Map<number, number>()
+    for (const chip of wrap.querySelectorAll("button")) {
+      const box = chip.getBoundingClientRect()
+      rows.set(Math.round(box.top), Math.max(rows.get(Math.round(box.top)) ?? 0, box.right))
+    }
+    return { right, rowRights: [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, rowRight]) => rowRight) }
+  })
+  expect(layout.right).toBeLessThanOrEqual(320)
+  expect(layout.rowRights.length).toBeGreaterThan(1)
+  for (const rowRight of layout.rowRights.slice(0, -1)) expect(Math.abs(rowRight - layout.right)).toBeLessThan(1)
+})
+
 test("the Insights empty state opens the sheet without leaving Insights", async ({ page }) => {
   test.setTimeout(90000)
   await setupEncryptedFixture(page, false)

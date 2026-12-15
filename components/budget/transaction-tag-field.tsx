@@ -90,7 +90,9 @@ export function TransactionTagField({ tags, value, onChange, category, onCategor
       ) : tags.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border/60 px-3 py-2.5 text-sm text-muted-foreground">{loading ? "Loading tags…" : "Create a tag to use it for this transaction."}</p>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        // Chips grow to fill each row, so a wrapped row never leaves a ragged gap on the right.
+        // The zero-width spacer at the end takes up the last row's free space, so its chips keep their natural width.
+        <div className="flex flex-wrap gap-2" data-testid="tag-chips">
           <div role="radiogroup" aria-label="Choose a tag" className="contents">
             {chips.map((tag) => {
               const Icon = getTagIcon(tag.name, tag.icon_key)
@@ -105,7 +107,7 @@ export function TransactionTagField({ tags, value, onChange, category, onCategor
                   title={tag.name}
                   onClick={() => onChange(tag.id)}
                   className={cn(
-                    "inline-flex h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors",
+                    "inline-flex h-10 max-w-full grow cursor-pointer items-center justify-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors",
                     checked ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:bg-muted/50"
                   )}
                 >
@@ -119,10 +121,11 @@ export function TransactionTagField({ tags, value, onChange, category, onCategor
             type="button"
             aria-label={hasMore ? `All ${tags.length} tags` : "All tags"}
             onClick={() => onPickerOpenChange(true)}
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-dashed border-border px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex h-10 grow cursor-pointer items-center justify-center gap-2 rounded-full border border-dashed border-border px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <Search className="size-4" aria-hidden="true" />More
           </button>
+          <span aria-hidden="true" className="h-0 basis-0 grow-[999]" />
         </div>
       )}
       {showCategory && (
