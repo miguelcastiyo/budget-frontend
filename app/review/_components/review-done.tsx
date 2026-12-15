@@ -27,7 +27,7 @@ export function ReviewDone({ filed, skipped, onReviewSkipped }: Props) {
         </span>
         <h2 className="mt-4 text-[26px] font-bold tracking-tight">{empty ? "Nothing to review yet." : skipped.length && !summary.count ? "You’ve reached the end of this pass." : "All caught up"}</h2>
         <p className="mt-1.5 max-w-xs text-[15px] text-muted-foreground tabular-nums">
-          {empty ? "Tap + and pick Quick Add to capture an expense in a few taps, then sort it out here."
+          {empty ? "Tap Add, type the amount and choose Save to Review for later. Sort it out here when you have a minute."
             : summary.count ? <>You filed {summary.count} {summary.count === 1 ? "transaction" : "transactions"} worth <span className="font-semibold text-foreground"><Amount>{money(summary.totalCents)}</Amount></span>.</>
             : "Everything left was skipped for now."}
         </p>

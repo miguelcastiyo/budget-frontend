@@ -11,7 +11,7 @@ import { apiClient } from "@/lib/api/client"
 import type { InviteResponse } from "@/lib/api/types"
 import { SettingsGroup } from "../_components/settings-row"
 import { InviteSheet, InvitedRow, PersonRow, PersonSheet, SelfRow } from "./_components/people-parts"
-import { draftFromInvite, emptyDraft, firstName, groupPeople, inviteRequest, peopleErrorMessage, type InviteDraft } from "./_lib/people"
+import { draftFromInvite, emptyDraft, firstName, groupPeople, inviteRequest, peopleErrorMessage, peopleLoadErrorMessage, type InviteDraft } from "./_lib/people"
 
 export default function PeopleSettingsPage() {
   const { profile, isLoading: isAuthLoading } = useAuth()
@@ -42,7 +42,7 @@ export default function PeopleSettingsPage() {
       setNow(new Date())
       setLoadError(null)
     } catch (error) {
-      setLoadError(peopleErrorMessage(error, "We couldn't load the people you invited."))
+      setLoadError(peopleLoadErrorMessage(error, "We couldn't load the people you invited."))
     } finally {
       setIsLoading(false)
     }

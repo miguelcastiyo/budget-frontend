@@ -21,6 +21,7 @@ const checks = [
   ["no glass tokens are left", !/--mobile-nav-(surface|blur|saturation|shadow|solid-fallback|edge-gap)/.test(css)],
   ["no chip behind the active tab", !css.includes(".mobile-nav-icon-active") && !nav.includes("mobile-nav-icon-active")],
   ["content clears the bar and the home indicator", /padding-bottom:\s*calc\(var\(--mobile-nav-height\) \+ env\(safe-area-inset-bottom, 0px\) \+ var\(--mobile-nav-content-gap\)\)/.test(rule(".pb-mobile-nav"))],
+  ["tab hover is only for pointers that hover, so iOS never leaves a tapped tab looking active", /@media \(hover: hover\)\s*\{\s*\.mobile-nav-item:hover/.test(css) && !/\n  \.mobile-nav-item:hover/.test(css)],
   ["Add stays in the middle of five", /\{ type: "route", href: "\/transactions"[^\n]*\n\s*\{ type: "action", action: "log-transaction"/.test(nav) && nav.includes("grid-cols-5")],
 ]
 

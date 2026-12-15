@@ -59,6 +59,9 @@ test("Review files captures one card at a time, with suggestions, gestures, Undo
   await page.getByRole("link", { name: "Open Review" }).click()
   await expect(page).toHaveURL(/\/review$/)
   await expect(page.getByRole("heading", { name: "Nothing to review yet." })).toBeVisible()
+  // It points to where capturing lives now: Save to Review for later in the Add sheet.
+  await expect(page.getByRole("region", { name: "Review finished" })).toContainText("Tap Add, type the amount and choose Save to Review for later.")
+  await expect(page.getByText(/Quick Add/)).toHaveCount(0)
 
   await capture(page, "12.00", "Market")
   await page.clock.setFixedTime(new Date("2026-12-11T09:05:00"))

@@ -8,7 +8,7 @@ import { HideAmountsButton } from "@/components/privacy/amount"
 import { BottomNav, FloatingAddButton } from "@/components/layout/bottom-nav"
 import { useTransactionCreated, useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
 import { TransactionDetailSheet } from "@/components/budget/transaction-detail-sheet"
-import { ErrorDialog, type ErrorDialogState } from "@/components/common/error-dialog"
+import { ErrorDialog, transactionError, type ErrorDialogState } from "@/components/common/error-dialog"
 import { Button } from "@/components/ui/button"
 import { mergeTransactionPages, replaceTransaction } from "@/lib/transaction-collection"
 import { ApiError } from "@/lib/api/client"
@@ -56,14 +56,6 @@ const PAGE_SIZE = 50
 const MONTH_KEY = /^\d{4}-\d{2}$/
 
 const emptySummary: TransactionSummary = { total_spent: "0.00", count: 0, avg_transaction: "0.00", split_count: 0 }
-
-function transactionError(err: unknown, fallbackMessage: string): ErrorDialogState | null {
-  if (err instanceof ApiError) {
-    if (err.status >= 500) return null
-    return { title: "Transaction request failed", message: err.error.message, requestId: err.requestId, status: err.status, code: err.error.code }
-  }
-  return { title: "Transaction request failed", message: fallbackMessage }
-}
 
 function parseCategoryQuery(value: string): Category | null {
   return value === "needs" || value === "wants" || value === "savings" ? value : null

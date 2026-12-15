@@ -754,7 +754,9 @@ export function TransactionEditorForm({
     primarySuggestion &&
     expense.length > 0 &&
     primarySuggestion.expense.toLocaleLowerCase().startsWith(expense.toLocaleLowerCase())
+  // Only while Description has focus: shown after you move on, it would read as text the field doesn't hold.
   const expenseAutocompleteCompletion =
+    focusedField === "description" &&
     primarySuggestionIsPrefixMatch &&
     primarySuggestion.expense.length > expense.length
       ? primarySuggestion.expense.slice(expense.length)
@@ -902,6 +904,7 @@ export function TransactionEditorForm({
                   />
                   {expenseAutocompleteCompletion && (
                     <div
+                      data-testid="description-completion"
                       className="pointer-events-none absolute inset-0 z-20 flex h-[3.25rem] items-center overflow-hidden rounded-xl px-3 text-base"
                       aria-hidden="true"
                     >

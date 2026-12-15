@@ -179,7 +179,7 @@ function SingleNotableSpendingRow({ item }: { item: InsightsLargestTransactionIt
           <TransactionPresenceIndicators hasNotes={Boolean(item.notes)} />
         </div>
       </div>
-      <p className="shrink-0 text-right text-sm font-semibold">-<Amount>{formatMoney(item.amount)}</Amount></p>
+      <p className="shrink-0 text-right text-sm font-semibold tabular-nums"><Amount>{formatMoney(item.amount)}</Amount></p>
     </div>
   )
 }
@@ -214,7 +214,7 @@ function GroupedNotableSpendingRow({
         </div>
       </div>
       <p className="shrink-0 text-right text-sm font-semibold">
-        -<Amount>{formatMoney(item.totalAmount)}</Amount>
+        <Amount>{formatMoney(item.totalAmount)}</Amount>
         <span className="block text-[10px] font-medium text-muted-foreground">total</span>
       </p>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/40" />
@@ -242,7 +242,7 @@ export function NotableSpendingGroupSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={group.expense}
-      description={`-${formatMoney(group.totalAmount)} total`}
+      description={`${formatMoney(group.totalAmount)} total`}
       mobileSize="compact"
       desktopClassName="sm:w-[min(calc(100dvw-2rem),42rem)] sm:max-w-[42rem]"
       bodyClassName="pb-6"
@@ -295,7 +295,7 @@ export function NotableSpendingGroupSheet({
                         />
                       </div>
                     </div>
-                    <p className="shrink-0 text-right text-sm font-semibold">-<Amount>{formatMoney(transaction.amount)}</Amount></p>
+                    <p className="shrink-0 text-right text-sm font-semibold tabular-nums"><Amount>{formatMoney(transaction.amount)}</Amount></p>
                   </div>
                 </div>
               )

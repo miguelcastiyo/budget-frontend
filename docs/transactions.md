@@ -39,7 +39,7 @@ One column on every screen size (`max-w-lg`, `lg:max-w-2xl`). From the top:
    - While searching: "23 matches · $412.60" and, across months, "since March 2025 · about $20 a month".
 6. **Review** row (`_components/review-entry-row.tsx`), not while searching.
 7. **Coming up** (month view only): "Coming up this month", the first bills ("Electric, Car payment, Rent and 3 more") and their total. It opens into the bills; one opens the detail, which says it posts on its due date. For a past month it reads "Not logged in [month]".
-8. **List** (`_components/activity-list.tsx`): by day ("Today · Fri, Dec 11") with the day's total, or, searching all time, by month with "3 · $41.30". A row shows the tag colour and icon, the description, tag · card · context (with the date first in search), mark icons, and the amount **without a minus sign**: everything here is spending.
+8. **List** (`_components/activity-list.tsx`, rows from the shared `components/budget/transaction-row.tsx`): by day ("Today · Fri, Dec 11") with the day's total, or, searching all time, by month with "3 · $41.30". A row shows the tag colour and icon, the description, tag · card · context (with the date first in search), mark icons, and the amount **without a minus sign**: everything here is spending.
 9. **More**: "Earlier in December · 14 more" loads the next 50.
 
 Empty states: "No transactions yet" with Add Transaction when nothing has been logged at all; "No matches" with **Clear filters** (clears filters and search); "Nothing logged in [month] yet".

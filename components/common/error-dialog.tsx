@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { AlertTriangle, Copy } from "lucide-react"
+import { ApiError } from "@/lib/api/client"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -11,6 +12,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+
+/**
+ * The dialog's state for a failed transaction request. A 5xx gives null: the global error dialog already
+ * shows those.
+ */
+export function transactionError(err: unknown, fallbackMessage: string): ErrorDialogState | null {
+  if (err instanceof ApiError) {
+    if (err.status >= 500) return null
+    return { title: "Transaction request failed", message: err.error.message, requestId: err.requestId, status: err.status, code: err.error.code }
+  }
+  return { title: "Transaction request failed", message: fallbackMessage }
+}
 
 export interface ErrorDialogState {
   title: string

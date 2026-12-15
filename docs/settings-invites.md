@@ -51,7 +51,7 @@ The words come from `peopleErrorMessage`:
 - **Validation errors (422):** one plain sentence for each field.
 - **Not found (404):** "That invite or account is gone already." The list is then loaded again.
 - **Forbidden (403):** "Only the owner can do that."
-- If the list can't load, the page shows the error and a Try again button.
+- If the list can't load, the page shows the error and a Try again button. The words come from `peopleLoadErrorMessage`: the same as above, except that a 404 says "We couldn't load the people you invited.", because there it means the list is missing, not that one invite is gone.
 
 ## Code
 

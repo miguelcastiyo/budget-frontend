@@ -6,7 +6,7 @@ import { formatCurrency } from "@/lib/formatters"
 import { comingUpLine, monthName } from "@/lib/domain/financial/activity"
 import type { Transaction } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
-import { ActivityRow } from "./activity-list"
+import { TransactionRow } from "@/components/budget/transaction-row"
 import { Amount } from "@/components/privacy/amount"
 
 /**
@@ -38,7 +38,7 @@ export function ComingUpRow({ items, total, month, isCurrentMonth, onSelect }: {
       </button>
       {open && (
         <div className="divide-y divide-border/70 border-t border-border/70">
-          {items.map((item) => <ActivityRow key={item.id} transaction={item} withDate onSelect={onSelect} />)}
+          {items.map((item) => <TransactionRow key={item.id} transaction={item} withDate onSelect={onSelect} />)}
         </div>
       )}
     </section>

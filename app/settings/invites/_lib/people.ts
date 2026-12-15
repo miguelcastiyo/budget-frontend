@@ -190,6 +190,15 @@ export function peopleErrorMessage(error: unknown, fallback: string): string {
   return error.error.message || fallback
 }
 
+/**
+ * Plain words for a list that failed to load. A 404 here is the list itself missing, not one invite
+ * that is gone, so it gets the fallback rather than "gone already".
+ */
+export function peopleLoadErrorMessage(error: unknown, fallback: string): string {
+  if (isApiErrorLike(error) && error.status === 404) return fallback
+  return peopleErrorMessage(error, fallback)
+}
+
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return "?"

@@ -89,6 +89,14 @@ test("on a phone the add sheet moves you along: Amount first, Enter on Descripti
   await description.pressSequentially("u")
   await expect(editor.getByRole("button", { name: /^Use Lunch: Food/ })).toBeVisible()
   expect((await tagLabel.boundingBox())?.y).toBe(before)
+  // The grey completion shows only while Description has focus: after moving on, the field shows what it holds.
+  const completion = editor.getByTestId("description-completion")
+  await expect(completion).toHaveText("Lunch")
+  await amount.focus()
+  await expect(completion).toHaveCount(0)
+  await expect(description).toHaveValue("Lu")
+  await description.focus()
+  await expect(completion).toHaveText("Lunch")
   await description.press("Enter")
   await expect(description).toHaveValue("Lunch")
   await expect(editor.getByRole("radiogroup", { name: "Choose a tag" }).getByRole("radio", { name: "Food" })).toHaveAttribute("aria-checked", "true")
@@ -175,7 +183,7 @@ test("logging again: one tap fills the setup, the category follows the tag, More
   await expect(list.getByRole("button", { name: /Blue Bottle/ })).toHaveCount(2)
 })
 
-test("on a narrow phone, Log again stays on one scrolling row and tag rows reach the right edge", async ({ page }) => {
+test("on a narrow phone, Log again and Tag each stay on one scrolling row inside the sheet", async ({ page }) => {
   test.setTimeout(120000)
   await setupEncryptedFixture(page, false)
   await page.setViewportSize({ width: 320, height: 640 })
@@ -209,19 +217,32 @@ test("on a narrow phone, Log again stays on one scrolling row and tag rows reach
   const tops = await logAgain.evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)))
   expect(new Set(tops).size).toBe(1)
 
-  const chips = editor.getByTestId("tag-chips")
-  const layout = await chips.evaluate((wrap) => {
-    const right = wrap.getBoundingClientRect().right
-    const rows = new Map<number, number>()
-    for (const chip of wrap.querySelectorAll("button")) {
-      const box = chip.getBoundingClientRect()
-      rows.set(Math.round(box.top), Math.max(rows.get(Math.round(box.top)) ?? 0, box.right))
+  // Tags work the same way: one row of chips that scrolls, with More pinned inside the screen.
+  const tagRow = editor.getByRole("radiogroup", { name: "Choose a tag" })
+  // Measured in one read, so the sheet's slide-in can't move things between measurements.
+  const tagLayout = await editor.getByTestId("tag-chips").evaluate((wrap) => {
+    const row = wrap.querySelector<HTMLElement>('[role="radiogroup"]')!
+    const more = wrap.querySelector<HTMLElement>('button[aria-label="All tags"]')!.getBoundingClientRect()
+    return {
+      tops: [...row.querySelectorAll('[role="radio"]'), wrap.querySelector('button[aria-label="All tags"]')!].map((chip) => Math.round(chip.getBoundingClientRect().top)),
+      scrolls: row.scrollWidth > row.clientWidth,
+      moreRight: more.right,
     }
-    return { right, rowRights: [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, rowRight]) => rowRight) }
   })
-  expect(layout.right).toBeLessThanOrEqual(320)
-  expect(layout.rowRights.length).toBeGreaterThan(1)
-  for (const rowRight of layout.rowRights.slice(0, -1)) expect(Math.abs(rowRight - layout.right)).toBeLessThan(1)
+  expect(tagLayout.tops).toHaveLength(4)
+  expect(new Set(tagLayout.tops).size).toBe(1)
+  expect(tagLayout.scrolls).toBe(true)
+  expect(tagLayout.moreRight).toBeLessThanOrEqual(320)
+
+  // A tag past the edge scrolls into view when it is picked.
+  await editor.getByRole("button", { name: "All tags" }).click()
+  await page.getByRole("dialog", { name: "Choose tag" }).getByRole("button", { name: /Laundry/ }).click()
+  const laundry = tagRow.getByRole("radio", { name: "Laundry" })
+  await expect(laundry).toHaveAttribute("aria-checked", "true")
+  await expect.poll(async () => {
+    const [chip, row] = await Promise.all([laundry.boundingBox(), tagRow.boundingBox()])
+    return chip!.x >= row!.x - 1 && chip!.x + chip!.width <= row!.x + row!.width + 1
+  }).toBe(true)
 })
 
 test("the Insights empty state opens the sheet without leaving Insights", async ({ page }) => {

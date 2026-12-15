@@ -82,5 +82,9 @@ assert.equal(people.peopleErrorMessage({ status: 422, error: { message: "Request
 assert.equal(people.peopleErrorMessage({ status: 404, error: { message: "Invitation not found" } }, "x"), "That invite or account is gone already. The list has been refreshed.")
 assert.equal(people.peopleErrorMessage({ status: 403, error: { message: "Forbidden" } }, "x"), "Only the owner can do that.")
 assert.equal(people.peopleErrorMessage(new Error("network"), "We couldn't send the invite."), "We couldn't send the invite.")
+// Loading the list: a 404 is the list missing, not an invite that is gone.
+assert.equal(people.peopleLoadErrorMessage({ status: 404, error: { message: "Not found" } }, "We couldn't load the people you invited."), "We couldn't load the people you invited.")
+assert.equal(people.peopleLoadErrorMessage({ status: 403, error: { message: "Forbidden" } }, "x"), "Only the owner can do that.")
+assert.equal(people.peopleLoadErrorMessage(new Error("network"), "We couldn't load the people you invited."), "We couldn't load the people you invited.")
 
 console.log("test-people: ok")

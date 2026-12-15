@@ -217,8 +217,11 @@
     transition: transform 140ms ease, color 160ms ease, opacity 140ms ease;
   }
 
-  .mobile-nav-item:hover {
-    color: var(--foreground);
+  /* Only where a pointer can hover: iOS keeps :hover on the last tab tapped, which then looked active too. */
+  @media (hover: hover) {
+    .mobile-nav-item:hover {
+      color: var(--foreground);
+    }
   }
 
   .mobile-nav-item:active {

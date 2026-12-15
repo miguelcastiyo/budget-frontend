@@ -25,6 +25,7 @@ import { TodoCard } from "./_components/todo-card"
 import { FundsRow } from "./_components/funds-row"
 import { RecurringRow } from "./_components/recurring-row"
 import { OverviewSkeleton } from "./_components/overview-skeleton"
+import { OverviewTransactionTray } from "./_components/overview-transaction-tray"
 import { formatSavingsCurrency } from "@/lib/formatters"
 import type { OwedSummary } from "@/lib/domain/financial/split"
 
@@ -42,7 +43,8 @@ export default function OverviewPage() {
   const [closeoutTrayMode, setCloseoutTrayMode] = useState<MonthCloseoutTrayMode>("close")
   const data = useOverviewData(currentMonth)
   const { overview, closeout, isLoading, error, reload } = data
-  const { openCreate, openEdit } = useTransactionSheet()
+  const { openCreate } = useTransactionSheet()
+  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null)
 
   useEffect(() => {
     setSetupDismissed(window.localStorage.getItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY) === "1")
@@ -84,8 +86,9 @@ export default function OverviewPage() {
     data.setCloseout(next)
     void reload()
   }
-  const handleTransactionUpdated = (transaction: Transaction) => {
-    data.replaceRecentTransaction(transaction)
+  // After an edit, a paid back or a delete (null) from the detail tray.
+  const handleTransactionChanged = (transaction: Transaction | null) => {
+    if (transaction) data.replaceRecentTransaction(transaction)
     void reload()
   }
   const handleSetupTask = (key: SetupTask["key"]) => {
@@ -159,9 +162,8 @@ export default function OverviewPage() {
                 transactions={overview.recent_transactions}
                 title="Recent"
                 className="gap-0 py-0"
-                showViewAll
                 onViewAll={() => router.push(`/transactions?${monthQuery()}`)}
-                onTransactionClick={(transaction) => openEdit(transaction, handleTransactionUpdated)}
+                onTransactionClick={setSelectedTransaction}
                 emptyTitle={pendingMonth && pendingMonth.count > 0 ? "No finalized transactions this month" : "No transactions this month"}
                 emptyDescription="Add a transaction to start filling the month."
                 onEmptyAction={() => openCreate()}
@@ -175,6 +177,14 @@ export default function OverviewPage() {
 
       <FloatingAddButton />
       <BottomNav />
+
+      <OverviewTransactionTray
+        transaction={selectedTransaction}
+        onClose={() => setSelectedTransaction(null)}
+        month={currentMonth}
+        recurring={data.recurring}
+        onChanged={handleTransactionChanged}
+      />
 
       <MonthCloseoutTray
         open={isCloseoutTrayOpen}

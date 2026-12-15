@@ -100,7 +100,7 @@ Savings is never shown as over budget. Each row is a link to Activity filtered b
 
 ## Recent, Funds and Recurring
 
-Recent reuses `TransactionList`. It shows the five latest transactions grouped by day, with See All leading to Activity for the month. Tapping a row opens the shared edit sheet. With no transactions it shows the empty state with Add Transaction. That empty state reads "No finalized transactions this month" when only pending items exist.
+Recent uses `TransactionList`, built from the same `TransactionRow` as Activity: the five latest transactions grouped by day (no day totals, since five rows may cover only part of a day), amounts without a minus sign, and See All leading to Activity for the month. Tapping a row opens the same detail tray as Activity (`_components/overview-transaction-tray.tsx`): Edit goes on to the shared editor, Delete confirms in the tray, Mark paid back works on splits, and Tag, Card and More like this open Activity filtered to that tag or card for the month Overview shows. With no transactions it shows the empty state with Add Transaction. That empty state reads "No finalized transactions this month" when only pending items exist.
 
 The Funds row shows the total balance of active funds and how many there are, and links to `/funds`.
 

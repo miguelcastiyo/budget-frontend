@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type RefObject } from "react"
+import { useEffect, useRef, useState, type RefObject } from "react"
 import { Check, Plus, Search } from "lucide-react"
 import type { Category, Tag } from "@/lib/domain/financial/app-types"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
@@ -51,22 +51,35 @@ function CategoryDot({ category }: { category: Category }) {
 }
 
 /**
- * The sheet's Tag field: the five tags you use most as chips, plus the one picked, and More for
- * the rest. Under it, "Counts as Wants · Change": the category follows the tag, and Change picks
+ * The sheet's Tag field: the five tags you use most as chips on one row that scrolls sideways,
+ * with More pinned at the right for the rest. A tag picked from More goes first, so it shows. Under it, "Counts as Wants · Change": the category follows the tag, and Change picks
  * another one by hand.
  */
 export function TransactionTagField({ tags, value, onChange, category, onCategoryPick, showCategory, tagCategories, pickerOpen, onPickerOpenChange, create, loading, highlight, sectionRef }: TransactionTagFieldProps) {
   const [changingCategory, setChangingCategory] = useState(false)
   const quick = tags.slice(0, TAG_FIELD_QUICK_COUNT)
   const selected = tags.find((tag) => tag.id === value)
-  const chips = selected && !quick.some((tag) => tag.id === selected.id) ? [...quick, selected] : quick
+  const chips = selected && !quick.some((tag) => tag.id === selected.id) ? [selected, ...quick] : quick
   const hasMore = tags.length > quick.length
+  const rowRef = useRef<HTMLDivElement>(null)
+
+  // Keep the picked chip in view, for a tag filled in by Log again or picked from More.
+  useEffect(() => {
+    const row = rowRef.current
+    const chip = row?.querySelector<HTMLElement>('[aria-checked="true"]')
+    if (!row || !chip) return
+    const fade = 32
+    const left = chip.offsetLeft - row.offsetLeft
+    const right = left + chip.offsetWidth
+    if (left < row.scrollLeft) row.scrollTo({ left: Math.max(0, left - 4), behavior: "smooth" })
+    else if (right > row.scrollLeft + row.clientWidth - fade) row.scrollTo({ left: right - row.clientWidth + fade, behavior: "smooth" })
+  }, [value])
 
   return (
     <div
       ref={sectionRef}
       data-highlight={highlight || undefined}
-      className="-mx-2 scroll-mt-4 space-y-2 rounded-2xl px-2 py-1 transition-colors duration-500 data-[highlight]:bg-primary/10 data-[highlight]:ring-1 data-[highlight]:ring-primary/40"
+      className="-mx-2 min-w-0 scroll-mt-4 space-y-2 rounded-2xl px-2 py-1 transition-colors duration-500 data-[highlight]:bg-primary/10 data-[highlight]:ring-1 data-[highlight]:ring-primary/40"
     >
       <div className="mx-1 flex items-center justify-between">
         <p className="text-sm font-medium text-muted-foreground">Tag</p>
@@ -90,10 +103,14 @@ export function TransactionTagField({ tags, value, onChange, category, onCategor
       ) : tags.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border/60 px-3 py-2.5 text-sm text-muted-foreground">{loading ? "Loading tags…" : "Create a tag to use it for this transaction."}</p>
       ) : (
-        // Chips grow to fill each row, so a wrapped row never leaves a ragged gap on the right.
-        // The zero-width spacer at the end takes up the last row's free space, so its chips keep their natural width.
-        <div className="flex flex-wrap gap-2" data-testid="tag-chips">
-          <div role="radiogroup" aria-label="Choose a tag" className="contents">
+        // One row: the chips scroll sideways under a fade, and More stays put at the right.
+        <div className="flex min-w-0 items-center gap-1" data-testid="tag-chips">
+          <div
+            ref={rowRef}
+            role="radiogroup"
+            aria-label="Choose a tag"
+            className="-ml-1 flex min-w-0 flex-1 gap-2 overflow-x-auto py-0.5 pl-1 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {chips.map((tag) => {
               const Icon = getTagIcon(tag.name, tag.icon_key)
               const checked = tag.id === value
@@ -107,7 +124,7 @@ export function TransactionTagField({ tags, value, onChange, category, onCategor
                   title={tag.name}
                   onClick={() => onChange(tag.id)}
                   className={cn(
-                    "inline-flex h-10 max-w-full grow cursor-pointer items-center justify-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors",
+                    "inline-flex h-10 max-w-[14rem] shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors",
                     checked ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:bg-muted/50"
                   )}
                 >
@@ -121,11 +138,10 @@ export function TransactionTagField({ tags, value, onChange, category, onCategor
             type="button"
             aria-label={hasMore ? `All ${tags.length} tags` : "All tags"}
             onClick={() => onPickerOpenChange(true)}
-            className="inline-flex h-10 grow cursor-pointer items-center justify-center gap-2 rounded-full border border-dashed border-border px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-dashed border-border px-3.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <Search className="size-4" aria-hidden="true" />More
           </button>
-          <span aria-hidden="true" className="h-0 basis-0 grow-[999]" />
         </div>
       )}
       {showCategory && (

@@ -179,6 +179,7 @@ test("a closed month that changes afterwards asks for a review, and keeping it c
 
   // The December charge turns out to be $40 more, corrected in January after the month was closed.
   await page.getByRole("main").getByRole("button", { name: /Market/ }).first().click()
+  await page.getByRole("dialog").getByRole("button", { name: "Edit" }).click()
   const editor = page.getByRole("dialog", { name: "Edit Transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill("140.00")
   await editor.getByRole("button", { name: /Save changes/i }).click()
@@ -249,4 +250,52 @@ test("money rolled over at closeout adds to next month's budget until the month 
   await page.getByRole("button", { name: "Next month" }).click()
   await expect(wants).toContainText("$300 left")
   await expect(wants).not.toContainText("Includes")
+})
+
+test("a transaction in Recent opens the same detail tray as Activity: edit, more like this and delete", async ({ page }) => {
+  test.setTimeout(120000)
+  await page.setViewportSize({ width: 402, height: 874 })
+  await page.clock.setFixedTime(DEC_11)
+  await setupEncryptedFixture(page, true)
+  await openSettings(page)
+  await openOverview(page)
+  await addNeedsTransaction(page, "Market", "100.00")
+
+  // The row matches Activity's: the amount has no minus sign.
+  const recent = page.getByRole("region", { name: "Recent" })
+  const row = recent.getByRole("button", { name: /Market/ })
+  await expect(row).toContainText("$100.00")
+  await expect(recent).not.toContainText("-$")
+
+  // A tap opens the detail tray, not the editor.
+  await row.click()
+  let tray = page.getByRole("dialog", { name: "Market" })
+  await expect(tray).toContainText("Groceries")
+  await expect(page.getByRole("dialog", { name: "Edit Transaction" })).toHaveCount(0)
+  await expect(tray.getByRole("button", { name: /More like this/ })).toContainText("Groceries · 1 this month · $100.00")
+
+  // Edit goes on to the shared editor, and Overview shows the change.
+  await tray.getByRole("button", { name: "Edit" }).click()
+  const editor = page.getByRole("dialog", { name: "Edit Transaction" })
+  await editor.getByLabel("Description", { exact: true }).fill("Farmers market")
+  await editor.getByRole("button", { name: /Save changes/i }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(recent.getByRole("button", { name: /Farmers market/ })).toBeVisible()
+
+  // More like this goes to Activity, filtered to the tag for the month.
+  await recent.getByRole("button", { name: /Farmers market/ }).click()
+  tray = page.getByRole("dialog", { name: "Farmers market" })
+  await tray.getByRole("button", { name: /More like this/ }).click()
+  await expect(page).toHaveURL(/\/transactions\?.*tag_id=/)
+  await expect(page).toHaveURL(/month=2026-12/)
+  await expect(page.getByRole("main").getByRole("button", { name: /Farmers market/ })).toBeVisible()
+
+  // Delete from Overview asks first, then the month no longer counts it.
+  await openOverview(page)
+  await recent.getByRole("button", { name: /Farmers market/ }).click()
+  tray = page.getByRole("dialog", { name: "Farmers market" })
+  await tray.getByRole("button", { name: "Delete" }).click()
+  await tray.getByRole("button", { name: "Delete transaction" }).click()
+  await expect(tray).toHaveCount(0)
+  await expect(page.getByRole("main").getByText("No transactions this month")).toBeVisible()
 })
