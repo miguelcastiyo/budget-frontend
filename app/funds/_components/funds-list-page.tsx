@@ -17,7 +17,7 @@ import { FundDialog } from "./fund-dialog"
 import { PlanSheet } from "./plan-sheet"
 import { CARD, FundSection, FundStatus, GoalBar } from "./fund-parts"
 import { FundShell } from "./fund-shell"
-import { SubpageHeader, useNavOrigin } from "@/components/layout/subpage-header"
+import { HeaderAction, SubpageHeader, useNavOrigin } from "@/components/layout/subpage-header"
 import { tabBack, withFrom, type NavTab } from "@/lib/navigation/origin"
 import { Amount } from "@/components/privacy/amount"
 
@@ -75,11 +75,7 @@ export function FundsListPage() {
           <SubpageHeader
             back={tabBack(origin)}
             title="Funds"
-            action={active.length > 0 && (
-              <Button variant="outline" size="icon" className="-mr-1 size-11 rounded-full bg-card" aria-label="New fund" onClick={() => openCreate()}>
-                <Plus className="size-5" />
-              </Button>
-            )}
+            action={active.length > 0 && <HeaderAction icon={Plus} label="New" name="New fund" onClick={() => openCreate()} />}
           />
         )}
 

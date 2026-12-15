@@ -1,6 +1,8 @@
 "use client"
 
-import { SubpageHeader } from "@/components/layout/subpage-header"
+import { Pencil } from "lucide-react"
+import { HeaderAction, SubpageHeader } from "@/components/layout/subpage-header"
+import { useSnackbar } from "@/components/common/snackbar"
 import { tabBack } from "@/lib/navigation/origin"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -49,11 +51,11 @@ export default function BudgetSettingsPage() {
   const [budgetError, setBudgetError] = useState<string | null>(null)
   const [versionsError, setVersionsError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
   const [loadedPayloadKey, setLoadedPayloadKey] = useState<string | null>(null)
   const [showBudgetEditor, setShowBudgetEditor] = useState(false)
   const [startMonth, setStartMonth] = useState(selectedMonth)
   const [reloadKey, setReloadKey] = useState(0)
+  const snackbar = useSnackbar()
   const autoOpenedEditRef = useRef(false)
 
   useEffect(() => {
@@ -184,10 +186,9 @@ export default function BudgetSettingsPage() {
     const start = chosenStart?.month ?? selectedMonth
     setIsSaving(true)
     setSaveError(null)
-    setSuccess(null)
     try {
       await financialAuthority.saveBudget(start, { effective_month: start, ...budgetSettingsPayload(incomeForm, allocationForm) })
-      setSuccess(start === selectedMonth ? "Budget saved" : `Budget saved · starts ${longMonth(start)}`)
+      snackbar.show({ text: start === selectedMonth ? "Budget saved" : `Budget saved · starts ${longMonth(start)}` })
       setShowBudgetEditor(false)
       setReloadKey((key) => key + 1)
     } catch (err) {
@@ -206,10 +207,10 @@ export default function BudgetSettingsPage() {
         <SubpageHeader
           back={tabBack("settings")}
           title="Budget"
+          action={budgetResolution && !isBudgetLoading && <HeaderAction icon={Pencil} label="Edit" onClick={openEditor} />}
           titleAside={<MonthSelector currentMonth={selectedMonth} onChange={handleSelectedMonthChange} maxMonth={lastMonth} size="inline" as="h2" />}
         />
 
-        {success && <p role="status" className="px-1 text-sm text-success">{success}</p>}
         {budgetError && <p role="alert" className="px-1 text-sm text-destructive">{budgetError}</p>}
 
         {isBudgetLoading ? (
@@ -221,7 +222,6 @@ export default function BudgetSettingsPage() {
               sinceMonth={budgetResolution.resolved_effective_month?.slice(0, 7) ?? null}
               nextChange={nextChangeLine(budgetVersions, selectedMonth)}
               recurringCents={recurringCents}
-              onEdit={openEditor}
             />
             {budgetResolution.rollover_in ? <RolloverCard rolloverIn={budgetResolution.rollover_in} /> : null}
           </>
@@ -233,7 +233,7 @@ export default function BudgetSettingsPage() {
         {versionsError && <p className="px-1 text-sm text-muted-foreground">{versionsError}</p>}
 
         {budgetResolution && (
-          <p className="px-1 text-center text-xs text-muted-foreground">Overview and Insights measure your spending against these amounts.</p>
+          <p className="px-1 text-xs text-muted-foreground">Overview and Insights measure your spending against these amounts.</p>
         )}
       </main>
 

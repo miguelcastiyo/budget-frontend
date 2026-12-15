@@ -11,9 +11,9 @@ Code: `app/settings/data/page.tsx` (state, import, undo, export, recovery), `_co
 
 - **Import a file**: a card with "Choose a CSV file". Choosing a file reads it and opens the import at Columns. A file that isn't a CSV, has no column names or has no rows is turned away with a line on the page. `?start_import=1` (from Overview) focuses this button; a browser only opens a file picker on a tap.
 - **Export**: a row that opens the Export sheet.
-- **Past imports** (and past exports, if the history holds any): the newest 20. Each import reads like "Dec 3 · 412 added · 3 duplicates skipped" (with "· N left out" for blank amounts and rows that couldn't come in). An import that can be undone has **Undo**; one that was undone reads "undone Dec 5 · 412 removed"; one from before Undo existed says so.
+- **Past imports** (and past exports, if the history holds any): the newest 20, or "No imports yet" with one line, the same empty card as Tags, Cards and Contexts. Each import reads like "Dec 3 · 412 added · 3 duplicates skipped" (with "· N left out" for blank amounts and rows that couldn't come in). An import that can be undone has **Undo**; one that was undone reads "undone Dec 5 · 412 removed"; one from before Undo existed says so.
 - A closing line: "Files are read and written on this device. Nothing leaves it unencrypted."
-- After an import or an undo, a line at the top says what happened ("Imported 409 transactions from chase-november.csv.").
+- After an import or an undo, the shared snackbar says what happened ("Imported 409 transactions from chase-november.csv"). A file that can't be read ("That isn’t a CSV file…") gets an error line at the top instead (`data-testid="data-file-error"`).
 
 ## Import
 
@@ -65,7 +65,7 @@ An import or undo is saved as one batch. Before sending, the page stores a marke
 
 ## Export
 
-A sheet: **All time**, **This year** or **Pick dates**, with the number of transactions on the button ("Download CSV · 1,016 transactions"). It lists the columns, including the split columns, and says the file isn't encrypted. The file is `transactions.csv`, or `transactions-<from>-to-<to>.csv` for a range.
+A sheet: **All time**, **This year** or **Pick dates** (a segmented control), with the number of transactions on the button ("Download CSV · 1,016 transactions"). It lists the columns, including the split columns, and says the file isn't encrypted. The file is `transactions.csv`, or `transactions-<from>-to-<to>.csv` for a range.
 
 ## Tests
 

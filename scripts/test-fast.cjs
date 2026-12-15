@@ -40,6 +40,7 @@ const checks = [
   ["Mobile nav", "test:mobile-nav"],
   ["Month stepper", "test:month-stepper"],
   ["Navigation", "test:navigation"],
+  ["Settings consistency", "test:settings-consistency"],
   ["Tags, contexts and cards", "test:taxonomy"],
   ["Browser test areas", "test:e2e-areas"],
   ["Compatibility audit", "test:compatibility-audit"],

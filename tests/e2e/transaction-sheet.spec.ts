@@ -119,7 +119,7 @@ test("logging again: one tap fills the setup, the category follows the tag, More
     await expect(sheet).toBeVisible()
     return sheet
   }
-  const snackbar = page.getByTestId("transaction-snackbar")
+  const snackbar = page.getByTestId("snackbar")
 
   // The first time: nothing to log again yet. Coffee, filed under Wants, on Visa.
   let editor = await open()
@@ -308,9 +308,9 @@ test("removing a sign-in method asks for confirmation inside the profile dialog"
 
   await profile.getByRole("button", { name: "Remove" }).nth(1).click()
   await profile.getByRole("group", { name: "Remove Google sign-in" }).getByRole("button", { name: "Remove" }).click()
-  await expect(profile.getByText("tester@example.test")).toHaveCount(0)
-  // The result message survives the profile refresh that follows the removal.
-  await expect(profile.getByText("Google sign-in removed.")).toBeVisible()
+  // Done: the tray closes and the snackbar says what changed.
+  await expect(profile).toHaveCount(0)
+  await expect(page.getByTestId("snackbar")).toHaveText("Google sign-in removed")
   expect(removals).toEqual(["google"])
   expect(nativeDialogs).toBe(0)
 })

@@ -31,7 +31,7 @@ export function importButton(dialog: Locator, count: number) {
 export async function importAll(page: Page, dialog: Locator, count: number, fileName: string) {
   await importButton(dialog, count).click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByTestId("data-notice")).toHaveText(`Imported ${count} ${count === 1 ? "transaction" : "transactions"} from ${fileName}.`)
+  await expect(page.getByTestId("snackbar")).toHaveText(`Imported ${count} ${count === 1 ? "transaction" : "transactions"} from ${fileName}`)
 }
 
 /** Export > a range > Download, returning the file's text. */

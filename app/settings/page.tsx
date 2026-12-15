@@ -11,14 +11,13 @@ import { BottomNav } from "@/components/layout/bottom-nav"
 import { ProfileEditDialog } from "@/components/settings/profile-edit-dialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
-import { VaultRecoveryPanel } from "@/components/privacy/vault-recovery-panel"
+import { SegmentedControl } from "@/components/ui/segmented-control"
+import { VaultFlowDialog } from "@/components/privacy/vault-recovery-panel"
 import { ApiError, apiClient } from "@/lib/api/client"
 import type { ThemePreference, UserRole } from "@/lib/api/types"
 import { isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
-import { cn } from "@/lib/utils"
 import { SettingsGroup, SettingsIcon, SettingsRow, StatusPill } from "./_components/settings-row"
 import { useSettingsSummary } from "./_hooks/use-settings-summary"
 
@@ -80,9 +79,7 @@ function VaultLockedBanner() {
         </Button>
       </div>
       {message && <p role="status" className="mt-2 text-sm text-destructive">{message}</p>}
-      <ResponsiveDialog open={passphraseOpen} onOpenChange={setPassphraseOpen} title="Unlock your Vault" description="Use your Vault passphrase to continue." mobileSize="compact" preventInitialFocus bodyClassName="px-4 py-5 sm:px-6">
-        <VaultRecoveryPanel flow="unlock" onComplete={() => setPassphraseOpen(false)} />
-      </ResponsiveDialog>
+      <VaultFlowDialog flow={passphraseOpen ? "unlock" : null} onOpenChange={setPassphraseOpen} onComplete={() => setPassphraseOpen(false)} />
     </section>
   )
 }
@@ -234,26 +231,14 @@ export default function SettingsPage() {
                 </span>
               )}
             </div>
-            <div role="group" aria-labelledby="settings-appearance" className="mt-2 flex gap-0.5 rounded-xl bg-secondary/70 p-1">
-              {THEME_OPTIONS.map((option) => {
-                const selected = themeReady && storedTheme === option.value
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={selected}
-                    disabled={!themeReady || isUpdatingTheme}
-                    onClick={() => void handleThemeChange(option.value)}
-                    className={cn(
-                      "h-9 flex-1 rounded-[9px] text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-default",
-                      selected ? "bg-background font-semibold text-foreground shadow-sm" : "font-medium text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                )
-              })}
-            </div>
+            <SegmentedControl
+              labelledBy="settings-appearance"
+              className="mt-2"
+              options={THEME_OPTIONS}
+              value={themeReady ? storedTheme : null}
+              disabled={!themeReady || isUpdatingTheme}
+              onChange={(theme) => void handleThemeChange(theme)}
+            />
           </div>
           <button
             type="button"
@@ -262,11 +247,11 @@ export default function SettingsPage() {
             className="flex min-h-[52px] w-full items-center gap-3 px-4 py-1.5 text-left text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
           >
             <SettingsIcon className="text-destructive"><LogOut /></SettingsIcon>
-            <span className="text-[15px] font-medium">{isSigningOut ? "Logging out..." : "Log out"}</span>
+            <span className="text-[15px] font-medium">{isSigningOut ? "Logging out…" : "Log out"}</span>
           </button>
         </SettingsGroup>
 
-        <p className="px-1 text-center text-xs text-muted-foreground">
+        <p className="px-1 text-xs text-muted-foreground">
           Your financial data is encrypted on this device before it’s saved.
         </p>
       </main>

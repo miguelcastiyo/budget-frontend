@@ -1,13 +1,33 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { RecoveryCodeCeremony } from "./recovery-code-ceremony"
 import { useFinancialAuthority } from "./financial-authority-provider"
 import { validateNewPassphrase } from "@/lib/privacy/vault-crypto"
 
 export type VaultFlow = "unlock" | "recovery" | "change-passphrase" | "replace-recovery"
+
+export const VAULT_FLOW_TITLES: Record<VaultFlow, string> = {
+  unlock: "Unlock your Vault",
+  recovery: "Recover your Vault",
+  "change-passphrase": "Change passphrase",
+  "replace-recovery": "Replace recovery code",
+}
+
+/** What the snackbar says once a flow is done. Unlocking needs no message: the screen changes. */
+export const VAULT_FLOW_DONE: Record<VaultFlow, string | null> = {
+  unlock: null,
+  recovery: "Vault restored. Your new passphrase is ready.",
+  "change-passphrase": "Passphrase changed",
+  "replace-recovery": "Recovery code replaced",
+}
+
+const FORM_ID = "vault-flow-form"
+const FOOTER_BUTTON = "h-12 w-full rounded-full text-base font-semibold"
+const LINK = "block text-sm text-muted-foreground underline underline-offset-4"
 
 function friendlyUnlockError(error: unknown) {
   const code = error instanceof Error ? error.message.split(":")[0] : ""
@@ -18,7 +38,21 @@ function friendlyUnlockError(error: unknown) {
   return "We couldn't unlock your Vault. Check your passphrase and try again."
 }
 
-export function VaultRecoveryPanel({ flow, onComplete }: { flow: VaultFlow; onComplete?: () => void }) {
+function Field({ id, label, ...input }: { id: string; label: string } & React.ComponentProps<typeof Input>) {
+  return <div className="space-y-1.5"><label htmlFor={id} className="text-sm font-medium">{label}</label><Input id={id} className="h-12 rounded-xl" {...input} /></div>
+}
+
+/**
+ * The Vault tray: unlock, recover with the recovery code, change the passphrase or replace the recovery
+ * code. Like every tray, its main button is pinned at the bottom. `onComplete` gets the flow that finished;
+ * `onFlowChange` lets unlock offer "Forgot passphrase?".
+ */
+export function VaultFlowDialog({ flow, onOpenChange, onComplete, onFlowChange }: {
+  flow: VaultFlow | null
+  onOpenChange: (open: boolean) => void
+  onComplete: (flow: VaultFlow) => void
+  onFlowChange?: (flow: VaultFlow) => void
+}) {
   const authority = useFinancialAuthority()
   const [passphrase, setPassphrase] = useState("")
   const [currentPassphrase, setCurrentPassphrase] = useState("")
@@ -29,46 +63,81 @@ export function VaultRecoveryPanel({ flow, onComplete }: { flow: VaultFlow; onCo
   const [status, setStatus] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [newRecoveryCode, setNewRecoveryCode] = useState<string | null>(null)
+  // A new flow starts clean.
+  const [shownFlow, setShownFlow] = useState(flow)
+  if (flow !== shownFlow) {
+    setShownFlow(flow)
+    setPassphrase(""); setCurrentPassphrase(""); setRecoverySecret(""); setNewPassphrase(""); setConfirmPassphrase("")
+    setRecoveryStep("code"); setStatus(null); setNewRecoveryCode(null)
+  }
 
-  const run = async (action: () => Promise<void>, success: string, complete = true) => {
+  const current = flow ?? shownFlow ?? "unlock"
+  const run = async (action: () => Promise<void>, complete = true) => {
     setBusy(true); setStatus(null)
-    try { await action(); if (success) setStatus(success); if (complete) onComplete?.() }
-    catch (error) { setStatus(error instanceof Error && error.message === "VAULT_PASSPHRASE_TOO_WEAK" ? "Choose a longer, unique Vault passphrase that is not a common word or pattern." : flow === "unlock" ? friendlyUnlockError(error) : "We couldn't complete that Vault change. Try again.") }
+    try { await action(); if (complete) onComplete(current) }
+    catch (error) { setStatus(error instanceof Error && error.message === "VAULT_PASSPHRASE_TOO_WEAK" ? "Choose a longer, unique Vault passphrase that is not a common word or pattern." : current === "unlock" ? friendlyUnlockError(error) : "We couldn't complete that Vault change. Try again.") }
     finally { setBusy(false) }
   }
-
-  if (flow === "unlock") return <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void run(async () => { await authority.unlock(passphrase); setPassphrase("") }, "Vault unlocked.") }}>
-    <div className="space-y-1"><label htmlFor="vault-passphrase" className="text-sm font-medium">Vault passphrase</label><Input id="vault-passphrase" type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="current-password" /></div>
-    {status && <p role="alert" className="text-sm text-muted-foreground">{status}</p>}
-    <Button type="submit" className="w-full" disabled={!passphrase || busy}>{busy ? "Unlocking..." : "Unlock Vault"}</Button>
-  </form>
-
-  if (flow === "recovery") {
-    if (recoveryStep === "code") return <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Use your Recovery Code to restore access, then choose a new Vault passphrase.</p>
-      <div className="space-y-1"><label htmlFor="vault-recovery-code" className="text-sm font-medium">Recovery Code</label><Input id="vault-recovery-code" value={recoverySecret} onChange={(event) => setRecoverySecret(event.target.value)} autoComplete="off" /></div>
-      {status && <p role="alert" className="text-sm text-muted-foreground">{status}</p>}
-      <Button type="button" className="w-full" disabled={!recoverySecret.trim()} onClick={() => { setStatus(null); setRecoveryStep("passphrase") }}>Continue</Button>
-      <button type="button" className="block text-sm text-muted-foreground underline" onClick={() => setStatus("If you lose both your Vault passphrase and Recovery Code, encrypted financial data cannot be recovered.")}>I don&apos;t have my Recovery Code</button>
-    </div>
-    return <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); const passphraseError = validateNewPassphrase(newPassphrase); if (passphraseError) { setStatus(passphraseError); return } void run(async () => { await authority.unlockWithRecovery(recoverySecret, newPassphrase); setRecoverySecret(""); setNewPassphrase(""); setConfirmPassphrase("") }, "Vault access restored. Your new passphrase is ready to use.") }}>
-      <p className="text-sm text-muted-foreground">Create a new passphrase for your Vault.</p>
-      <div className="space-y-1"><label htmlFor="recovery-new-passphrase" className="text-sm font-medium">New Vault passphrase</label><Input id="recovery-new-passphrase" type="password" value={newPassphrase} onChange={(event) => setNewPassphrase(event.target.value)} autoComplete="new-password" /></div>
-      <div className="space-y-1"><label htmlFor="recovery-confirm-passphrase" className="text-sm font-medium">Confirm new Vault passphrase</label><Input id="recovery-confirm-passphrase" type="password" value={confirmPassphrase} onChange={(event) => setConfirmPassphrase(event.target.value)} autoComplete="new-password" /></div>
-      {status && <p role="alert" className="text-sm text-muted-foreground">{status}</p>}
-      <div className="flex gap-2"><Button type="button" variant="ghost" onClick={() => setRecoveryStep("code")}>Back</Button><Button type="submit" className="flex-1" disabled={!newPassphrase || newPassphrase !== confirmPassphrase || busy}>{busy ? "Restoring..." : "Restore Vault"}</Button></div>
-    </form>
+  const statusLine = status && <p role="alert" className="text-sm text-muted-foreground">{status}</p>
+  const submitWith = (validate: boolean, action: () => Promise<void>) => (event: React.FormEvent) => {
+    event.preventDefault()
+    if (validate) { const passphraseError = validateNewPassphrase(newPassphrase); if (passphraseError) { setStatus(passphraseError); return } }
+    void run(action)
   }
 
-  if (flow === "change-passphrase") return <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); const passphraseError = validateNewPassphrase(newPassphrase); if (passphraseError) { setStatus(passphraseError); return } void run(async () => { await authority.unlock(currentPassphrase); await authority.changePassphrase(newPassphrase); setCurrentPassphrase(""); setNewPassphrase(""); setConfirmPassphrase("") }, "Vault passphrase updated.") }}>
-    <p className="text-sm text-muted-foreground">Your encrypted financial data stays the same.</p>
-    <div className="space-y-1"><label htmlFor="current-vault-passphrase" className="text-sm font-medium">Current Vault passphrase</label><Input id="current-vault-passphrase" type="password" value={currentPassphrase} onChange={(event) => setCurrentPassphrase(event.target.value)} autoComplete="current-password" /></div>
-    <div className="space-y-1"><label htmlFor="new-vault-passphrase" className="text-sm font-medium">New Vault passphrase</label><Input id="new-vault-passphrase" type="password" value={newPassphrase} onChange={(event) => setNewPassphrase(event.target.value)} autoComplete="new-password" /></div>
-    <div className="space-y-1"><label htmlFor="confirm-vault-passphrase" className="text-sm font-medium">Confirm new Vault passphrase</label><Input id="confirm-vault-passphrase" type="password" value={confirmPassphrase} onChange={(event) => setConfirmPassphrase(event.target.value)} autoComplete="new-password" /></div>
-    {status && <p role="alert" className="text-sm text-muted-foreground">{status}</p>}
-    <Button type="submit" className="w-full" disabled={!currentPassphrase || !newPassphrase || newPassphrase !== confirmPassphrase || busy}>{busy ? "Updating..." : "Change passphrase"}</Button>
-  </form>
+  let body: ReactNode
+  let footer: ReactNode = null
+  if (current === "unlock") {
+    body = <form id={FORM_ID} className="space-y-4" onSubmit={submitWith(false, async () => { await authority.unlock(passphrase); setPassphrase("") })}>
+      <Field id="vault-passphrase" label="Vault passphrase" type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="current-password" />
+      {statusLine}
+      {onFlowChange && <button type="button" className={LINK} onClick={() => onFlowChange("recovery")}>Forgot passphrase? Use your recovery code</button>}
+    </form>
+    footer = <Button type="submit" form={FORM_ID} className={FOOTER_BUTTON} disabled={!passphrase || busy}>{busy ? "Unlocking…" : "Unlock Vault"}</Button>
+  } else if (current === "recovery" && recoveryStep === "code") {
+    body = <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">Use your recovery code to restore access, then choose a new Vault passphrase.</p>
+      <Field id="vault-recovery-code" label="Recovery code" value={recoverySecret} onChange={(event) => setRecoverySecret(event.target.value)} autoComplete="off" />
+      {statusLine}
+      <button type="button" className={LINK} onClick={() => setStatus("If you lose both your Vault passphrase and recovery code, encrypted financial data cannot be recovered.")}>I don&apos;t have my recovery code</button>
+    </div>
+    footer = <Button type="button" className={FOOTER_BUTTON} disabled={!recoverySecret.trim()} onClick={() => { setStatus(null); setRecoveryStep("passphrase") }}>Continue</Button>
+  } else if (current === "recovery") {
+    body = <form id={FORM_ID} className="space-y-4" onSubmit={submitWith(true, async () => { await authority.unlockWithRecovery(recoverySecret, newPassphrase); setRecoverySecret(""); setNewPassphrase(""); setConfirmPassphrase("") })}>
+      <p className="text-sm text-muted-foreground">Create a new passphrase for your Vault.</p>
+      <Field id="recovery-new-passphrase" label="New Vault passphrase" type="password" value={newPassphrase} onChange={(event) => setNewPassphrase(event.target.value)} autoComplete="new-password" />
+      <Field id="recovery-confirm-passphrase" label="Confirm new Vault passphrase" type="password" value={confirmPassphrase} onChange={(event) => setConfirmPassphrase(event.target.value)} autoComplete="new-password" />
+      {statusLine}
+      <button type="button" className={LINK} onClick={() => setRecoveryStep("code")}>Back to the recovery code</button>
+    </form>
+    footer = <Button type="submit" form={FORM_ID} className={FOOTER_BUTTON} disabled={!newPassphrase || newPassphrase !== confirmPassphrase || busy}>{busy ? "Restoring…" : "Restore Vault"}</Button>
+  } else if (current === "change-passphrase") {
+    body = <form id={FORM_ID} className="space-y-4" onSubmit={submitWith(true, async () => { await authority.unlock(currentPassphrase); await authority.changePassphrase(newPassphrase); setCurrentPassphrase(""); setNewPassphrase(""); setConfirmPassphrase("") })}>
+      <p className="text-sm text-muted-foreground">Your encrypted financial data stays the same.</p>
+      <Field id="current-vault-passphrase" label="Current Vault passphrase" type="password" value={currentPassphrase} onChange={(event) => setCurrentPassphrase(event.target.value)} autoComplete="current-password" />
+      <Field id="new-vault-passphrase" label="New Vault passphrase" type="password" value={newPassphrase} onChange={(event) => setNewPassphrase(event.target.value)} autoComplete="new-password" />
+      <Field id="confirm-vault-passphrase" label="Confirm new Vault passphrase" type="password" value={confirmPassphrase} onChange={(event) => setConfirmPassphrase(event.target.value)} autoComplete="new-password" />
+      {statusLine}
+    </form>
+    footer = <Button type="submit" form={FORM_ID} className={FOOTER_BUTTON} disabled={!currentPassphrase || !newPassphrase || newPassphrase !== confirmPassphrase || busy}>{busy ? "Changing…" : "Change passphrase"}</Button>
+  } else if (newRecoveryCode) {
+    body = <RecoveryCodeCeremony code={newRecoveryCode} onConfirmed={() => { setNewRecoveryCode(null); onComplete(current) }} onCancel={() => setNewRecoveryCode(null)} />
+  } else {
+    body = <div className="space-y-4"><p className="text-sm text-muted-foreground">Create a replacement recovery code. Your current code stops working once it&apos;s replaced.</p>{statusLine}</div>
+    footer = <Button type="button" className={FOOTER_BUTTON} disabled={busy} onClick={() => void run(async () => setNewRecoveryCode(await authority.rotateRecoverySecret()), false)}>{busy ? "Creating…" : "Create new recovery code"}</Button>
+  }
 
-  if (newRecoveryCode) return <RecoveryCodeCeremony code={newRecoveryCode} onConfirmed={() => { setNewRecoveryCode(null); onComplete?.() }} onCancel={() => setNewRecoveryCode(null)} />
-  return <div className="space-y-4"><p className="text-sm text-muted-foreground">Create a replacement Recovery Code. Your current code will stop working after replacement.</p><Button type="button" className="w-full" disabled={busy} onClick={() => void run(async () => setNewRecoveryCode(await authority.rotateRecoverySecret()), "", false)}>Create new Recovery Code</Button>{status && <p role="alert" className="text-sm text-muted-foreground">{status}</p>}</div>
+  return (
+    <ResponsiveDialog
+      open={flow !== null}
+      onOpenChange={onOpenChange}
+      title={VAULT_FLOW_TITLES[current]}
+      description={current === "unlock" ? "Use your Vault passphrase to continue." : undefined}
+      mobileSize="compact"
+      preventInitialFocus
+      footer={footer}
+    >
+      {body}
+    </ResponsiveDialog>
+  )
 }

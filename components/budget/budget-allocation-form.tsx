@@ -46,8 +46,8 @@ export function BudgetAllocationForm({
       onValueChange={(nextValue) => onChange(withAllocationMode(value, nextValue as BudgetAllocationFormState["allocationMode"], income))}
     >
       <TabsList className="w-full mb-4 h-11 rounded-xl">
-        <TabsTrigger value="percent" className="flex-1" disabled={disabled}>By Percentage</TabsTrigger>
-        <TabsTrigger value="amount" className="flex-1" disabled={disabled}>By Amount</TabsTrigger>
+        <TabsTrigger value="percent" className="flex-1" disabled={disabled}>By percentage</TabsTrigger>
+        <TabsTrigger value="amount" className="flex-1" disabled={disabled}>By amount</TabsTrigger>
       </TabsList>
 
       <AllocationSummaryBar value={value} />

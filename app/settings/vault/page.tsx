@@ -9,10 +9,10 @@ import { Check, ChevronRight, Eye, EyeOff, KeyRound, LifeBuoy, Lock, LockKeyhole
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
-import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { ResponsiveConfirmDialog } from "@/components/ui/responsive-confirm-dialog"
 import { PrivacySetupFlow } from "@/components/privacy/privacy-setup-flow"
-import { VaultRecoveryPanel, type VaultFlow } from "@/components/privacy/vault-recovery-panel"
+import { VAULT_FLOW_DONE, VaultFlowDialog, type VaultFlow } from "@/components/privacy/vault-recovery-panel"
+import { useSnackbar } from "@/components/common/snackbar"
 import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { useHideAmounts } from "@/components/privacy/hide-amounts-provider"
@@ -29,13 +29,6 @@ const PRIVACY_POINTS: Array<[string, string]> = [
   ["Only you hold the keys.", "Your passphrase and recovery code aren't stored in a way anyone can use."],
   ["Lose both, lose the data.", "With neither the passphrase nor the recovery code, nobody can get it back, us included."],
 ]
-
-const FLOW_TITLES: Record<VaultFlow, string> = {
-  unlock: "Unlock your Vault",
-  recovery: "Recover your Vault",
-  "change-passphrase": "Change passphrase",
-  "replace-recovery": "Replace recovery code",
-}
 
 function PageHeader() {
   return (
@@ -72,7 +65,13 @@ export default function VaultSettingsPage() {
   const [deviceCount, setDeviceCount] = useState<number | null>(null)
   const requestedReturnTo = safeReturnTo(searchParams.get("returnTo"))
   const vaultReturnTo = requestedReturnTo?.startsWith("/settings/vault") ? null : requestedReturnTo
-  const finishFlow = () => { setFlow(null); if (vaultReturnTo && authority.authority) router.push(vaultReturnTo) }
+  const snackbar = useSnackbar()
+  const finishFlow = (done: VaultFlow) => {
+    setFlow(null)
+    const text = VAULT_FLOW_DONE[done]
+    if (text) snackbar.show({ text })
+    if (vaultReturnTo && authority.authority) router.push(vaultReturnTo)
+  }
 
   const runQuickUnlock = async (action: QuickUnlockAction, allowRecentAuth: boolean) => {
     try {
@@ -193,10 +192,7 @@ export default function VaultSettingsPage() {
         </section>
       </main>
 
-      <ResponsiveDialog open={flow !== null} onOpenChange={(open) => !open && setFlow(null)} title={flow ? FLOW_TITLES[flow] : ""} description={flow === "unlock" ? "Use your Vault passphrase to continue." : undefined} mobileSize="compact" preventInitialFocus bodyClassName="px-4 py-5 sm:px-6">
-        <VaultRecoveryPanel flow={flow ?? "unlock"} onComplete={finishFlow} />
-        <>{flow === "unlock" && <button type="button" className="mt-4 text-sm text-muted-foreground underline" onClick={() => setFlow("recovery")}>Forgot passphrase? Use Recovery Code</button>}</>
-      </ResponsiveDialog>
+      <VaultFlowDialog flow={flow} onOpenChange={(open) => { if (!open) setFlow(null) }} onComplete={finishFlow} onFlowChange={setFlow} />
 
       <ResponsiveConfirmDialog
         open={confirmingOff}

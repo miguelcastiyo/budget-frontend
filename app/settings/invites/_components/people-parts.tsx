@@ -9,6 +9,7 @@ import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { Textarea } from "@/components/ui/textarea"
 import type { InviteResponse } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import {
   LINK_PRESETS,
   ROLE_OPTIONS,
@@ -96,18 +97,6 @@ export function InvitedRow({ invite, now, onOpen, onInviteAgain }: { invite: Inv
   )
 }
 
-function Pills<T extends string | number>({ options, value, onChange, label }: { options: ReadonlyArray<{ value: T; label: string }>; value: T; onChange: (value: T) => void; label: string }) {
-  return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map((option) => (
-        <button key={String(option.value)} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={cn("h-9 rounded-full border px-3.5 text-[13px] font-semibold transition-colors", value === option.value ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:bg-accent/50")}>
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 export function InviteSheet({ open, onOpenChange, draft, onDraft, onSend, sending, error }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -127,7 +116,7 @@ export function InviteSheet({ open, onOpenChange, draft, onDraft, onSend, sendin
       title="Invite someone"
       closeDisabled={sending}
       footer={
-        <Button type="button" className="h-12 w-full rounded-xl text-base font-semibold" disabled={problem !== null || sending} onClick={onSend}>
+        <Button type="button" className="h-12 w-full rounded-full text-base font-semibold" disabled={problem !== null || sending} onClick={onSend}>
           {sending ? "Sending…" : "Send invite"}
         </Button>
       }
@@ -163,7 +152,7 @@ export function InviteSheet({ open, onOpenChange, draft, onDraft, onSend, sendin
         </div>
         <div className="space-y-2">
           <p className="text-sm font-medium">Link works for</p>
-          <Pills label="Link works for" options={LINK_PRESETS.map((preset) => ({ value: preset.days, label: preset.label }))} value={draft.days} onChange={(days) => set({ days })} />
+          <SegmentedControl label="Link works for" options={LINK_PRESETS.map((preset) => ({ value: preset.days, label: preset.label }))} value={draft.days} onChange={(days) => set({ days })} />
         </div>
         <div className="overflow-hidden rounded-xl border border-border/70">
           <button type="button" aria-expanded={messageOpen} onClick={() => setMessageOpen(!messageOpen)} className={cn("flex w-full items-center gap-3 px-4 py-3 text-left", pressableClass)}>
@@ -221,7 +210,7 @@ export function PersonSheet({ invite, now, onOpenChange, onRemove, onCancelInvit
       mobileSize="compact"
       closeDisabled={busy}
       footer={invite && (
-        <Button type="button" variant="outline" className="h-12 w-full rounded-xl border-destructive/40 text-base font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={busy} onClick={accepted ? onRemove : onCancelInvite}>
+        <Button type="button" variant="outline" className="h-12 w-full rounded-full border-destructive/40 text-base font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={busy} onClick={accepted ? onRemove : onCancelInvite}>
           {accepted ? "Remove access" : busy ? "Cancelling…" : "Cancel invite"}
         </Button>
       )}

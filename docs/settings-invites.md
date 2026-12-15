@@ -6,7 +6,7 @@ Budgets are separate. Each person you invite gets their own account and their ow
 
 ## The page
 
-- **Invite someone**: the main button. It opens the invite sheet.
+- **+ Invite** at the top right (named "Invite someone"). It opens the invite sheet.
 - **Have access**:
   - The first row is "{your name} (you) · Owner", taken from the profile.
   - Below it is one row for each accepted invite whose account is still on: name, then role and "joined Oct 2". Rows are oldest first, and there is one row per account even if it was invited twice.
@@ -17,7 +17,7 @@ Budgets are separate. Each person you invite gets their own account and their ow
   - An expired invite drops off the list once a newer invite to the same email (ignoring case) is waiting or has been accepted.
   - A pending invite whose date has passed counts as expired, whatever status the server last saved.
 - **Hidden:** cancelled invites and people whose access was removed. The footer line says so.
-- **Notices:** each action confirms with a line at the top (`data-testid="people-notice"`): "Invite sent to …", "Cancelled the invite for …", "Removed …'s access."
+- **Confirmations:** each action closes its sheet and says what happened in the shared snackbar: "Invite sent to …", "Cancelled the invite for …", "Removed …'s access". Errors stay in the sheet.
 
 ## Invite sheet
 
@@ -28,7 +28,7 @@ The sheet has these fields:
 - **Role**, as two radios:
   - Member: "Uses Budget with their own private budget." This is the default.
   - Admin: "The same, and can also see the account activity log." Admin's only extra is reading `GET /me/audit-logs`, and no screen shows that log yet.
-- **Link works for:** 1 day, 7 days or 30 days, with 7 days picked by default. The server accepts at most 30 days from its own clock, so the 30-day choice sends 30 days minus ten minutes.
+- **Link works for:** 1 day, 7 days or 30 days (a segmented control), with 7 days picked by default. The server accepts at most 30 days from its own clock, so the 30-day choice sends 30 days minus ten minutes.
 - **Email message:** a folded row showing the subject. It opens to Subject and Message, both pre-filled, because the server requires both.
 
 **Send invite** stays disabled until the sheet has a name, a valid-looking email, a subject and a message. **Invite again** opens the same sheet with the expired invite's name, email and role filled in.

@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Card, Category, CsvImportMapping, CsvImportTagStrategyEntry, Tag } from "@/lib/domain/financial/app-types"
 import type { CsvImportPlan, CsvRow } from "@/lib/domain/financial/csv"
 import { cn } from "@/lib/utils"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import {
   CATEGORY_OPTIONS,
   IMPORT_STEPS,
@@ -187,18 +188,6 @@ function QuestionCard({ title, summary, open, onOpen, children, label }: { title
   )
 }
 
-function Pills<T extends string>({ options, value, onChange, label }: { options: Array<{ value: T; label: string }>; value: T; onChange: (value: T) => void; label: string }) {
-  return (
-    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map((option) => (
-        <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={cn("h-9 rounded-full border px-3.5 text-[13px] font-semibold transition-colors", value === option.value ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:bg-accent/50")}>
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 export function QuestionsStep({ parsed, mapping, yearless, year, onYear, categoryMode, categoryValueMap, onCategoryValue, defaultCategory, onDefaultCategory, tagValueMap, onTagValue, tags }: {
   parsed: ParsedCsv
   mapping: CsvImportMapping
@@ -227,7 +216,7 @@ export function QuestionsStep({ parsed, mapping, yearless, year, onYear, categor
 
       {yearless.count > 0 && (
         <QuestionCard label="Dates without a year" title="Dates without a year" summary={`${pluralize(yearless.count, "date")} like “${yearless.example}” have no year. Which year are they from?`} open={open.dates} onOpen={() => setOpen((value) => ({ ...value, dates: true }))}>
-          <Pills label="Year" value={year} onChange={onYear} options={[thisYear, thisYear - 1, thisYear - 2].map((value) => ({ value: String(value), label: String(value) }))} />
+          <SegmentedControl label="Year" value={year} onChange={onYear} options={[thisYear, thisYear - 1, thisYear - 2].map((value) => ({ value: String(value), label: String(value) }))} />
         </QuestionCard>
       )}
 
@@ -239,14 +228,14 @@ export function QuestionsStep({ parsed, mapping, yearless, year, onYear, categor
             {groupLabels.map((item) => (
               <div key={item.value} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="text-sm">{item.value} <span className="tabular-nums text-muted-foreground">· {item.count}</span></span>
-                <Pills label={item.value} value={categoryValueMap[item.value] ?? "needs"} onChange={(category) => onCategoryValue(item.value, category)} options={CATEGORY_OPTIONS} />
+                <SegmentedControl label={item.value} value={categoryValueMap[item.value] ?? "needs"} onChange={(category) => onCategoryValue(item.value, category)} options={CATEGORY_OPTIONS} />
               </div>
             ))}
           </div>
         </QuestionCard>
       ) : (
         <QuestionCard label="Needs, Wants or Savings" title="Needs, Wants or Savings" summary="Your file doesn’t say, so every row goes into one group. You can change any of them later." open onOpen={() => undefined}>
-          <Pills label="Group for every row" value={defaultCategory} onChange={onDefaultCategory} options={CATEGORY_OPTIONS} />
+          <SegmentedControl label="Group for every row" value={defaultCategory} onChange={onDefaultCategory} options={CATEGORY_OPTIONS} />
         </QuestionCard>
       )}
 

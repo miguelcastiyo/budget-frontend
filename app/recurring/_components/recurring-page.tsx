@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Check, ChevronDown, ChevronRight, Plus, Repeat, Sparkles } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Header } from "@/components/layout/header"
-import { SubpageHeader, useNavOrigin } from "@/components/layout/subpage-header"
+import { HeaderAction, SubpageHeader, useNavOrigin } from "@/components/layout/subpage-header"
 import { tabBack, withFrom } from "@/lib/navigation/origin"
 import { Button } from "@/components/ui/button"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
@@ -144,11 +144,7 @@ export function RecurringPage() {
             <SubpageHeader
               back={tabBack(origin)}
               title="Recurring"
-              action={!empty && (
-                <Button variant="outline" size="icon" className="-mr-1 size-11 rounded-full bg-card" aria-label="New recurring" onClick={() => openNew()}>
-                  <Plus className="size-5" />
-                </Button>
-              )}
+              action={!empty && <HeaderAction icon={Plus} label="New" name="New recurring" onClick={() => openNew()} />}
             />
           )}
 

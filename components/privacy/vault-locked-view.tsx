@@ -5,8 +5,7 @@ import { LockKeyhole } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
-import { VaultRecoveryPanel } from "./vault-recovery-panel"
+import { VaultFlowDialog } from "./vault-recovery-panel"
 import { useFinancialAuthority } from "./financial-authority-provider"
 import { QUICK_UNLOCK_MISSING_HINT, isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
 
@@ -44,6 +43,6 @@ export function VaultLockedView() {
         {authority.isVaultSetupRequired ? <Button asChild className="min-h-11 w-full"><Link href="/settings/vault">Set up your Vault</Link></Button> : <button type="button" className="min-h-11 px-3 text-sm font-medium text-muted-foreground underline underline-offset-4" onClick={() => setPassphraseOpen(true)}>Use Vault passphrase</button>}
       </Card>
     </main>
-    <ResponsiveDialog open={passphraseOpen} onOpenChange={setPassphraseOpen} title="Unlock your Vault" description="Use your Vault passphrase to continue." mobileSize="compact" preventInitialFocus bodyClassName="px-4 py-5 sm:px-6"><VaultRecoveryPanel flow="unlock" onComplete={() => setPassphraseOpen(false)} /></ResponsiveDialog>
+    <VaultFlowDialog flow={passphraseOpen ? "unlock" : null} onOpenChange={setPassphraseOpen} onComplete={() => setPassphraseOpen(false)} />
   </div>
 }

@@ -233,7 +233,7 @@ test("money rolled over at closeout adds to next month's budget until the month 
   await expect(summary).toContainText("$1,300")
   await page.getByRole("region", { name: "Budgets" }).getByRole("link", { name: "Edit" }).click()
   // Edit opens the budget editor; the rollover shows on the page behind it.
-  await page.getByRole("dialog", { name: "Edit Budget" }).getByRole("button", { name: "Cancel" }).click()
+  await page.getByRole("dialog", { name: "Edit budget" }).getByRole("button", { name: "Close" }).click()
   const rolled = page.getByRole("note", { name: "Rolled over" })
   await expect(rolled).toContainText("Rolled over from December 2026")
   await expect(rolled).toContainText("+$300.00")

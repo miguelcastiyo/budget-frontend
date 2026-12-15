@@ -1,5 +1,6 @@
 "use client"
 
+import { useSnackbar } from "@/components/common/snackbar"
 import { SubpageHeader } from "@/components/layout/subpage-header"
 import { tabBack } from "@/lib/navigation/origin"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -92,7 +93,9 @@ export default function DataSettingsPage() {
   const [isChecking, setIsChecking] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  // Why a chosen file can't be read. What went well goes to the snackbar.
+  const [fileError, setFileError] = useState<string | null>(null)
+  const snackbar = useSnackbar()
 
   // Recovery of an import or undo whose outcome isn't known
   const [recoveryBlocked, setRecoveryBlocked] = useState(true)
@@ -233,18 +236,18 @@ export default function DataSettingsPage() {
 
   const handleFile = async (file: File | null) => {
     resetImport()
-    setNotice(null)
+    setFileError(null)
     if (!file) return
     if (file.type !== "text/csv" && !file.name.toLowerCase().endsWith(".csv")) {
-      setNotice("That isn’t a CSV file. Export a CSV from your bank or spreadsheet and choose it here.")
+      setFileError("That isn’t a CSV file. Export a CSV from your bank or spreadsheet and choose it here.")
       return
     }
-    if (!authority.isUnlocked) { setNotice("Unlock your Vault to import."); return }
+    if (!authority.isUnlocked) { setFileError("Unlock your Vault to import."); return }
     setIsReading(true)
     try {
       const next = parseCsvText(await file.text())
       if (next.headers.length === 0 || next.rows.length === 0) {
-        setNotice(next.headers.length === 0 ? "This file needs a first row with column names." : "This file has column names but no rows.")
+        setFileError(next.headers.length === 0 ? "This file needs a first row with column names." : "This file has column names but no rows.")
         if (fileInputRef.current) fileInputRef.current.value = ""
         return
       }
@@ -261,7 +264,7 @@ export default function DataSettingsPage() {
       setStep("columns")
       setFlowOpen(true)
     } catch (error) {
-      setNotice(error instanceof ApiError ? error.error.message : "We couldn’t read that file.")
+      setFileError(error instanceof ApiError ? error.error.message : "We couldn’t read that file.")
     } finally {
       setIsReading(false)
     }
@@ -318,7 +321,7 @@ export default function DataSettingsPage() {
       rememberDataOperation(account, marker, { authority: new WeakRef(current), batch, uncertain: false, inFlight: false })
       setRecoveryBlocked(true)
       if (await submitDataOperation(marker)) {
-        setNotice(`Imported ${pluralize(fresh.accepted.length, "transaction")} from ${fileName}.`)
+        snackbar.show({ text: `Imported ${pluralize(fresh.accepted.length, "transaction")} from ${fileName}` })
         setFlowOpen(false)
         resetImport()
         await loadDataRuns()
@@ -351,7 +354,7 @@ export default function DataSettingsPage() {
       rememberDataOperation(account, marker, { authority: new WeakRef(current), batch, uncertain: false, inFlight: false })
       setRecoveryBlocked(true)
       if (await submitDataOperation(marker)) {
-        setNotice(`Undid ${undoTarget.source_filename || "the import"}.`)
+        snackbar.show({ text: `Undid ${undoTarget.source_filename || "the import"}` })
         setUndoTarget(null)
         await loadDataRuns()
       }
@@ -421,7 +424,7 @@ export default function DataSettingsPage() {
         <SubpageHeader back={tabBack("settings")} title="Import & export" />
 
         {recovery}
-        {notice && <p role="status" className="rounded-2xl border border-border/70 bg-card px-4 py-3 text-sm" data-testid="data-notice">{notice}</p>}
+        {fileError && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm" data-testid="data-file-error">{fileError}</p>}
 
         <div ref={chooseRef}>
           <ImportCard disabled={recoveryBlocked || !authority.isUnlocked} busy={isReading} onChoose={() => fileInputRef.current?.click()} />
@@ -440,6 +443,7 @@ export default function DataSettingsPage() {
         onOpenChange={(open) => { if (!open) closeFlow() }}
         title="Import"
         headerAccessory={<ImportStepper step={step} />}
+        preventInitialFocus
         showCloseButton={!busy && !recoveryBlocked}
         closeDisabled={busy || recoveryBlocked}
         desktopClassName="sm:!max-w-xl"

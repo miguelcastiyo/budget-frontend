@@ -35,9 +35,9 @@ test("new account completes Vault setup without migration", async ({ page }, tes
   await page.getByLabel("Confirm Vault passphrase", { exact: true }).fill("new account vault passphrase")
   await page.getByRole("button", { name: "Continue", exact: true }).click()
   await expect(page.getByTestId("recovery-code-ceremony")).toBeVisible()
-  const displayedCode = await page.getByLabel("Recovery Code", { exact: true }).innerText()
-  await page.getByText("I've saved my Recovery Code somewhere safe.").click()
-  await page.getByLabel("Enter the last 4 characters of your Recovery Code.").fill(displayedCode.replace(/-/g, "").slice(-4))
+  const displayedCode = await page.getByLabel("Recovery code", { exact: true }).innerText()
+  await page.getByText("I've saved my recovery code somewhere safe.").click()
+  await page.getByLabel("Enter the last 4 characters of your recovery code.").fill(displayedCode.replace(/-/g, "").slice(-4))
   await page.getByRole("button", { name: "Continue", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Vault status" })).toBeVisible()
   const privacy = await page.evaluate(async () => (await fetch("/api/v1/me/privacy")).json()) as { financial_privacy_state: string }
@@ -57,9 +57,9 @@ test("accepted Vault initialization can be retried after a lost response", async
   await page.getByLabel("Vault passphrase", { exact: true }).fill("isolated retry vault passphrase")
   await page.getByLabel("Confirm Vault passphrase").fill("isolated retry vault passphrase")
   await page.getByRole("button", { name: "Continue", exact: true }).click()
-  const code = await page.getByLabel("Recovery Code", { exact: true }).innerText()
-  await page.getByText("I've saved my Recovery Code somewhere safe.").click()
-  await page.getByLabel("Enter the last 4 characters of your Recovery Code.").fill(code.replace(/-/g, "").slice(-4))
+  const code = await page.getByLabel("Recovery code", { exact: true }).innerText()
+  await page.getByText("I've saved my recovery code somewhere safe.").click()
+  await page.getByLabel("Enter the last 4 characters of your recovery code.").fill(code.replace(/-/g, "").slice(-4))
   let submissions = 0
   let firstPayload = ""
   await page.route("**/api/v1/me/vault", async route => {

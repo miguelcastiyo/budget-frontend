@@ -90,6 +90,8 @@ export function signedOutToggle(count: number, open: boolean): string {
 }
 
 export interface RemoveView {
+  /** The sheet's title. This device is signed out, not removed. */
+  title: string
   subtitle: string
   lines: string[]
   button: string
@@ -100,17 +102,19 @@ export function removeView(device: DeviceSession, now: Date): RemoveView {
   const name = deviceName(device)
   if (device.is_current) {
     return {
+      title: "Sign out of this device?",
       subtitle: "The device you're using now",
       lines: [
         "Signs you out here, and your Vault locks.",
         device.quick_unlock.status === "enabled" ? "Quick Unlock on this device stops working." : "You'll sign in and unlock again with your passphrase.",
         "Your Vault, passphrase and recovery code don't change.",
       ],
-      button: `Remove ${name}`,
+      button: "Sign out of this device",
     }
   }
   const used = shortDate(device.last_seen_at ?? device.created_at, now)
   return {
+    title: "Remove this device?",
     subtitle: device.status === "active" ? (used ? `Last used ${used}` : "Signed in") : "Session expired",
     lines: [
       device.status === "active" ? "It's signed out and its Vault locks." : "It stays signed out.",
@@ -119,4 +123,9 @@ export function removeView(device: DeviceSession, now: Date): RemoveView {
     ],
     button: `Remove ${name}`,
   }
+}
+
+/** The row's button: "Sign out" for the device in hand, "Remove" for any other, with the name for screen readers. */
+export function removeAction(device: DeviceSession): { label: string; name: string } {
+  return device.is_current ? { label: "Sign out", name: "Sign out of this device" } : { label: "Remove", name: `Remove ${deviceName(device)}` }
 }

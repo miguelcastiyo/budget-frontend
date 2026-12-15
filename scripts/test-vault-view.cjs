@@ -49,6 +49,7 @@ assert.equal(view.signedOutToggle(4, true), "Hide signed-out sessions")
 
 // Remove sheet
 assert.deepEqual(view.removeView(chrome, now), {
+  title: "Remove this device?",
   subtitle: "Last used Dec 12",
   lines: ["It's signed out and its Vault locks.", "Quick Unlock on it stops working.", "Your Vault, passphrase and recovery code don't change."],
   button: "Remove Chrome on desktop",
@@ -59,6 +60,10 @@ assert.equal(view.removeView(expiredQuick, now).lines[0], "It stays signed out."
 const self = view.removeView(here, now)
 assert.equal(self.subtitle, "The device you're using now")
 assert.equal(self.lines[0], "Signs you out here, and your Vault locks.")
-assert.equal(self.button, "Remove Safari on iPhone")
+assert.equal(self.title, "Sign out of this device?")
+assert.equal(self.button, "Sign out of this device")
+assert.equal(view.removeView(chrome, now).title, "Remove this device?")
+assert.deepEqual(view.removeAction(here), { label: "Sign out", name: "Sign out of this device" })
+assert.deepEqual(view.removeAction(chrome), { label: "Remove", name: "Remove Chrome on desktop" })
 
 console.log("test-vault-view: ok")

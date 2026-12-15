@@ -80,13 +80,33 @@ Which tab is lit comes from `activeNavTab(pathname, activeTab)`: a page that bel
 
 ## Sub-page Header and Origin Tab
 
-Every page below a tab starts with `SubpageHeader` (`components/layout/subpage-header.tsx`): a "‹ Parent" link (accessible name "Back to <Parent>"), an optional action at the right of that row (+, ⋯, New), a 28px title with an optional `titleAside` (the Archived badge, the Budget month arrows) and an optional one-line description. The page content starts on the same left edge as the title.
+Every page below a tab starts with `SubpageHeader` (`components/layout/subpage-header.tsx`): a "‹ Parent" link (accessible name "Back to <Parent>"), an optional action at the right of that row (`HeaderAction` such as "+ New", or ⋯), a 28px title with an optional `titleAside` (the Archived badge, the Budget month arrows) and an optional one-line description. The page content starts on the same left edge as the title.
 
 Funds, Recurring, Review, Owed to you and Finish old splits can be opened from more than one tab, so they belong to the tab that opened them. The link that opens one adds `?from=<tab>` (`withFrom` in `lib/navigation/origin.ts`); the page reads it with `useNavOrigin(fallback)`, lights that tab, and its back link returns there (`tabBack`: "Overview", "Activity", "Insights" or "Settings"). Without `from`, Funds, Recurring and Review fall back to Overview, and Owed to you and Finish old splits to Activity. Links inside the area (a fund, archived funds, paused recurring bills, Owed to you → Finish old splits) carry `from` on, and a nested page's back link goes to its parent page ("‹ Funds", "‹ Recurring", "‹ Privacy & Vault"). Review's done screen offers "Back to <tab>". `/settings/recurring` redirects to `/recurring?from=settings`.
 
 Settings sub-pages and Insights → Commitments use the same header with a fixed parent.
 
 Checks: `npm run test:navigation` (the origin helpers, and that these pages use `SubpageHeader` and their entry links `withFrom`) and `tests/e2e/navigation.spec.ts` in `test:e2e:ui` (the lit tab and back link per origin, and that the headers share the title size and left edge at phone width).
+
+## Snackbar
+
+`components/common/snackbar.tsx` owns the app's one snackbar: a dark bar above the bottom nav (`data-testid="snackbar"`, a `role="status"` region, so screen readers read it without moving focus). `SnackbarProvider` is mounted once in `app/layout.tsx`, around the shared transaction sheet; `useSnackbar().show({ text, icon?, action? })` shows a message for six seconds, and a new message replaces the last. Amounts in the text go through `Amount`, so Hide amounts hides them. An `action` (such as Undo) keeps the bar up while it runs, and may show the next message itself.
+
+A change made in a tray closes the tray, then says so here: "Added Blue Bottle · $12.50" with Undo, "Budget saved", "Invite sent to …", "Removed Old iPhone", "Imported 12 transactions from bank.csv", "Passphrase changed", "Profile updated". Errors are not snackbars: they stay where the fix is, in the tray or at the top of the page.
+
+## Settings Pages
+
+The pages under Settings (and Funds and Recurring, which Settings also opens) share these parts, so they read as one product:
+
+- **Main action at the top right.** `HeaderAction` (`components/layout/subpage-header.tsx`), passed as `SubpageHeader`'s `action`: a small pill with an icon and a word: "+ New" (Tags, Cards, Contexts, Funds, Recurring), "+ Invite" (People), "Edit" (Budget). Its accessible name can say more ("New tag", "Invite someone"). Empty states may still carry their own big button.
+- **Trays end with one full-width pill** pinned at the bottom (`h-12 w-full rounded-full`, in `ResponsiveDialog`'s `footer`). There is no Cancel beside it: the × and a swipe close the tray. A tray that edits something already there may pair a Remove with Save; the Import wizard pairs Back with the next step.
+- **The Vault tray** (`VaultFlowDialog` in `components/privacy/vault-recovery-panel.tsx`) handles unlock, recovery, change passphrase and replace recovery code with the same pinned button (the form's submit sits in the footer through `form=`).
+- **Pick-one choices** use `SegmentedControl` (`components/ui/segmented-control.tsx`): Appearance, an export's range, how long an invite link works, and the Import questions. Pressed buttons in a named group; the one that's on is the raised white segment.
+- **Empty lists** use `EmptyCard` (`app/settings/_components/settings-row.tsx`): "No tags yet" and one line on how to add one.
+- **Footnotes** under a page are left-aligned, small and muted.
+- **Words** are in sentence case ("Save changes", "Display name", "recovery code"), and waiting labels end in a real ellipsis ("Saving…").
+
+`npm run test:settings-consistency` checks all of this, including a sentence-case scan of the Settings and privacy screens with an allowlist of names.
 
 ## Page Grids
 
@@ -98,7 +118,7 @@ A page grid that turns into columns at a breakpoint (`lg:grid-cols-2`) also need
 
 - `useTransactionSheet().openCreate()` opens New Transaction over the current screen. The bottom-nav Log button, the desktop `FloatingAddButton` and empty states all use it; none of them navigate.
 - New Transaction is one form. With capturing on, a new transaction with no tag picked yet and something typed also offers **Save to Review for later**, which saves the amount, description and date as a capture (the former Quick Add). Each open starts without the last visit's messages, unless a capture save is still uncertain and must be retried or synced first.
-- After a save the sheet closes and a bar above the nav says what happened: "Added Blue Bottle · $12.50" with **Undo** for six seconds, or "Saved to Review" (`transaction-added-snackbar.tsx`). Undo deletes the purchase (a fund that paid gets its money back) and the screens refresh. A save that also started a recurring rule has no Undo. On Activity and in Overview's Recent the new row is tinted for a moment (`useRecentlyAddedTransactionId`, in the shared `TransactionRow`).
+- After a save the sheet closes and a bar above the nav says what happened: "Added Blue Bottle · $12.50" with **Undo** for six seconds, or "Saved to Review", in the shared snackbar (see Snackbar below). Undo deletes the purchase (a fund that paid gets its money back) and the screens refresh. A save that also started a recurring rule has no Undo. On Activity and in Overview's Recent the new row is tinted for a moment (`useRecentlyAddedTransactionId`, in the shared `TransactionRow`).
 - `useTransactionSheet().openEdit(transaction, onUpdated)` opens the editor for an existing transaction and calls `onUpdated` after a successful save.
 - `useTransactionCreated(callback)` lets a screen refresh after a transaction is created from anywhere. Overview, Activity and Insights use it.
 - Because the create sheet stays mounted, a typed draft survives dismissing the sheet and moving between screens. It clears after saving, and when the Vault locks.

@@ -1,10 +1,11 @@
 "use client"
 
-import type { ReactNode } from "react"
+import type { ComponentType, ReactNode } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { ChevronLeft } from "lucide-react"
 import { parseNavTab, type NavTab } from "@/lib/navigation/origin"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 /** The tab this page was opened from (`?from=`), or `fallback` when it was opened directly. */
@@ -51,5 +52,17 @@ export function SubpageHeader({
       </div>
       {description && <div className="px-1 text-sm text-muted-foreground">{description}</div>}
     </div>
+  )
+}
+
+/**
+ * The page's main action at the top right of `SubpageHeader`: "+ New", "+ Invite", "Edit". `label` is what
+ * it says; `name` is what a screen reader hears when the short label needs more ("New tag").
+ */
+export function HeaderAction({ icon: Icon, label, name, onClick, disabled }: { icon: ComponentType<{ className?: string }>; label: string; name?: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <Button type="button" variant="secondary" aria-label={name} disabled={disabled} className="h-9 gap-1.5 rounded-full pl-3 pr-3.5 text-sm font-semibold" onClick={onClick}>
+      <Icon className="size-4" aria-hidden="true" />{label}
+    </Button>
   )
 }

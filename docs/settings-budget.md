@@ -14,7 +14,7 @@ Last reviewed: 2026-12-12
 
 One column on every screen size (`max-w-lg`):
 
-- A "‹ Settings" back link (named "Back to Settings"), the "Budget" title, and the month arrows beside the title (`MonthSelector` with `maxMonth`, `size="inline"`: "Dec 2026"). The page reaches **one month past the current month**, so a scheduled change can be opened. A `?month=` further ahead, or not a month, falls back to the current month.
+- A "‹ Settings" back link (named "Back to Settings"), **Edit** at the top right once the month has a plan, the "Budget" title, and the month arrows beside the title (`MonthSelector` with `maxMonth`, `size="inline"`: "Dec 2026"). The page reaches **one month past the current month**, so a scheduled change can be opened. A `?month=` further ahead, or not a month, falls back to the current month.
 - **Plan card** (`_components/plan-card.tsx`):
   - "Monthly income", the plan's start ("Since October 2026"), and the income;
   - where it comes from: "Take-home $8,400 · Freelance $700", or "$42/hr × 40 hrs a week";
@@ -34,11 +34,11 @@ The month's plan, the plan list and the recurring read load independently: a fai
 `_components/edit-sheet.tsx`, a `ResponsiveDialog` named **Edit budget** (a tray on phones, a centred dialog on desktop). Opening it resets the fields to the saved plan.
 
 - **Income**: `IncomeBreakdownForm` (monthly or hourly main pay, optional extra income).
-- **Split**: `BudgetAllocationForm` (By Percentage or By Amount, with its own total line). Percent must add up to 100%; amounts must add up to income.
+- **Split**: `BudgetAllocationForm` (By percentage or By amount, with its own total line). Percent must add up to 100%; amounts must add up to income.
 - **Starts**: radio choices for the month shown and the month after it, never more than one month past the current month. Each says what happens to the plans around it, for example "Replaces your October plan from December. Your January 2027 change still happens.", "Replaces the change you scheduled for January. December 2026 keeps its current plan.", "Updates the plan that starts in October." or "Your first plan."
-- Footer: Cancel and **Save · starts [month]**. When Save is disabled, a line above it says why: "Enter your income to save", "The split must add up to 100% to save", "The split must add up to your income to save" or "No changes to save". Saving the same plan is allowed when it starts a new plan (a month that inherits one, or the next month).
+- Footer: **Save · starts [month]**, the full-width button every Settings tray ends with; the × closes without saving. When Save is disabled, a line above it says why: "Enter your income to save", "The split must add up to 100% to save", "The split must add up to your income to save" or "No changes to save". Saving the same plan is allowed when it starts a new plan (a month that inherits one, or the next month).
 
-Saving sends `effective_month` = the chosen start month; a plan that already starts that month is updated, otherwise a new one is created. The page then reloads the month and the Changes list and says "Budget saved" (or "Budget saved · starts January 2027").
+Saving sends `effective_month` = the chosen start month; a plan that already starts that month is updated, otherwise a new one is created. The page then reloads the month and the Changes list, and the snackbar says "Budget saved" (or "Budget saved · starts January 2027").
 
 ## Helpers and tests
 

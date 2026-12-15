@@ -9,7 +9,7 @@ test("a bank file goes through Columns, Questions and Check, then exports and un
   test.setTimeout(120000)
   await setupEncryptedFixture(page, true)
   await openData(page)
-  await expect(page.getByText("Nothing imported yet")).toBeVisible()
+  await expect(page.getByText("No imports yet")).toBeVisible()
 
   const dialog = await chooseCsv(page, "bank.csv", BANK)
   await expect(dialog.getByRole("list", { name: "Step 2 of 4" })).toBeVisible()
@@ -73,7 +73,7 @@ test("a bank file goes through Columns, Questions and Check, then exports and un
   await expect(confirmation).toContainText("This removes the 2 transactions that bank.csv added.")
   await confirmation.getByRole("button", { name: "Remove 2 transactions" }).click()
   await expect(confirmation).toHaveCount(0)
-  await expect(page.getByTestId("data-notice")).toHaveText("Undid bank.csv.")
+  await expect(page.getByTestId("snackbar")).toHaveText("Undid bank.csv")
   await expect(run).toContainText("undone")
 })
 
@@ -82,8 +82,8 @@ test("a file that isn't a CSV, or has no rows, is turned away on the page", asyn
   await setupEncryptedFixture(page, true)
   await openData(page)
   await page.getByLabel("CSV file").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") })
-  await expect(page.getByTestId("data-notice")).toContainText("That isn’t a CSV file.")
+  await expect(page.getByTestId("data-file-error")).toContainText("That isn’t a CSV file.")
   await page.getByLabel("CSV file").setInputFiles({ name: "empty.csv", mimeType: "text/csv", buffer: Buffer.from("date,expense,amount\n") })
-  await expect(page.getByTestId("data-notice")).toHaveText("This file has column names but no rows.")
+  await expect(page.getByTestId("data-file-error")).toHaveText("This file has column names but no rows.")
   await expect(page.getByRole("dialog", { name: "Import", exact: true })).toHaveCount(0)
 })

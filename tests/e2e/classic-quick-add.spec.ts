@@ -23,7 +23,7 @@ test("one form: with no tag picked, Save to Review for later captures what was t
   await expect(later).toBeVisible()
   await later.click()
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByTestId("transaction-snackbar")).toContainText("Saved to Review")
+  await expect(page.getByTestId("snackbar")).toContainText("Saved to Review")
   await expect(page.getByRole("region", { name: "To do" }).getByRole("link", { name: /Review 1 transaction/ })).toBeVisible()
   await expect(page.getByText("No finalized transactions this month")).toBeVisible()
 

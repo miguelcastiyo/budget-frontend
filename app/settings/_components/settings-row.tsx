@@ -66,3 +66,13 @@ export function StatusPill({ tone, children }: { tone: "ok" | "warn"; children: 
     </span>
   )
 }
+
+/** "No tags yet" and one line on how to add one: every empty list in Settings. */
+export function EmptyCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-border/70 bg-card p-5" data-testid="settings-empty">
+      <p className="font-medium">{title}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{children}</p>
+    </div>
+  )
+}

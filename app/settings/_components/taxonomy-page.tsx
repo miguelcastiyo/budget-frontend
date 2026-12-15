@@ -2,7 +2,8 @@
 
 // The page Tags, Contexts and Cards share: a list where each row says what the item is used for, one sheet to
 // rename it, change its icon, see its usage and remove it, and a remove step that moves what used it.
-import { SubpageHeader } from "@/components/layout/subpage-header"
+import { HeaderAction, SubpageHeader } from "@/components/layout/subpage-header"
+import { EmptyCard } from "./settings-row"
 import { tabBack } from "@/lib/navigation/origin"
 import { useCallback, useEffect, useMemo, useState, type ComponentProps, type ComponentType, type ReactNode } from "react"
 import Link from "next/link"
@@ -262,7 +263,7 @@ export function TaxonomyPage({ config }: { config: TaxonomyPageConfig }) {
     body = <div className="grid min-w-0 gap-5">{nameField}{picker}</div>
     footer = (
       <Button type="button" className="h-12 w-full rounded-full text-base font-semibold" disabled={!name.trim() || isMutating} onClick={save}>
-        {isMutating ? "Adding..." : `Add ${noun}`}
+        {isMutating ? "Adding…" : `Add ${noun}`}
       </Button>
     )
   } else if (sheet?.mode === "edit" && current && currentUsage) {
@@ -312,7 +313,7 @@ export function TaxonomyPage({ config }: { config: TaxonomyPageConfig }) {
           Remove
         </Button>
         <Button type="button" className="h-12 flex-[2] rounded-full text-base font-semibold" disabled={!name.trim() || !changed || isMutating} onClick={save}>
-          {isMutating ? "Saving..." : "Save"}
+          {isMutating ? "Saving…" : "Save"}
         </Button>
       </div>
     )
@@ -363,7 +364,7 @@ export function TaxonomyPage({ config }: { config: TaxonomyPageConfig }) {
           disabled={isMutating || (used && target === undefined)}
           onClick={remove}
         >
-          {isMutating ? "Removing..." : removeButtonLabel(kind, currentUsage, targetItem === null ? null : targetItem ?? undefined)}
+          {isMutating ? "Removing…" : removeButtonLabel(kind, currentUsage, targetItem === null ? null : targetItem ?? undefined)}
         </Button>
         <Button type="button" variant="ghost" className="h-11 w-full rounded-full text-[15px] font-semibold" disabled={isMutating} onClick={() => setSheet({ mode: "edit", id: current.id })}>
           Cancel
@@ -379,11 +380,7 @@ export function TaxonomyPage({ config }: { config: TaxonomyPageConfig }) {
           back={tabBack("settings")}
           title={config.title}
           description={config.intro}
-          action={
-            <Button type="button" variant="secondary" aria-label={`New ${noun}`} className="h-9 gap-1.5 rounded-full pl-3 pr-3.5 text-sm font-semibold" onClick={openNew}>
-              <Plus className="size-4" aria-hidden="true" />New
-            </Button>
-          }
+          action={<HeaderAction icon={Plus} label="New" name={`New ${noun}`} onClick={openNew} />}
         />
 
         {loadError && <p role="alert" className="px-1 text-sm text-destructive">{loadError}</p>}
@@ -392,10 +389,7 @@ export function TaxonomyPage({ config }: { config: TaxonomyPageConfig }) {
           <div aria-busy="true" aria-label={`Loading ${noun}s`} className="h-64 animate-pulse rounded-2xl border border-border/70 bg-card" />
         ) : items.length === 0 ? (
           !loadError && (
-            <div className="rounded-2xl border border-border/70 bg-card p-5">
-              <p className="font-medium">No {noun}s yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">Add one with New, or while adding a transaction.</p>
-            </div>
+            <EmptyCard title={`No ${noun}s yet`}>Add one with New, or while adding a transaction.</EmptyCard>
           )
         ) : (
           <section aria-label={config.title} className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card">

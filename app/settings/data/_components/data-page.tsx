@@ -2,10 +2,10 @@
 
 import { ChevronRight, Download, FileText, Loader2, Unlock, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import type { DataRunItem } from "@/lib/domain/financial/app-types"
-import { cn } from "@/lib/utils"
-import { SettingsIcon } from "../../_components/settings-row"
+import { EmptyCard, SettingsIcon } from "../../_components/settings-row"
 import { pluralize, runLine, runTitle, undoState, type ExportRange } from "../_lib/import-export"
 
 export function ImportCard({ disabled, busy, onChoose }: { disabled: boolean; busy: boolean; onChoose: () => void }) {
@@ -67,9 +67,9 @@ export function RunsList({ runs, loading, error, onUndo, undoingId, disabled }: 
       <h2 id="data-runs" className="px-1 text-[13px] font-semibold text-muted-foreground">{title}</h2>
       {error && <p role="alert" className="px-1 text-sm text-destructive">{error}</p>}
       {loading && runs.length === 0 ? (
-        <p className="rounded-2xl border border-border/70 bg-card px-4 py-6 text-center text-sm text-muted-foreground">Loading…</p>
+        <div aria-busy="true" aria-label="Loading past imports" className="h-[68px] animate-pulse rounded-2xl border border-border/70 bg-card" />
       ) : runs.length === 0 ? (
-        <p className="rounded-2xl border border-border/70 bg-card px-4 py-6 text-center text-sm text-muted-foreground">Nothing imported yet. Imports show up here, with Undo.</p>
+        <EmptyCard title="No imports yet">Each import shows up here, with Undo.</EmptyCard>
       ) : (
         <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card">
           {runs.slice(0, 20).map((item) => <RunRow key={item.id} item={item} onUndo={onUndo} undoing={undoingId === item.id} disabled={disabled} />)}
@@ -112,13 +112,7 @@ export function ExportSheet({ open, onOpenChange, range, onRange, from, to, onFr
       <div className="space-y-4">
       <div className="space-y-1.5">
         <p className="px-1 text-[13px] font-semibold text-muted-foreground" id="export-range">Which transactions</p>
-        <div role="group" aria-labelledby="export-range" className="flex gap-2">
-          {RANGES.map((option) => (
-            <button key={option.value} type="button" aria-pressed={range === option.value} onClick={() => onRange(option.value)} className={cn("h-10 flex-1 rounded-full border text-sm font-semibold transition-colors", range === option.value ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-accent/50")}>
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl labelledBy="export-range" options={RANGES} value={range} onChange={onRange} />
       </div>
       {range === "custom" && (
         <div className="grid grid-cols-2 gap-2">

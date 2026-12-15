@@ -47,6 +47,7 @@
     "test:mobile-nav": "node scripts/test-mobile-nav.cjs",
     "test:month-stepper": "node scripts/test-month-stepper.cjs",
     "test:navigation": "node scripts/test-navigation.cjs",
+    "test:settings-consistency": "node scripts/test-settings-consistency.cjs",
     "test:taxonomy": "node scripts/test-taxonomy.cjs",
     "test:pending-rollout": "node scripts/test-pending-rollout.cjs",
     "test:review-swipe": "node scripts/test-review-swipe.cjs",

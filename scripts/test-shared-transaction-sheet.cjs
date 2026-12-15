@@ -23,7 +23,7 @@ const vault = read("app/settings/vault/page.tsx")
 const profile = read("components/settings/profile-edit-dialog.tsx")
 
 const checks = [
-  ["the root layout mounts the shared sheet inside the Vault boundary", /<EncryptedVaultBoundary><TransactionSheetProvider>\{children\}<\/TransactionSheetProvider><\/EncryptedVaultBoundary>/.test(layout)],
+  ["the root layout mounts the shared sheet inside the Vault boundary, inside the shared snackbar", /<EncryptedVaultBoundary><SnackbarProvider><TransactionSheetProvider>\{children\}<\/TransactionSheetProvider><\/SnackbarProvider><\/EncryptedVaultBoundary>/.test(layout)],
   ["only the provider renders the transaction editor", filesMatching(/<TransactionEditorForm\b/).join() === provider],
   ["Add opens the shared sheet instead of navigating", nav.includes("useTransactionSheet()") && !nav.includes("router.push") && !/addHref|onAddClick/.test(nav)],
   ["no screen links to /transactions?add=1 any more", filesMatching(/["`]\/transactions\?add=1/).length === 0],

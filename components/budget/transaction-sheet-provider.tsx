@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import type { Transaction } from "@/lib/domain/financial/app-types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { TransactionEditorForm, type TransactionCreatedEvent } from "./transaction-editor-form"
-import { TransactionAddedSnackbar, type AddedMessage } from "./transaction-added-snackbar"
+import { useSnackbar } from "@/components/common/snackbar"
 import { formatCurrency } from "@/lib/formatters"
 
 type TransactionUpdatedHandler = (transaction: Transaction) => void
@@ -24,8 +24,7 @@ const TransactionSheetContext = createContext<TransactionSheetContextValue | nul
 
 /** `?add=1` on any screen opens the New Transaction sheet, then drops the parameter. */
 const ADD_QUERY_PARAM = "add"
-/** How long "Added … · Undo" stays, and how long the new row stays tinted. */
-const SNACKBAR_MS = 6000
+/** How long the new row stays tinted. */
 const HIGHLIGHT_MS = 2500
 const LOCKED_ADD_HREF = `/transactions?${ADD_QUERY_PARAM}=1`
 
@@ -68,52 +67,45 @@ export function TransactionSheetProvider({ children }: { children: ReactNode }) 
     for (const listener of createdListeners.current) listener()
   }, [])
 
-  // After a save: "Added Blue Bottle · $12.50" with Undo, and the new row tinted for a moment.
-  const [message, setMessage] = useState<AddedMessage | null>(null)
+  // After a save: "Added Blue Bottle · $12.50" with Undo in the shared snackbar, and the new row tinted for a moment.
+  const snackbar = useSnackbar()
   const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null)
-  const [undoing, setUndoing] = useState(false)
   const lastAdded = useRef<Transaction | null>(null)
-  const messageKey = useRef(0)
-  const show = useCallback((next: Omit<AddedMessage, "key">) => setMessage({ ...next, key: ++messageKey.current }), [])
-  useEffect(() => {
-    if (!message || undoing) return
-    const timeout = window.setTimeout(() => setMessage(null), SNACKBAR_MS)
-    return () => window.clearTimeout(timeout)
-  }, [message, undoing])
   useEffect(() => {
     if (!recentlyAddedId) return
     const timeout = window.setTimeout(() => setRecentlyAddedId(null), HIGHLIGHT_MS)
     return () => window.clearTimeout(timeout)
   }, [recentlyAddedId])
   // A locked Vault can't undo, and nothing from before it locked should linger.
-  useEffect(() => { if (!canEdit) { setMessage(null); lastAdded.current = null } }, [canEdit])
-
-  const handleCreated = useCallback((event?: TransactionCreatedEvent) => {
-    notifyCreated()
-    if (!event) return
-    if (event.kind === "review") { lastAdded.current = null; show({ kind: "review", text: "Saved to Review", canUndo: false }); return }
-    lastAdded.current = event.undoable ? event.transaction : null
-    setRecentlyAddedId(event.transaction.id)
-    show({ kind: "added", text: `${event.transaction.expense} · ${formatCurrency(event.transaction.amount)}`, canUndo: event.undoable })
-  }, [notifyCreated, show])
+  const { dismiss } = snackbar
+  useEffect(() => { if (!canEdit) { dismiss(); lastAdded.current = null } }, [canEdit, dismiss])
 
   const undo = useCallback(async () => {
     const transaction = lastAdded.current
-    if (!transaction || undoing) return
-    setUndoing(true)
+    if (!transaction) return
     try {
       // A purchase a fund paid gives the money back to the fund, as if it never happened.
       await authority.deleteTransaction(transaction)
       lastAdded.current = null
       setRecentlyAddedId(null)
       notifyCreated()
-      show({ kind: "removed", text: transaction.expense, canUndo: false })
+      snackbar.show({ text: `Removed ${transaction.expense}` })
     } catch {
-      show({ kind: "undo-failed", text: "Couldn’t undo. Delete it from Activity.", canUndo: false })
-    } finally {
-      setUndoing(false)
+      snackbar.show({ text: "Couldn’t undo. Delete it from Activity.", icon: "error" })
     }
-  }, [authority, notifyCreated, show, undoing])
+  }, [authority, notifyCreated, snackbar])
+
+  const handleCreated = useCallback((event?: TransactionCreatedEvent) => {
+    notifyCreated()
+    if (!event) return
+    if (event.kind === "review") { lastAdded.current = null; snackbar.show({ text: "Saved to Review", icon: "inbox" }); return }
+    lastAdded.current = event.undoable ? event.transaction : null
+    setRecentlyAddedId(event.transaction.id)
+    snackbar.show({
+      text: `Added ${event.transaction.expense} · ${formatCurrency(event.transaction.amount)}`,
+      action: event.undoable ? { label: "Undo", pendingLabel: "Undoing…", run: undo } : undefined,
+    })
+  }, [notifyCreated, snackbar, undo])
 
   const value = useMemo(() => ({ openCreate, openEdit, subscribeCreated, recentlyAddedId }), [openCreate, openEdit, subscribeCreated, recentlyAddedId])
 
@@ -144,7 +136,6 @@ export function TransactionSheetProvider({ children }: { children: ReactNode }) 
           />
         </>
       )}
-      <TransactionAddedSnackbar message={message} onUndo={() => void undo()} undoing={undoing} />
     </TransactionSheetContext.Provider>
   )
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import { SubpageHeader } from "@/components/layout/subpage-header"
+import { useSnackbar } from "@/components/common/snackbar"
 import { useEffect, useMemo, useState } from "react"
 import { KeyRound, Lock, Loader2, Monitor, ScanFace, ShieldCheck, Smartphone } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
@@ -13,7 +14,7 @@ import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { clearBudgetDeviceId } from "@/lib/auth/device-id"
 import { SettingsGroup, SettingsIcon } from "../../_components/settings-row"
-import { deviceLine, deviceName, groupDevices, removeView, signedOutLine, signedOutToggle } from "../_lib/vault-view"
+import { deviceLine, deviceName, groupDevices, removeAction, removeView, signedOutLine, signedOutToggle } from "../_lib/vault-view"
 
 function DeviceIcon({ device }: { device: DeviceSession }) {
   return /iphone|ipad|android|phone/i.test(device.label) ? <Smartphone /> : <Monitor />
@@ -21,6 +22,7 @@ function DeviceIcon({ device }: { device: DeviceSession }) {
 
 function DeviceRow({ device, now, onRemove }: { device: DeviceSession; now: Date; onRemove: () => void }) {
   const name = deviceName(device)
+  const action = removeAction(device)
   return (
     <div className="flex min-h-[64px] items-center gap-3 px-4 py-2.5" data-testid="device-row">
       <SettingsIcon><DeviceIcon device={device} /></SettingsIcon>
@@ -31,8 +33,8 @@ function DeviceRow({ device, now, onRemove }: { device: DeviceSession; now: Date
         </span>
         <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{deviceLine(device, now)}</span>
       </span>
-      <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 rounded-full px-3 text-[13px]" onClick={onRemove} aria-label={`Remove ${name}`}>
-        Remove
+      <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 rounded-full px-3 text-[13px]" onClick={onRemove} aria-label={action.name}>
+        {action.label}
       </Button>
     </div>
   )
@@ -46,7 +48,7 @@ export default function VaultDevicesPage() {
   const [showSignedOut, setShowSignedOut] = useState(false)
   const [removeId, setRemoveId] = useState<string | null>(null)
   const [removeError, setRemoveError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const snackbar = useSnackbar()
   const [busy, setBusy] = useState(false)
   const [reauthOpen, setReauthOpen] = useState(false)
   const auth = useAuth()
@@ -74,7 +76,7 @@ export default function VaultDevicesPage() {
       const result = await apiClient.revokeDevice(pending.id)
       setDevices((current) => current.filter((item) => item.id !== pending.id))
       setRemoveId(null)
-      setNotice(`Removed ${deviceName(pending)}.`)
+      if (!result.current_device) snackbar.show({ text: `Removed ${deviceName(pending)}` })
       if (result.current_device) {
         // This session was just revoked with the device; the server already ended its grace.
         authority.lock({ endServerGrace: false })
@@ -101,7 +103,6 @@ export default function VaultDevicesPage() {
 
   const openRemove = (device: DeviceSession) => {
     setRemoveError(null)
-    setNotice(null)
     setRemoveId(device.id)
   }
 
@@ -110,7 +111,6 @@ export default function VaultDevicesPage() {
       <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8">
         <SubpageHeader back={{ label: "Privacy & Vault", href: "/settings/vault" }} title="Devices" description="Each device unlocks your Vault on its own. Removing one signs it out and turns off its Quick Unlock." />
 
-        {notice && <p role="status" data-testid="devices-notice" className="rounded-xl bg-success/10 px-3 py-2.5 text-sm">{notice}</p>}
         {loadError && (
           <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm">
             <span>{loadError}</span>
@@ -160,12 +160,12 @@ export default function VaultDevicesPage() {
       <ResponsiveDialog
         open={pending !== null && !reauthOpen}
         onOpenChange={(open) => { if (!open && !busy) setRemoveId(null) }}
-        title="Remove this device?"
+        title={sheet?.title ?? "Remove this device?"}
         mobileSize="compact"
         closeDisabled={busy}
         footer={sheet && (
           <Button type="button" variant="destructive" className="h-12 w-full rounded-full text-base font-semibold" disabled={busy} onClick={() => void remove()}>
-            {busy ? "Removing…" : sheet.button}
+            {busy ? (pending?.is_current ? "Signing out…" : "Removing…") : sheet.button}
           </Button>
         )}
       >

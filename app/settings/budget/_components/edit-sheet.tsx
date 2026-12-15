@@ -67,18 +67,9 @@ export function BudgetEditSheet({
           {!canSave && disabledReason && !isSaving && (
             <p className="text-center text-[13px] font-semibold text-warning" data-testid="budget-save-reason"><Amount>{disabledReason}</Amount></p>
           )}
-          <div className="flex gap-2">
-            <Button variant="ghost" className="h-12 flex-1 rounded-full" onClick={() => onOpenChange(false)} disabled={isSaving}>
-              Cancel
-            </Button>
-            <Button
-              className={cn("h-12 flex-[2] rounded-full disabled:opacity-100", !canSave && "bg-muted text-muted-foreground hover:bg-muted")}
-              onClick={onSave}
-              disabled={!canSave}
-            >
-              {isSaving ? "Saving..." : saveLabel(startMonth)}
-            </Button>
-          </div>
+          <Button className="h-12 w-full rounded-full text-base font-semibold" onClick={onSave} disabled={!canSave}>
+            {isSaving ? "Saving…" : saveLabel(startMonth)}
+          </Button>
         </div>
       }
     >

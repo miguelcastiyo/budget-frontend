@@ -15,7 +15,7 @@ Funds is reached from the Funds row on Overview and the Funds link row on Insigh
 
 ## Funds list
 
-- Header: a back link to the tab Funds was opened from, the "Funds" title and a New fund button. Archived funds show "‹ Funds" and "Archived funds".
+- Header: a back link to the tab Funds was opened from, the "Funds" title and **+ New** at the top right (named "New fund"). Archived funds show "‹ Funds" and "Archived funds".
 - **Total in funds**: the total of active funds, then the current month's Savings budget: "$X of $Y to save", a bar, what is still to put away, and **Plan**, which opens the plan sheet. With no Savings budget for the month it says so and links to Set budget.
 - **Goals**: goal funds sorted by target month (none last), then reached and spent goals. A spent goal shows "$20 left", "Paid $380 for Japan 2026" and "Spent as planned", and its bar shows how much of what was saved was spent. Each row shows balance of goal, a bar, and a status line. When this month has a plan for the fund, the bar carries a marker at where the balance would be once the plan is saved (hidden at 0% or once the goal is reached).
 - **Open-ended**: funds without a goal, with their balance and this month's plan.

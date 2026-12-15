@@ -87,7 +87,7 @@ test("Budget: a dollar split must add up to income before it saves", async ({ pa
 
   await page.getByRole("button", { name: "Edit", exact: true }).click()
   const dialog = sheet(page)
-  await dialog.getByRole("tab", { name: "By Amount" }).click()
+  await dialog.getByRole("tab", { name: "By amount" }).click()
   await dialog.getByRole("spinbutton", { name: "Needs" }).fill("4430")
   await expect(dialog.getByText("$120.00 left to assign")).toBeVisible()
   await expect(dialog.getByTestId("budget-save-reason")).toHaveText("The split must add up to your income to save")

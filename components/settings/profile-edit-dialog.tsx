@@ -12,6 +12,7 @@ import { useAuth } from "@/components/auth/auth-provider"
 import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
 import { ApiError, apiClient } from "@/lib/api/client"
 import { canonicalText } from "@/lib/form-state/canonical-snapshot"
+import { useSnackbar } from "@/components/common/snackbar"
 
 interface ProfileEditDialogProps {
   open: boolean
@@ -40,11 +41,13 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
   const [confirmingRemoval, setConfirmingRemoval] = useState<"google" | "password" | null>(null)
   const [googleButtonWidth, setGoogleButtonWidth] = useState(320)
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
+  const snackbar = useSnackbar()
   const hasGoogleClientId = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID)
   const hasPasswordMethod = authMethods.some((method) => method.type === "password")
   const hasGoogleMethod = authMethods.some((method) => method.type === "google")
   const canEditEmail = hasPasswordMethod
+  // Only a Google-only account is told why its email is fixed; with no methods loaded, say nothing.
+  const emailFixedByGoogle = hasGoogleMethod && !hasPasswordMethod
   const canSwitchToGoogle = !hasGoogleMethod
 
   useEffect(() => {
@@ -61,7 +64,6 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
   useEffect(() => {
     if (!open) return
     setError(null)
-    setSuccess(null)
   }, [open])
 
   const hasProfileChanges = canonicalText(displayName) !== canonicalText(profile?.display_name)
@@ -100,22 +102,26 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
     if (!nextOpen) {
       resetSecondaryFlows()
       setError(null)
-      setSuccess(null)
     }
     onOpenChange(nextOpen)
+  }
+
+  // A finished change closes the tray and says so in the snackbar, as every Settings tray does.
+  const finish = (text: string) => {
+    handleOpenChange(false)
+    snackbar.show({ text })
   }
 
   const handleSaveProfile = async () => {
     setIsSaving(true)
     setError(null)
-    setSuccess(null)
 
     try {
       const updated = await apiClient.updateProfile({ display_name: displayName.trim() })
       setProfile(updated)
       await refreshProfile()
       setEmail(updated.email)
-      setSuccess("Profile updated")
+      finish("Profile updated")
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.error.message)
@@ -130,14 +136,12 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
   const handleRequestEmailChange = async () => {
     setIsRequestingCode(true)
     setError(null)
-    setSuccess(null)
 
     try {
       const response = await apiClient.requestEmailChange({ new_email: newEmail.trim() })
       setPendingEmailChangeId(response.email_change_id)
       setShowEmailChange(false)
       setShowVerification(true)
-      setSuccess("Verification code sent")
     } catch (err) {
       if (err instanceof ApiError && err.error.code === "RECENT_AUTH_REQUIRED") {
         setEmailReauthAction("request")
@@ -156,7 +160,6 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
 
     setIsVerifyingCode(true)
     setError(null)
-    setSuccess(null)
 
     try {
       const response = await apiClient.verifyEmailChange({
@@ -178,7 +181,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
       setNewEmail("")
       setVerificationCode("")
       setPendingEmailChangeId("")
-      setSuccess("Email updated")
+      finish("Email updated")
     } catch (err) {
       if (err instanceof ApiError && err.error.code === "RECENT_AUTH_REQUIRED") {
         setEmailReauthAction("verify")
@@ -198,7 +201,6 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
 
     setIsConvertingToGoogle(true)
     setError(null)
-    setSuccess(null)
 
     try {
       await apiClient.connectGoogleAuthMethod({
@@ -206,7 +208,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
       })
       await refreshProfile()
       setShowGoogleConvert(false)
-      setSuccess("Google sign-in connected. Your password sign-in remains available.")
+      finish("Google sign-in connected. Your password still works.")
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.error.message)
@@ -224,15 +226,15 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
     try {
       if (hasPasswordMethod) await apiClient.changePasswordAuthMethod({ password })
       else await apiClient.addPasswordAuthMethod({ password })
-      await refreshProfile(); setPassword(""); setPasswordConfirmation(""); setShowPasswordMethodForm(false); setSuccess(hasPasswordMethod ? "Password changed." : "Password sign-in added.")
+      await refreshProfile(); setPassword(""); setPasswordConfirmation(""); setShowPasswordMethodForm(false); finish(hasPasswordMethod ? "Password changed" : "Password sign-in added")
     } catch (err) { setError(err instanceof ApiError ? err.error.message : "Unable to update password sign-in") } finally { setIsUpdatingMethod(false) }
   }
 
   const removeMethod = async (method: "google" | "password") => {
-    setIsUpdatingMethod(true); setError(null); setSuccess(null)
+    setIsUpdatingMethod(true); setError(null)
     try {
       if (method === "google") await apiClient.removeGoogleAuthMethod(); else await apiClient.removePasswordAuthMethod()
-      await refreshProfile(); setSuccess(`${method === "google" ? "Google" : "Password"} sign-in removed.`)
+      await refreshProfile(); finish(`${method === "google" ? "Google" : "Password"} sign-in removed`)
     } catch (err) { setError(err instanceof ApiError ? err.error.message : "Unable to remove sign-in method"); await refreshProfile() } finally { setIsUpdatingMethod(false); setConfirmingRemoval(null) }
   }
 
@@ -245,23 +247,20 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
       mobileSize="compact"
       desktopClassName="sm:w-[min(calc(100dvw-2rem),34rem)] sm:max-w-[34rem]"
       contentClassName="sm:max-h-[min(90dvh,42rem)]"
-      headerClassName="px-5 pb-5 pt-3 sm:px-6 sm:pt-5"
-      bodyClassName="space-y-7 px-5 py-6 sm:space-y-7 sm:px-6"
-      footerClassName="px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom)+0.5rem)] sm:px-6 sm:pt-4"
       footer={
         <Button
-          className="h-12 w-full rounded-xl"
+          className="h-12 w-full rounded-full text-base font-semibold"
           onClick={() => void handleSaveProfile()}
           disabled={isSaving || !displayName.trim() || !hasProfileChanges}
         >
-          {isSaving ? "Saving..." : "Save Changes"}
+          {isSaving ? "Saving…" : "Save changes"}
         </Button>
       }
     >
       <div className="space-y-6 sm:space-y-7">
         <div className="space-y-4">
           <div className="space-y-2.5">
-            <Label htmlFor="settings-display-name">Display Name</Label>
+            <Label htmlFor="settings-display-name">Display name</Label>
             <Input
               id="settings-display-name"
               value={displayName}
@@ -278,7 +277,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-12 w-full rounded-xl"
+                  className="h-12 w-full rounded-full"
                   onClick={() => {
                     setShowEmailChange((current) => !current)
                     setShowVerification(false)
@@ -289,8 +288,8 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
                 </Button>
               )}
             </div>
-            {!canEditEmail && (
-              <p className="text-sm text-muted-foreground">Email cannot be changed for Google sign-in accounts.</p>
+            {emailFixedByGoogle && (
+              <p className="text-sm text-muted-foreground">Your email comes from Google, so it changes there.</p>
             )}
           </div>
         </div>
@@ -310,11 +309,11 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
             />
             <Button
               type="button"
-              className="h-11 w-full rounded-xl"
+              className="h-11 w-full rounded-full"
               onClick={() => void handleRequestEmailChange()}
               disabled={!newEmail.trim() || isRequestingCode}
             >
-              {isRequestingCode ? "Sending..." : "Send Code"}
+              {isRequestingCode ? "Sending…" : "Send code"}
             </Button>
           </div>
         )}
@@ -339,11 +338,11 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
             </div>
             <Button
               type="button"
-              className="h-11 w-full rounded-xl"
+              className="h-11 w-full rounded-full"
               onClick={() => void handleVerifyEmail()}
               disabled={verificationCode.length !== 6 || isVerifyingCode}
             >
-              {isVerifyingCode ? "Verifying..." : "Verify"}
+              {isVerifyingCode ? "Verifying…" : "Verify"}
             </Button>
           </div>
         )}
@@ -371,7 +370,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
               <Button
                 type="button"
                 variant="outline"
-                className="h-12 w-full rounded-xl"
+                className="h-12 w-full rounded-full"
                 onClick={() => {
                   setShowGoogleConvert(true)
                   setShowEmailChange(false)
@@ -399,7 +398,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
                   ) : (
                     <Button
                       type="button"
-                      className="w-full rounded-xl"
+                      className="w-full rounded-full"
                       onClick={() => setError("Set NEXT_PUBLIC_GOOGLE_CLIENT_ID to enable Google sign-in.")}
                     >
                       Continue with Google
@@ -407,7 +406,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
                   )}
                 </div>
                 {isConvertingToGoogle && (
-                  <p className="text-center text-sm text-muted-foreground">Finishing account switch...</p>
+                  <p className="text-center text-sm text-muted-foreground">Connecting Google…</p>
                 )}
               </div>
             )}
@@ -427,7 +426,7 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
                   </div>
                   <div className="flex justify-end gap-2">
                     <Button type="button" variant="ghost" disabled={isUpdatingMethod} onClick={() => setConfirmingRemoval(null)}>Cancel</Button>
-                    <Button type="button" variant="destructive" disabled={isUpdatingMethod} onClick={() => void removeMethod(method.type)}>{isUpdatingMethod ? "Removing..." : "Remove"}</Button>
+                    <Button type="button" variant="destructive" disabled={isUpdatingMethod} onClick={() => void removeMethod(method.type)}>{isUpdatingMethod ? "Removing…" : "Remove"}</Button>
                   </div>
                 </div>
               )
@@ -435,11 +434,10 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
             return <div key={method.type} className="flex items-center justify-between gap-3 rounded-xl bg-secondary/30 p-3"><div><p className="text-sm font-medium">{methodLabel}</p><p className="text-xs text-muted-foreground">{method.provider_email ?? "Connected"}</p></div><div className="flex gap-2">{method.type === "password" && <Button type="button" variant="outline" disabled={isUpdatingMethod} onClick={() => setShowPasswordMethodForm(true)}>Change</Button>}<Button type="button" variant="outline" disabled={!method.can_remove || isUpdatingMethod} onClick={() => setConfirmingRemoval(method.type)}>Remove</Button></div></div>
           })}
           {!hasPasswordMethod && <Button type="button" variant="outline" className="w-full" onClick={() => setShowPasswordMethodForm(true)}>Add password</Button>}
-          {showPasswordMethodForm && <div className="space-y-3"><Input type="password" placeholder="New password" value={password} onChange={(event) => setPassword(event.target.value)} /><Input type="password" placeholder="Confirm new password" value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} /><Button type="button" className="w-full" disabled={!password || !passwordConfirmation || isUpdatingMethod} onClick={() => void savePasswordMethod()}>{isUpdatingMethod ? "Saving..." : "Save password"}</Button></div>}
+          {showPasswordMethodForm && <div className="space-y-3"><Input type="password" placeholder="New password" value={password} onChange={(event) => setPassword(event.target.value)} /><Input type="password" placeholder="Confirm new password" value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} /><Button type="button" className="w-full" disabled={!password || !passwordConfirmation || isUpdatingMethod} onClick={() => void savePasswordMethod()}>{isUpdatingMethod ? "Saving…" : "Save password"}</Button></div>}
           {authMethods.length > 0 && authMethods.every((method) => !method.can_remove) && <p className="text-xs text-muted-foreground">This is your only sign-in method. Add another method before removing it.</p>}
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
-        {success && <p className="text-sm text-success">{success}</p>}
       </div>
       <RecentAuthDialog
         open={emailReauthAction !== null}

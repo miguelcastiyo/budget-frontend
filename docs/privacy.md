@@ -25,17 +25,17 @@ legacy financial mutations cannot bypass the privacy boundary.
 `VaultManager` owns the in-memory `CryptoKey` and has `locked`, `unlocking`,
 `unlocked`, and `error` states.
 
-1. Setup generates the Vault key, passphrase wrapper, and Recovery Code wrapper
+1. Setup generates the Vault key, passphrase wrapper, and recovery code wrapper
    in the browser.
-2. The Recovery Code ceremony displays the code, supports copying it, requires
+2. The recovery code ceremony displays the code, supports copying it, requires
    the user to confirm that it was saved, and verifies the last four
    characters before continuing.
 3. The backend receives wrapped-key material and safe profile metadata, never
-   the raw Vault key, passphrase, or Recovery Code.
-4. An encrypted account unlocks with the passphrase or Recovery Code. Recovery
+   the raw Vault key, passphrase, or recovery code.
+4. An encrypted account unlocks with the passphrase or recovery code. Recovery
    unlock requires a new passphrase, replacing the passphrase wrapper around
    the same Vault key.
-5. Passphrase and Recovery Code rotation replace only the selected wrapper.
+5. Passphrase and recovery code rotation replace only the selected wrapper.
 6. Locking clears the runtime key and removes the active encrypted authority.
    Privacy & Vault settings has **Lock now**, which also ends unlock grace on
    the device and the server.
@@ -108,7 +108,7 @@ secrets or plaintext while the account is unlocked.
 Quick Unlock is an optional convenience method for the existing Vault. When
 enabled, the current authenticated device can explicitly request device
 verification to recover the existing Vault key locally. It does not create an
-account session, replace the Vault passphrase or Recovery Code, change the
+account session, replace the Vault passphrase or recovery code, change the
 financial encryption format, or persist the decrypted Vault key.
 
 Runtime destruction or refresh leaves the Vault locked unless unlock grace
@@ -131,7 +131,7 @@ Chrome later cannot reach it, re-enabling Quick Unlock creates a new one.
 
 The frontend must not log authentication material, complete API payloads,
 transaction descriptions or notes, income, Fund names or balances, Savings
-Plan data, session identifiers, Vault keys, Recovery Codes, or decrypted
+Plan data, session identifiers, Vault keys, recovery codes, or decrypted
 financial records.
 
 ## Unlock grace
@@ -144,7 +144,7 @@ unlock was less than its maximum age ago (default 12 hours).
 
 It is a split key (`lib/privacy/unlock-grace.ts`):
 
-- After a successful passphrase, Recovery Code, or Quick Unlock unlock, the
+- After a successful passphrase, recovery code, or Quick Unlock unlock, the
   client asks the server for a per-session `grace_key`, wraps the Vault key with
   it (AES-KW), stores `{account_id, vault_id, grace_id, wrapped_vault_key}` in
   IndexedDB (`budget-vault` / `unlock-grace`), and discards `grace_key`.
@@ -165,7 +165,7 @@ It is a split key (`lib/privacy/unlock-grace.ts`):
 The device never stores `grace_key` and the server never receives the wrapped
 Vault key, so neither half alone recovers the Vault key. The device half is
 removed on Lock now, sign-out, session loss (401), account switch, and Vault
-passphrase or Recovery Code replacement; Lock now also ends the server grace.
+passphrase or recovery code replacement; Lock now also ends the server grace.
 A page load that cannot reach the server (no network, a server error) is not a
 sign-out: the app shows "Can’t reach Budget right now" with **Try again**, keeps
 the session and the device half, and reopens the Vault from grace once the retry
@@ -191,25 +191,25 @@ global error dialog.
 
 ## Recovery and cross-device behavior
 
-The Recovery Code is a separate browser-generated unlock path, not an account
-sign-in credential. If both the Vault passphrase and Recovery Code are lost,
+The recovery code is a separate browser-generated unlock path, not an account
+sign-in credential. If both the Vault passphrase and recovery code are lost,
 the service and operator cannot recover encrypted financial data.
 
 A new device starts without the runtime key and must authenticate, retrieve
-Vault metadata, and unlock locally with the passphrase or Recovery Code. After
+Vault metadata, and unlock locally with the passphrase or recovery code. After
 unlock, it downloads encrypted changes, decrypts them in memory, and rebuilds
 the same client financial state. Mutations from one device become available to
 another through the encrypted sync cursor and change log.
 
 Signing in or resetting the normal account credential does not unlock the
 Vault. Authentication recovery and Vault recovery are separate; Vault recovery
-uses the user's Recovery Code and requires a new passphrase. A passphrase
+uses the user's recovery code and requires a new passphrase. A passphrase
 wrapper uses PBKDF2-HMAC-SHA-256 with 600,000 iterations, but a database copy
 can still be used for offline guesses. New passphrases reject obvious common
 words and repeated patterns, while protection still depends partly on
 passphrase entropy.
 
-Passphrase and Recovery Code rotation replaces only the selected wrapper around
+Passphrase and recovery code rotation replaces only the selected wrapper around
 the same Vault key. The old credential stops working against the live account,
 but historical snapshots may retain old wrapper material until the verified
 seven-snapshot retention boundary expires. Rotation is not historical-copy
@@ -230,11 +230,12 @@ credential from Apple, iCloud Keychain, or another credential manager.
 
 - **Status card** (`data-testid="vault-status"`, a visually hidden "Vault status" heading):
   - **Unlocked:** "Unlocked on this device", with a **Lock now** button. The line under it reads "Stays unlocked if you're back within N minutes" while unlock grace is on, or "Locks when you close or reload this page" when it isn't.
-  - **Locked:** "Locked", with an **Unlock** button. It opens the unlock sheet, which keeps the "Forgot passphrase? Use Recovery Code" link.
+  - **Locked:** "Locked", with an **Unlock** button. It opens the unlock tray, which keeps the "Forgot passphrase? Use your recovery code" link.
 - **How you unlock:**
   - **Quick Unlock** is a switch. Turning it on starts setup straight away, and turning it off asks first ("Turn off Quick Unlock?"). Either can ask you to confirm your sign-in, and the change then runs again once. The switch is disabled with "Not available on this device" when the device can't use Quick Unlock, and with "Unlock your Vault to change this" while the Vault is locked.
   - **Passphrase** ("Change") opens the change-passphrase sheet.
   - **Recovery code** ("Replace") opens the replace-recovery sheet.
+  - All of these are one tray, `VaultFlowDialog` (`components/privacy/vault-recovery-panel.tsx`), with its button pinned at the bottom. A finished change closes it and the snackbar says "Passphrase changed", "Recovery code replaced" or "Vault restored. Your new passphrase is ready."
 - **Devices** ("Where you're signed in") shows the number of devices signed in now, from `GET /me/devices`. It is the page's only backend call.
 - **On this device:** three switches for [Hide amounts](#hide-amounts): Hide amounts, Start with amounts hidden, and Hide when you leave Budget. A line under them says that hiding amounts changes only the screen on this device, and that Lock now is what protects your data.
 - **How your privacy works:** three points on the page (Encrypted here; Only you hold the keys; Lose both, lose the data).
@@ -244,7 +245,7 @@ credential from Apple, iCloud Keychain, or another credential manager.
 
 - **This device:**
   - The device you're using, with a "This one" pill and "Active now · Quick Unlock on" or "passphrase only".
-  - It can be removed too, which signs you out here.
+  - Its button reads **Sign out** (named "Sign out of this device"), and its sheet is "Sign out of this device?".
 - **Other devices:**
   - Every other device that can still unlock the Vault, newest first: signed in now, or signed out with Quick Unlock still on (removing it turns that off).
   - Each shows "Last used Dec 12" or "Session expired", then the Quick Unlock part.
@@ -254,9 +255,9 @@ credential from Apple, iCloud Keychain, or another credential manager.
   - They're read-only, showing "Signed out Dec 1" or "Expired Nov 3".
 - **Remove sheet:**
   - The device name and when it was last used, then three lines: whether it's signed out and its Vault locks, whether Quick Unlock on it stops working (or that it will need the passphrase), and that your Vault, passphrase and recovery code don't change.
-  - The button reads "Remove {name}".
+  - The button reads "Remove {name}", or "Sign out of this device" for this one.
   - The server may ask you to confirm your sign-in first. The removal then runs again once.
-  - Removing this device locks the Vault and signs out.
+  - Removing another device says "Removed {name}" in the snackbar. Signing out this one locks the Vault and signs out.
 - **Device names** come from the server (`label`). It knows only "Safari on iPhone", "Safari", "Chrome on desktop", "Native app" and "Web browser".
 
 The pure rules (status line, device groups and every line of text) are in `app/settings/vault/_lib/vault-view.ts`.

@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button"
 import type { BudgetSettings } from "@/lib/domain/financial/app-types"
 import { incomeSourcesLine, longMonth, recurringShareLine } from "@/lib/domain/financial/budget-plan"
 import { createBudgetFormState, getAllocationPercent, getAllocationTarget, type AllocationKey } from "@/lib/budget-form"
@@ -22,7 +21,6 @@ export function PlanCard({
   sinceMonth,
   nextChange,
   recurringCents,
-  onEdit,
 }: {
   settings: BudgetSettings
   /** The month the plan shown started in. */
@@ -31,7 +29,6 @@ export function PlanCard({
   nextChange: string | null
   /** What recurring items take from each part this month; null when unknown. */
   recurringCents: Record<AllocationKey, number> | null
-  onEdit: () => void
 }) {
   const { incomeForm, allocationForm } = createBudgetFormState(settings)
   const income = calculateMonthlyIncome(incomeForm)
@@ -73,12 +70,11 @@ export function PlanCard({
         ))}
       </ul>
 
-      <div className="mt-1 flex items-center gap-3 border-t border-border/70 pt-3.5">
-        <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-warning" data-testid="budget-next-change">
+      {nextChange && (
+        <p className="mt-1 border-t border-border/70 pt-3.5 text-[13px] font-semibold leading-snug text-warning" data-testid="budget-next-change">
           <Amount>{nextChange}</Amount>
         </p>
-        <Button type="button" className="h-11 shrink-0 rounded-full px-5" onClick={onEdit}>Edit</Button>
-      </div>
+      )}
     </section>
   )
 }

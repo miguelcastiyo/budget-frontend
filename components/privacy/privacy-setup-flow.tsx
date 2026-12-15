@@ -78,7 +78,7 @@ export function PrivacySetupFlow() {
 
   return <Card className="space-y-4 p-4" data-testid="privacy-setup-flow">
     {step === "intro" && <>
-      <div><h2 className="font-semibold">Protect your financial data</h2><p className="mt-1 text-sm text-muted-foreground">Your financial data is encrypted before it is stored. Create your Vault passphrase and save your Recovery Code before you start budgeting.</p></div>
+      <div><h2 className="font-semibold">Protect your financial data</h2><p className="mt-1 text-sm text-muted-foreground">Your financial data is encrypted before it is stored. Create your Vault passphrase and save your recovery code before you start budgeting.</p></div>
       <Button type="button" onClick={begin} data-testid="privacy-setup-start">Create your Vault</Button>
     </>}
     {step === "passphrase" && <>

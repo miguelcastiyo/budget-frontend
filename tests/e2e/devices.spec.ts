@@ -120,7 +120,7 @@ test("device removal reauthenticates without signing out", async ({ page }) => {
   await page.getByLabel("Account password").fill("correct-password")
   await page.getByRole("button", { name: "Continue" }).click()
 
-  await expect(page.getByTestId("devices-notice")).toHaveText("Removed Old iPhone.")
+  await expect(page.getByTestId("snackbar")).toHaveText("Removed Old iPhone")
   await expect(page.getByText("You're not signed in anywhere else.")).toBeVisible()
   expect(calls.removalAttempts).toBe(2)
   expect(calls.reauthenticationAttempts).toBe(1)
@@ -177,10 +177,10 @@ test("devices: this device, other devices, and signed-out sessions on request", 
   await expect(page.getByTestId("signed-out-row")).toHaveText([/Web browser\s*Signed out Dec 1/, /Old iPad\s*Expired Nov 3/])
   await expect(page.getByRole("region", { name: "Signed out" }).getByRole("button")).toHaveCount(0)
 
-  await here.getByRole("button", { name: "Remove Safari on iPhone" }).click()
-  const sheet = page.getByRole("dialog", { name: "Remove this device?" })
+  await here.getByRole("button", { name: "Sign out of this device" }).click()
+  const sheet = page.getByRole("dialog", { name: "Sign out of this device?" })
   await expect(sheet).toContainText("The device you're using now")
   await expect(sheet).toContainText("Signs you out here, and your Vault locks.")
   await expect(sheet).toContainText("Quick Unlock on this device stops working.")
-  await expect(sheet.getByRole("button", { name: "Remove Safari on iPhone" })).toBeVisible()
+  await expect(sheet.getByRole("button", { name: "Sign out of this device" })).toBeVisible()
 })

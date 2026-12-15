@@ -1,6 +1,7 @@
 "use client"
 
-import { SubpageHeader } from "@/components/layout/subpage-header"
+import { HeaderAction, SubpageHeader } from "@/components/layout/subpage-header"
+import { useSnackbar } from "@/components/common/snackbar"
 import { tabBack } from "@/lib/navigation/origin"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Loader2, UserPlus } from "lucide-react"
@@ -21,7 +22,7 @@ export default function PeopleSettingsPage() {
   const [invites, setInvites] = useState<InviteResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const snackbar = useSnackbar()
 
   // Invite sheet
   const [inviteOpen, setInviteOpen] = useState(false)
@@ -73,7 +74,7 @@ export default function PeopleSettingsPage() {
       setInvites((previous) => [created, ...previous])
       setNow(new Date())
       setInviteOpen(false)
-      setNotice(`Invite sent to ${created.email}.`)
+      snackbar.show({ text: `Invite sent to ${created.email}` })
     } catch (error) {
       setInviteError(peopleErrorMessage(error, "We couldn't send the invite. Try again."))
     } finally {
@@ -98,7 +99,7 @@ export default function PeopleSettingsPage() {
     try {
       await apiClient.revokeInvite(selected.invite_id)
       setInvites((previous) => previous.map((invite) => invite.invite_id === selected.invite_id ? { ...invite, status: "revoked" } : invite))
-      setNotice(`Cancelled the invite for ${selected.invitee_name}.`)
+      snackbar.show({ text: `Cancelled the invite for ${selected.invitee_name}` })
       closePerson()
     } catch (error) {
       await afterGone(error, "We couldn't cancel the invite. Try again.")
@@ -115,7 +116,7 @@ export default function PeopleSettingsPage() {
     try {
       await apiClient.deleteInvitedAccount(selected.invite_id)
       setInvites((previous) => previous.map((invite) => invite.invite_id === selected.invite_id ? { ...invite, accepted_user_active: false } : invite))
-      setNotice(`Removed ${name}'s access.`)
+      snackbar.show({ text: `Removed ${name}'s access` })
       setConfirmRemove(false)
       closePerson()
     } catch (error) {
@@ -136,9 +137,8 @@ export default function PeopleSettingsPage() {
           back={tabBack("settings")}
           title="People"
           description={<>Each person you invite gets their own account and their own private budget. Nobody sees anyone else&apos;s numbers.</>}
+          action={isOwner && <HeaderAction icon={UserPlus} label="Invite" name="Invite someone" onClick={() => openInvite(emptyDraft())} />}
         />
-
-        {notice && <p role="status" data-testid="people-notice" className="rounded-xl bg-success/10 px-3 py-2.5 text-sm">{notice}</p>}
 
         {isAuthLoading || (isOwner && isLoading) ? (
           <div className="flex justify-center py-10"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" /></div>
@@ -149,10 +149,6 @@ export default function PeopleSettingsPage() {
           </div>
         ) : (
           <>
-            <Button type="button" className="h-12 w-full gap-2 rounded-xl text-base font-semibold" onClick={() => openInvite(emptyDraft())}>
-              <UserPlus className="size-5" aria-hidden="true" />Invite someone
-            </Button>
-
             {loadError && (
               <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm">
                 <span>{loadError}</span>

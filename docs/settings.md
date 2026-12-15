@@ -7,7 +7,7 @@ Last reviewed: 2026-12-12
 
 ## Layout
 
-- **Profile card**: avatar, name, then email and role ("Owner", "Admin" or "Member"). It opens the Edit Profile dialog (`components/settings/profile-edit-dialog.tsx`).
+- **Profile card**: avatar, name, then email and role ("Owner", "Admin" or "Member"). It opens the Edit profile tray (`components/settings/profile-edit-dialog.tsx`). A finished change there (Save changes, a verified email, a password or sign-in method added, changed or removed) closes the tray and says so in the snackbar. The line about the email coming from Google shows only on an account that signs in with Google and has no password.
 - **Vault banner**: shown only when the Vault is locked or not set up (see below).
 - **Planning**: Budget (`/settings/budget`), Recurring (`/recurring`).
 - **Organize**: Tags, Contexts ("Trips, events, and projects"), Cards.
@@ -44,13 +44,13 @@ Nothing shows while the Vault state is loading.
 
 `/settings` stays reachable while the Vault is locked (`EncryptedVaultBoundary` lets it through). Then:
 
-- A banner says "Your Vault is locked · Unlock to see your numbers here". **Unlock** tries Quick Unlock when this device is enrolled; if that is cancelled, or Quick Unlock isn't enrolled, it opens the passphrase dialog (`VaultRecoveryPanel`, flow `unlock`). Other Quick Unlock errors show under the banner.
+- A banner says "Your Vault is locked · Unlock to see your numbers here". **Unlock** tries Quick Unlock when this device is enrolled; if that is cancelled, or Quick Unlock isn't enrolled, it opens the Vault tray (`VaultFlowDialog`, flow `unlock`). Other Quick Unlock errors show under the banner.
 - Rows that read Vault data show a lock icon instead of a value. They still open; the sub-page shows the usual locked view.
 - With no Vault yet, the banner says "Set up your Vault" and links to `/settings/vault`.
 
 ## Appearance
 
-A System / Light / Dark segmented control (`aria-pressed` buttons in a group named "Appearance"). With System selected, the row says "Matches this device (light)" or "(dark)". Choosing an option updates the profile right away, saves it with `PATCH /me/preferences`, and puts the previous choice back with an error message if the save fails. `AuthProvider` applies the stored theme through `next-themes`.
+A System / Light / Dark segmented control (`SegmentedControl`: `aria-pressed` buttons in a group named "Appearance"). With System selected, the row says "Matches this device (light)" or "(dark)". Choosing an option updates the profile right away, saves it with `PATCH /me/preferences`, and puts the previous choice back with an error message if the save fails. `AuthProvider` applies the stored theme through `next-themes`.
 
 ## Tests
 
