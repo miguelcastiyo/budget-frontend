@@ -26,7 +26,7 @@ async function save(editor: ReturnType<Page["getByRole"]>) {
 
 /** Settings from anywhere: the management pages have a back link in place of the desktop nav. */
 async function toSettings(page: Page) {
-  const back = page.getByRole("button", { name: "Back to settings" })
+  const back = page.getByRole("link", { name: "Back to Settings" })
   const nav = page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first()
   // Wait for the page to settle (a closing sheet hides the page from the accessibility tree for a moment).
   await expect(back.or(nav).first()).toBeVisible()

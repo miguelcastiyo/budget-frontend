@@ -1,8 +1,8 @@
 "use client"
 
+import { SubpageHeader } from "@/components/layout/subpage-header"
 import { useEffect, useMemo, useState } from "react"
-import Link from "next/link"
-import { ChevronLeft, KeyRound, Lock, Loader2, Monitor, ScanFace, ShieldCheck, Smartphone } from "lucide-react"
+import { KeyRound, Lock, Loader2, Monitor, ScanFace, ShieldCheck, Smartphone } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
@@ -108,15 +108,7 @@ export default function VaultDevicesPage() {
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
       <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8">
-        <div className="space-y-1">
-          <Link href="/settings/vault" className="-ml-2 inline-flex" aria-label="Back to Privacy & Vault">
-            <span className="inline-flex h-11 items-center gap-0.5 rounded-full px-2 pr-3 text-[15px] text-muted-foreground hover:text-foreground">
-              <ChevronLeft className="size-5" aria-hidden="true" />Privacy &amp; Vault
-            </span>
-          </Link>
-          <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">Devices</h1>
-          <p className="px-1 text-sm text-muted-foreground">Each device unlocks your Vault on its own. Removing one signs it out and turns off its Quick Unlock.</p>
-        </div>
+        <SubpageHeader back={{ label: "Privacy & Vault", href: "/settings/vault" }} title="Devices" description="Each device unlocks your Vault on its own. Removing one signs it out and turns off its Quick Unlock." />
 
         {notice && <p role="status" data-testid="devices-notice" className="rounded-xl bg-success/10 px-3 py-2.5 text-sm">{notice}</p>}
         {loadError && (

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { ChevronLeft } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Card } from "@/components/ui/card"
@@ -14,6 +13,8 @@ import { InsightSkeleton } from "../_components/insights-states"
 import { amountOf, InsightsSection, money } from "../_components/insights-section"
 import { ordinalDay } from "../_lib/insights-copy"
 import { recurringPrefillHref } from "@/lib/recurring-prefill"
+import { SubpageHeader } from "@/components/layout/subpage-header"
+import { tabBack, withFrom } from "@/lib/navigation/origin"
 import { Amount } from "@/components/privacy/amount"
 
 /** What is committed every month: recurring bills, plus repeated charges that look like subscriptions. */
@@ -40,12 +41,7 @@ export default function CommitmentsPage() {
     <div className="min-h-[100svh] w-full max-w-[100svw] overflow-x-hidden bg-background pb-mobile-nav">
       <Header />
       <main className="mx-auto box-border w-full max-w-lg space-y-3 overflow-x-hidden px-4 pt-standalone-safe-top sm:px-5">
-        <div className="-ml-3 flex items-center gap-1">
-          <Link href="/insights" aria-label="Back to Insights" className="flex size-11 items-center justify-center rounded-full hover:bg-accent/50">
-            <ChevronLeft className="size-[22px]" aria-hidden="true" />
-          </Link>
-          <h1 className="text-lg font-semibold">Commitments</h1>
-        </div>
+        <SubpageHeader back={tabBack("insights")} title="Commitments" />
 
         {error && !data ? (
           <Card className="border-destructive/20 bg-destructive/5 p-4 shadow-sm">
@@ -81,11 +77,11 @@ export default function CommitmentsPage() {
 
             <InsightsSection
               title="Recurring bills"
-              aside={data.bills.length === 0 ? undefined : <Link href="/recurring" className="font-medium text-foreground hover:underline">{`${data.bills.length} bill${data.bills.length === 1 ? "" : "s"}`} · Manage</Link>}
+              aside={data.bills.length === 0 ? undefined : <Link href={withFrom("/recurring", "insights")} className="font-medium text-foreground hover:underline">{`${data.bills.length} bill${data.bills.length === 1 ? "" : "s"}`} · Manage</Link>}
             >
               {data.bills.length === 0 ? (
                 <p className="mt-2 text-sm text-muted-foreground">
-                  No recurring bills yet. <Link href="/recurring?start=1" className="font-medium text-primary underline-offset-2 hover:underline">Add one</Link>
+                  No recurring bills yet. <Link href={withFrom("/recurring?start=1", "insights")} className="font-medium text-primary underline-offset-2 hover:underline">Add one</Link>
                 </p>
               ) : (
                 <ul className="mt-1">
@@ -135,7 +131,7 @@ function SubscriptionRow({ item }: { item: DetectedSubscriptionItem }) {
         <span className={item.active ? "text-[15px] font-semibold tabular-nums" : "text-[15px] tabular-nums text-muted-foreground"}><Amount>{money(item.amount)}</Amount></span>
         {item.active && (
           <Button asChild size="sm" variant="outline" className="h-11 rounded-full px-4">
-            <Link href={recurringPrefillHref(item)} aria-label={`Set up ${item.expense} as a recurring bill`}>Set up</Link>
+            <Link href={withFrom(recurringPrefillHref(item), "insights")} aria-label={`Set up ${item.expense} as a recurring bill`}>Set up</Link>
           </Button>
         )}
       </span>

@@ -39,6 +39,7 @@ const checks = [
   ["Responsive trays", "test:responsive-trays"],
   ["Mobile nav", "test:mobile-nav"],
   ["Month stepper", "test:month-stepper"],
+  ["Navigation", "test:navigation"],
   ["Tags, contexts and cards", "test:taxonomy"],
   ["Browser test areas", "test:e2e-areas"],
   ["Compatibility audit", "test:compatibility-audit"],

@@ -1,15 +1,17 @@
 "use client"
 
 import type { ReactNode } from "react"
+import { SubpageHeader } from "@/components/layout/subpage-header"
+import { tabBack, type NavTab } from "@/lib/navigation/origin"
 import { cn } from "@/lib/utils"
 
 export type ReviewView = "stack" | "list"
 
-/** The Review title, with progress and the view switch below it. */
-export function ReviewHeader({ children }: { children?: ReactNode }) {
+/** "‹ Overview" (or wherever Review was opened from), the Review title, then progress and the view switch. */
+export function ReviewHeader({ origin, children }: { origin: NavTab; children?: ReactNode }) {
   return (
     <header className="space-y-3">
-      <h1 className="text-[28px] font-bold tracking-tight">Review</h1>
+      <SubpageHeader back={tabBack(origin)} title="Review" />
       {children}
     </header>
   )

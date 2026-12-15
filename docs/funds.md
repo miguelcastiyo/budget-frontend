@@ -11,11 +11,11 @@ A fund holds money saved for one thing. A goal is optional: a fund with a `goal_
 - `/funds/[fundId]`: one fund.
 - Old addresses redirect with a 307 in `next.config.mjs`: `/insights/funds` → `/funds`, `/insights/funds/:fundId` → `/funds/:fundId`, and `/funds/savings-plan` → `/funds` (the plan is a sheet now). Query strings carry over.
 
-Funds is reached from the Funds row on Overview and the Funds link row on Insights. Overview stays the active tab in the bottom nav and header on `/funds` pages.
+Funds is reached from the Funds row on Overview and the Funds link row on Insights, and belongs to the tab that opened it: that tab stays lit in the bottom nav and header, and the back link returns to it (`?from=`, see Sub-page Header in `docs/ui-patterns.md`). Opened directly, it belongs to Overview.
 
 ## Funds list
 
-- Header: "Funds" and a New fund button.
+- Header: a back link to the tab Funds was opened from, the "Funds" title and a New fund button. Archived funds show "‹ Funds" and "Archived funds".
 - **Total in funds**: the total of active funds, then the current month's Savings budget: "$X of $Y to save", a bar, what is still to put away, and **Plan**, which opens the plan sheet. With no Savings budget for the month it says so and links to Set budget.
 - **Goals**: goal funds sorted by target month (none last), then reached and spent goals. A spent goal shows "$20 left", "Paid $380 for Japan 2026" and "Spent as planned", and its bar shows how much of what was saved was spent. Each row shows balance of goal, a bar, and a status line. When this month has a plan for the fund, the bar carries a marker at where the balance would be once the plan is saved (hidden at 0% or once the goal is reached).
 - **Open-ended**: funds without a goal, with their balance and this month's plan.
@@ -35,8 +35,8 @@ Funds is reached from the Funds row on Overview and the Funds link row on Insigh
 
 ## Fund page
 
-- Back link to Funds, and a "Fund options for <name>" menu (below).
-- **Balance**: name (Archived badge when archived), balance, "of $goal goal · N%", a bar, a status with the pace sentence, and Add money and Use money (disabled while archived).
+- Header: "‹ Funds" (keeping the tab Funds was opened from), the fund's name as the title with an Archived badge when archived, and a "Fund options for <name>" menu (below).
+- **Balance**: balance, "of $goal goal · N%", a bar, a status with the pace sentence, and Add money and Use money (disabled while archived).
 - **This month** (active funds): "$X of $Y planned" with Change, or "$X added · nothing planned" with Plan. Both open the plan sheet. The starting balance doesn't count as added.
 - Spent goal funds: a "Spent as planned" badge, "$20 left", "Saved $400 of $400 · paid $380 for Japan 2026" (the context the purchases share, else "for 3 purchases"), and no This month section. **The trip’s done** card follows (see below).
 - Options menu: Edit fund, **Move money** (active funds with money in them), Archive fund or Restore fund.

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Link2, Minus, MoreHorizontal, Pencil, Plus, RotateCcw, Archive, Trash2 } from "lucide-react"
+import { ArrowLeftRight, ChevronRight, Link2, Minus, MoreHorizontal, Pencil, Plus, RotateCcw, Archive, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -23,11 +23,16 @@ import { ArchiveQuestion, MoveMoneySheet } from "./move-money-sheet"
 import { PlanSheet } from "./plan-sheet"
 import { CARD, FundSection, FundStatus, GoalBar } from "./fund-parts"
 import { FundShell } from "./fund-shell"
+import { SubpageHeader, useNavOrigin } from "@/components/layout/subpage-header"
+import { withFrom } from "@/lib/navigation/origin"
 import { Amount } from "@/components/privacy/amount"
 
 export function FundDetailPage() {
   const financialAuthority = useFinancialAuthority()
   const params = useParams<{ fundId: string }>()
+  // A fund belongs to the tab Funds was opened from; Back goes to Funds, keeping that tab.
+  const origin = useNavOrigin("overview")
+  const backToFunds = { label: "Funds", href: withFrom("/funds", origin) }
   const fundId = typeof params?.fundId === "string" ? params.fundId : ""
   const month = getCurrentMonthKey()
   const today = getLocalDateKey()
@@ -84,16 +89,16 @@ export function FundDetailPage() {
 
   if (!fund) {
     return (
-      <FundShell>
+      <FundShell activeTab={origin}>
         <div className="space-y-3 pb-6">
-          <BackToFunds />
+          <SubpageHeader back={backToFunds} title="Fund" />
           {!loaded ? (
             <div className={cn(CARD, "h-64 animate-pulse")} aria-label="Loading fund" />
           ) : (
             <div className={cn(CARD, "space-y-3 p-5")}>
               <p className="font-medium">Fund not found</p>
               <p className="text-sm text-muted-foreground">{error ?? "This fund could not be loaded."}</p>
-              <Button asChild><Link href="/funds">Back to Funds</Link></Button>
+              <Button asChild><Link href={backToFunds.href}>Back to Funds</Link></Button>
             </div>
           )}
         </div>
@@ -119,13 +124,16 @@ export function FundDetailPage() {
   const openMove = (thenArchive: boolean) => { setArchiveAfterMove(thenArchive); setMoveOpen(true) }
 
   return (
-    <FundShell>
+    <FundShell activeTab={origin}>
       <div className="space-y-3 pb-6">
-        <div className="-ml-3 flex items-center justify-between">
-          <BackToFunds />
+        <SubpageHeader
+          back={backToFunds}
+          title={fund.name}
+          titleAside={!isActive && <Badge variant="outline" className="shrink-0">Archived</Badge>}
+          action={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" className="size-11 rounded-full" aria-label={`Fund options for ${fund.name}`}>
+              <Button size="icon" variant="ghost" className="-mr-2 size-11 rounded-full" aria-label={`Fund options for ${fund.name}`}>
                 <MoreHorizontal className="size-5" />
               </Button>
             </DropdownMenuTrigger>
@@ -137,19 +145,20 @@ export function FundDetailPage() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+          }
+        />
 
         {error && <p className={cn(CARD, "p-4 text-sm text-destructive")}>{error}</p>}
         {notice && <p role="status" className={cn(CARD, "flex items-start justify-between gap-3 p-4 text-sm")}>{notice}<button type="button" onClick={() => setNotice(null)} className="shrink-0 font-semibold">Dismiss</button></p>}
 
         <section aria-label={`${fund.name} balance`} className={cn(CARD, "p-5")}>
+          {/* The name is the page title above; the card starts with what it holds. */}
           <div className="flex items-center gap-2">
-            <h1 className="min-w-0 truncate text-[15px] font-semibold">{fund.name}</h1>
-            {!isActive && <Badge variant="outline">Archived</Badge>}
+            <p className="text-[13px] font-medium text-muted-foreground">Balance</p>
             {view.spent && isActive && <span className="ml-auto shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">Spent as planned</span>}
           </div>
           {notes && <p className="mt-0.5 text-[13px] text-muted-foreground">{notes}</p>}
-          <p className="mt-2 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums"><Amount>{money(view.balanceCents)}</Amount>{view.spent && <span className="ml-1.5 text-[15px] font-medium tracking-normal text-muted-foreground">left</span>}</p>
+          <p className="mt-1 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums"><Amount>{money(view.balanceCents)}</Amount>{view.spent && <span className="ml-1.5 text-[15px] font-medium tracking-normal text-muted-foreground">left</span>}</p>
           {view.spent ? (
             <>
               <p className="mb-3.5 mt-1 text-sm tabular-nums text-muted-foreground"><Amount>{summary}</Amount></p>
@@ -304,13 +313,5 @@ export function FundDetailPage() {
         onConfirm={() => void handleDeleteEntry(fund.id, deleteTarget, reload, setDeleteTarget, setError, financialAuthority.deleteFundEntry)}
       />
     </FundShell>
-  )
-}
-
-function BackToFunds() {
-  return (
-    <Link href="/funds" className="flex h-11 items-center gap-0.5 rounded-full px-2.5 text-[15px] hover:bg-accent">
-      <ChevronLeft className="size-[22px]" aria-hidden="true" />Funds
-    </Link>
   )
 }

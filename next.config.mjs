@@ -22,7 +22,7 @@ const nextConfig = {
       // The plan is a sheet on /funds now.
       { source: "/funds/savings-plan", destination: "/funds", permanent: false },
       // Recurring moved out of Settings; the query string (?start=1 and a prefilled bill) carries over.
-      { source: "/settings/recurring", destination: "/recurring", permanent: false },
+      { source: "/settings/recurring", destination: "/recurring?from=settings", permanent: false },
     ]
   },
   async headers() {

@@ -9,9 +9,11 @@ import { getCurrentMonthKey } from "@/lib/date-filters"
 import { useAuth } from "@/components/auth/auth-provider"
 import { hasTransactionViewState } from "@/lib/transaction-view-state"
 import { useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
+import { tabForPath, type NavTab } from "@/lib/navigation/origin"
 
 type MobileNavRouteItem = {
   type: "route"
+  tab: NavTab
   href: string
   label: string
   icon: ComponentType<{ className?: string }>
@@ -27,16 +29,19 @@ type MobileNavActionItem = {
 type MobileNavItem = MobileNavRouteItem | MobileNavActionItem
 
 const mobileNavItems: MobileNavItem[] = [
-  { type: "route", href: "/", icon: LayoutDashboard, label: "Overview" },
-  { type: "route", href: "/transactions", icon: Receipt, label: "Activity" },
+  { type: "route", tab: "overview", href: "/", icon: LayoutDashboard, label: "Overview" },
+  { type: "route", tab: "activity", href: "/transactions", icon: Receipt, label: "Activity" },
   { type: "action", action: "log-transaction", icon: Plus, label: "Add" },
-  { type: "route", href: "/insights", icon: LineChart, label: "Insights" },
-  { type: "route", href: "/settings", icon: Settings, label: "Settings" },
+  { type: "route", tab: "insights", href: "/insights", icon: LineChart, label: "Insights" },
+  { type: "route", tab: "settings", href: "/settings", icon: Settings, label: "Settings" },
 ]
 
-function isRouteActive(pathname: string, href: string): boolean {
-  // Funds hangs off Overview, so Overview stays highlighted there.
-  return pathname === href || (href !== "/" && pathname.startsWith(href)) || (href === "/" && (pathname === "/funds" || pathname.startsWith("/funds/") || pathname === "/recurring"))
+/**
+ * The lit tab: the page's own tab, or for a sub-page (Funds, Recurring, Review...) the tab it was opened
+ * from, which the page passes as `activeTab`. A sub-page that passes none belongs to Overview.
+ */
+export function activeNavTab(pathname: string, activeTab?: NavTab): NavTab {
+  return activeTab ?? tabForPath(pathname) ?? "overview"
 }
 
 interface MobileBottomNavItemProps {
@@ -77,7 +82,7 @@ function MobileBottomNavItem({ item, href, isActive = false, onAction }: MobileB
   )
 }
 
-export function BottomNav() {
+export function BottomNav({ activeTab }: { activeTab?: NavTab } = {}) {
   const { profile } = useAuth()
   const pathname = usePathname()
   const { openCreate } = useTransactionSheet()
@@ -101,7 +106,7 @@ export function BottomNav() {
             )
           }
 
-          const isActive = isRouteActive(pathname, item.href)
+          const isActive = item.tab === activeNavTab(pathname, activeTab)
           const href = item.href === "/transactions" ? transactionsHref : item.href
           return <MobileBottomNavItem key={item.href} item={item} href={href} isActive={isActive} />
         })}

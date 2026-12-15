@@ -12,7 +12,7 @@ async function start(page: Page) {
 
 async function openFunds(page: Page) {
   await page.getByRole("link", { name: /^(Open Funds|Funds, )/ }).filter({ visible: true }).first().click()
-  await expect(page).toHaveURL(/\/funds$/)
+  await expect(page).toHaveURL(/\/funds\?from=(overview|activity|insights|settings)$/)
 }
 
 /** Amounts are typed as dollars with cents, e.g. "6000.00". */
@@ -36,7 +36,7 @@ async function setBudget(page: Page, income: string) {
   await dialog.getByLabel("Monthly take-home income").fill(income)
   await dialog.getByRole("button", { name: /^Save · starts/ }).click()
   await expect(dialog).toHaveCount(0)
-  await page.getByRole("button", { name: "Back to settings" }).click()
+  await page.getByRole("link", { name: "Back to Settings" }).click()
   await openOverview(page)
 }
 
@@ -90,7 +90,7 @@ test("Funds list: empty state, goals and open-ended funds, archive and restore",
   await page.evaluate(() => window.history.pushState(null, "", "/funds?create=1"))
   await expect(page.getByRole("dialog", { name: "Create fund" })).toBeVisible()
   await page.keyboard.press("Escape")
-  await expect(page).toHaveURL(/\/funds$/)
+  await expect(page).toHaveURL(/\/funds\?from=(overview|activity|insights|settings)$/)
 
   // Archive and restore from the fund page.
   await page.getByRole("link", { name: "Open Car repairs" }).click()
@@ -102,7 +102,7 @@ test("Funds list: empty state, goals and open-ended funds, archive and restore",
   await question.getByRole("button", { name: "Continue" }).click()
   await expect(page.getByText("Archived", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "Add money" })).toBeDisabled()
-  await page.getByRole("link", { name: "Funds", exact: true }).click()
+  await page.getByRole("link", { name: "Back to Funds" }).click()
   await expect(page.getByRole("link", { name: "Open Car repairs" })).toHaveCount(0)
   await page.getByRole("link", { name: "Archived · 1" }).click()
   await page.getByRole("link", { name: "Open Car repairs" }).click()
@@ -118,7 +118,7 @@ test("Funds list: empty state, goals and open-ended funds, archive and restore",
   await edit.getByRole("button", { name: "Save changes" }).click()
   await expect(edit).toHaveCount(0)
   await expect(page.getByRole("region", { name: "Car repairs balance" })).toContainText("of $1,000 goal · 30%")
-  await page.getByRole("link", { name: "Funds", exact: true }).click()
+  await page.getByRole("link", { name: "Back to Funds" }).click()
   await expect(page.getByRole("region", { name: "Goals" })).toContainText("Car repairs")
   await expect(page.getByRole("link", { name: /^Archived/ })).toHaveCount(0)
 })

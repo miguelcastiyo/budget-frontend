@@ -1,14 +1,16 @@
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Header } from "@/components/layout/header"
+import type { NavTab } from "@/lib/navigation/origin"
 
-export function FundShell({ children }: { children: React.ReactNode }) {
+/** Funds and a fund's page: they belong to the tab they were opened from (`activeTab`). */
+export function FundShell({ children, activeTab }: { children: React.ReactNode; activeTab: NavTab }) {
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
-      <Header />
-      <main className="mx-auto max-w-lg px-5 pt-standalone-safe-top lg:max-w-6xl lg:px-8">
+      <Header activeTab={activeTab} />
+      <main className="mx-auto max-w-lg px-4 pt-standalone-safe-top sm:px-5 lg:max-w-6xl lg:px-8">
         {children}
       </main>
-      <BottomNav />
+      <BottomNav activeTab={activeTab} />
     </div>
   )
 }

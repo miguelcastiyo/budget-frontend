@@ -83,7 +83,7 @@ export default function InsightsPage() {
           <>
             <InsightEmptyState />
             <CommitmentsRow monthly={shown?.commitments_monthly ?? "0.00"} />
-            <FundsRow summary={null} />
+            <FundsRow summary={null} from="insights" />
           </>
         ) : (
           <>
@@ -121,7 +121,7 @@ export default function InsightsPage() {
                 <TripsSection items={shown.contexts} />
                 <CardsSection items={shown.cards} />
                 <CommitmentsRow monthly={shown.commitments_monthly} />
-                <FundsRow summary={null} />
+                <FundsRow summary={null} from="insights" />
               </div>
             </div>
           </>

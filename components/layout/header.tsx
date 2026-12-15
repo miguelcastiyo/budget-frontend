@@ -9,15 +9,18 @@ import { getCurrentMonthKey } from "@/lib/date-filters"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { hasTransactionViewState } from "@/lib/transaction-view-state"
+import { activeNavTab } from "@/components/layout/bottom-nav"
+import type { NavTab } from "@/lib/navigation/origin"
 
-const navItems = [
-  { href: "/", icon: LayoutDashboard, label: "Overview" },
-  { href: "/transactions", icon: Receipt, label: "Transactions" },
-  { href: "/insights", icon: LineChart, label: "Insights" },
-  { href: "/settings", icon: Settings, label: "Settings" },
+const navItems: { href: string; icon: typeof Receipt; label: string; tab: NavTab | null }[] = [
+  { href: "/", icon: LayoutDashboard, label: "Overview", tab: "overview" },
+  { href: "/transactions", icon: Receipt, label: "Transactions", tab: "activity" },
+  { href: "/insights", icon: LineChart, label: "Insights", tab: "insights" },
+  { href: "/settings", icon: Settings, label: "Settings", tab: "settings" },
 ]
 
-export function Header() {
+/** `activeTab`: for a sub-page, the tab it was opened from (see `BottomNav`). */
+export function Header({ activeTab }: { activeTab?: NavTab } = {}) {
   const { profile } = useAuth()
   const pathname = usePathname()
   const authority = useFinancialAuthority()
@@ -35,10 +38,10 @@ export function Header() {
       <div className="max-w-lg lg:max-w-6xl mx-auto px-5 lg:px-8 h-16 flex items-center justify-between">
         <div className="flex-1">
           <nav className="hidden lg:flex items-center gap-1">
-            {(reviewEnabled ? [...navItems.slice(0, 2), { href: "/review", icon: ListChecks, label: "Review" }, ...navItems.slice(2)] : navItems).map((item) => {
-              const isActive = pathname === item.href ||
-                (item.href !== "/" && pathname.startsWith(item.href)) ||
-                (item.href === "/" && (pathname === "/funds" || pathname.startsWith("/funds/") || pathname === "/recurring"))
+            {(reviewEnabled ? [...navItems.slice(0, 2), { href: "/review", icon: ListChecks, label: "Review", tab: null }, ...navItems.slice(2)] : navItems).map((item) => {
+              // Review has its own item here (not in the phone's tab bar), so on Review only Review is lit.
+              const onReview = reviewEnabled && pathname === "/review"
+              const isActive = item.href === "/review" ? onReview : !onReview && item.tab === activeNavTab(pathname, activeTab)
               const href = item.href === "/transactions" ? transactionsHref : item.href
               
               return (

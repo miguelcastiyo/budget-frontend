@@ -7,7 +7,7 @@ const DEC_11 = new Date("2026-12-11T09:00:00")
 
 /** Settings from anywhere: the management pages have a back link in place of the desktop nav. */
 async function toSettings(page: Page) {
-  const back = page.getByRole("button", { name: "Back to settings" })
+  const back = page.getByRole("link", { name: "Back to Settings" })
   const nav = page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first()
   await expect(back.or(nav).first()).toBeVisible()
   if (await back.isVisible()) {
@@ -42,7 +42,7 @@ async function openFund(page: Page, name: string) {
   await toSettings(page)
   await openOverview(page)
   await page.getByRole("link", { name: /^(Open Funds|Funds, )/ }).filter({ visible: true }).first().click()
-  await expect(page).toHaveURL(/\/funds$/)
+  await expect(page).toHaveURL(/\/funds\?from=(overview|activity|insights|settings)$/)
   await page.getByRole("link", { name: `Open ${name}` }).click()
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible()
 }
@@ -252,7 +252,7 @@ test("a goal fund that paid for the trip reads spent, moves what's left and arch
   // Not yet hides the card, and it stays hidden after coming back.
   await card.getByRole("button", { name: "Not yet" }).click()
   await expect(card).toHaveCount(0)
-  await page.getByRole("link", { name: "Funds", exact: true }).click()
+  await page.getByRole("link", { name: "Back to Funds" }).click()
   await page.getByRole("link", { name: "Open Japan vacation" }).click()
   await expect(hero).toContainText("Spent as planned")
   await expect(card).toHaveCount(0)
@@ -275,13 +275,14 @@ test("a goal fund that paid for the trip reads spent, moves what's left and arch
   await move.getByRole("button", { name: "Move $20 to Emergency Fund" }).click()
   await expect(move).toHaveCount(0)
   await expect(page.getByRole("status").filter({ hasText: "Moved $20" })).toContainText("Moved $20 to Emergency Fund. Japan vacation is archived.")
-  await expect(hero).toContainText("Archived")
+  // The Archived badge sits beside the fund's name, in the page title.
+  await expect(page.locator("[data-subpage-header=\"true\"]")).toContainText("Archived")
   await expect(hero).toContainText("$0")
   const activity = page.getByRole("region", { name: "Activity" })
   await expect(activity.getByRole("listitem").filter({ hasText: "Moved to Emergency Fund" })).toContainText("between funds")
 
   // The other side, and Move money in the menu; deleting a move puts both funds back.
-  await page.getByRole("link", { name: "Funds", exact: true }).click()
+  await page.getByRole("link", { name: "Back to Funds" }).click()
   await page.getByRole("link", { name: "Open Emergency Fund" }).click()
   await expect(page.getByRole("region", { name: "Emergency Fund balance" })).toContainText("$1,020")
   const movedIn = activity.getByRole("listitem").filter({ hasText: "Moved from Japan vacation" })
@@ -358,7 +359,7 @@ test("two funds on one trip, and deleting several asks whether the money came ba
   await openFund(page, "Emergency Fund")
   await expect(page.getByRole("region", { name: "Emergency Fund balance" })).toContainText("$700")
   await expect(page.getByRole("region", { name: "Activity" }).getByRole("listitem").filter({ hasText: "Hotel" })).toContainText("fund only")
-  await page.getByRole("link", { name: "Funds", exact: true }).click()
+  await page.getByRole("link", { name: "Back to Funds" }).click()
   await page.getByRole("link", { name: "Open Trip fund" }).click()
   await expect(page.getByRole("region", { name: "Trip fund balance" })).toContainText("$420")
 })

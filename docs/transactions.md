@@ -96,7 +96,7 @@ The model, in `lib/domain/financial/split.ts`:
 
 **Mark paid back** (`components/budget/mark-paid-back-sheet.tsx`): how much (the amount owed, or part of it: the rest stays owed), when (Today, Yesterday, Pick a date), and, for a purchase a fund paid, where it went (see `docs/funds.md`). One write (`markEncryptedSplitPaidBack`).
 
-**Owed to you** (`/transactions/owed`): the total, the purchases still owed (oldest first, each with **Paid back**), and what came back in the last 30 days. **Select several** marks the picked ones paid back in full today, in one write (`markEncryptedSplitsPaidBack`); a fund-paid one sends its payback back into the fund.
+**Owed to you** (`/transactions/owed`): a back link to the tab that opened it (Activity, or Overview from its To do card), the total, the purchases still owed (oldest first, each with **Paid back**), and what came back in the last 30 days. **Select several** marks the picked ones paid back in full today, in one write (`markEncryptedSplitsPaidBack`); a fund-paid one sends its payback back into the fund.
 
 Older app versions: `CLIENT_VERSION` is 3 since split recurring rules (2 was split purchases). Older clients keep unknown fields when they edit a transaction or a recurring rule, but a version-1 client shows the share as a plain amount, and a version-2 client would write a month's rent without its split. To ask them to update, raise `BUDGET_MIN_CLIENT_VERSION` to 3 once this client is live.
 

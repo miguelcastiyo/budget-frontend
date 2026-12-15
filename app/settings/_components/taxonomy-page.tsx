@@ -2,9 +2,11 @@
 
 // The page Tags, Contexts and Cards share: a list where each row says what the item is used for, one sheet to
 // rename it, change its icon, see its usage and remove it, and a remove step that moves what used it.
+import { SubpageHeader } from "@/components/layout/subpage-header"
+import { tabBack } from "@/lib/navigation/origin"
 import { useCallback, useEffect, useMemo, useState, type ComponentProps, type ComponentType, type ReactNode } from "react"
 import Link from "next/link"
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react"
+import { ChevronRight, Plus } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -373,20 +375,16 @@ export function TaxonomyPage({ config }: { config: TaxonomyPageConfig }) {
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
       <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-3">
-            <Link href="/settings" className="-ml-2 inline-flex" tabIndex={-1}>
-              <Button variant="ghost" aria-label="Back to settings" className="h-11 gap-0.5 rounded-full px-2 pr-3 text-[15px] font-normal text-muted-foreground hover:text-foreground">
-                <ChevronLeft className="size-5" aria-hidden="true" />Settings
-              </Button>
-            </Link>
+        <SubpageHeader
+          back={tabBack("settings")}
+          title={config.title}
+          description={config.intro}
+          action={
             <Button type="button" variant="secondary" aria-label={`New ${noun}`} className="h-9 gap-1.5 rounded-full pl-3 pr-3.5 text-sm font-semibold" onClick={openNew}>
               <Plus className="size-4" aria-hidden="true" />New
             </Button>
-          </div>
-          <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">{config.title}</h1>
-          <p className="px-1 text-sm text-muted-foreground">{config.intro}</p>
-        </div>
+          }
+        />
 
         {loadError && <p role="alert" className="px-1 text-sm text-destructive">{loadError}</p>}
 

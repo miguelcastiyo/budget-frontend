@@ -57,7 +57,7 @@ test("Review files captures one card at a time, with suggestions, gestures, Undo
   // Activity offers Review while capturing is on, even with nothing waiting.
   await openActivity(page)
   await page.getByRole("link", { name: "Open Review" }).click()
-  await expect(page).toHaveURL(/\/review$/)
+  await expect(page).toHaveURL(/\/review\?from=(overview|activity|insights|settings)$/)
   await expect(page.getByRole("heading", { name: "Nothing to review yet." })).toBeVisible()
   // It points to where capturing lives now: Save to Review for later in the Add sheet.
   await expect(page.getByRole("region", { name: "Review finished" })).toContainText("Tap Add, type the amount and choose Save to Review for later.")
@@ -161,7 +161,7 @@ test("a capture backdated into a closed month can reopen it from its card", asyn
   await budget.getByLabel("Monthly take-home income").fill("1000")
   await budget.getByRole("button", { name: /^Save · starts/ }).click()
   await expect(budget).toHaveCount(0)
-  await page.getByRole("button", { name: "Back to settings" }).click()
+  await page.getByRole("link", { name: "Back to Settings" }).click()
   await openOverview(page)
   await addTransaction(page, "Market", "40.00", "Groceries")
 

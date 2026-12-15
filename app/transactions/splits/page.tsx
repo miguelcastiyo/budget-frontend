@@ -4,9 +4,9 @@
 // owed to you (the note that kept track of it can go), or it was already your share. The ones with no note can
 // all be marked already your share at once.
 import { useCallback, useEffect, useState } from "react"
-import Link from "next/link"
-import { ChevronLeft } from "lucide-react"
 import { Header } from "@/components/layout/header"
+import { SubpageHeader, useNavOrigin } from "@/components/layout/subpage-header"
+import { tabBack } from "@/lib/navigation/origin"
 import { BottomNav, FloatingAddButton } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
@@ -53,6 +53,7 @@ function OldSplitRow({ transaction, busy, onFinish }: { transaction: Transaction
 }
 
 export default function OldSplitsPage() {
+  const origin = useNavOrigin("activity")
   const financialAuthority = useFinancialAuthority()
   const [items, setItems] = useState<Transaction[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -87,16 +88,11 @@ export default function OldSplitsPage() {
 
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
-      <Header />
+      <Header activeTab={origin} />
       <main className="mx-auto max-w-lg space-y-3 px-4 pt-standalone-safe-top pb-8">
-        <div className="pt-2">
-          <Link href="/transactions?resume=1" className="-ml-2 inline-flex h-10 items-center gap-1 rounded-full px-2 text-sm font-medium text-muted-foreground hover:text-foreground">
-            <ChevronLeft className="size-4" aria-hidden="true" />Activity
-          </Link>
-        </div>
+        <SubpageHeader back={tabBack(origin)} title="Finish old splits" />
         <section aria-label="Finish old splits" className="rounded-2xl border border-border/70 bg-card px-4 py-4" data-testid="old-splits-summary">
-          <h1 className="text-[17px] font-semibold">Finish old splits</h1>
-          <p className="mt-1 text-[13px] leading-[18px] text-muted-foreground">
+          <p className="text-[13px] leading-[18px] text-muted-foreground">
             {items === null ? "Unlock your Vault to see them." : list.length > 0 ? `${oldSplitsLine(list.length)}. These were marked Split before splits had a share. Pick what each one is, so Owed to you can keep track.` : "All done. Every split has its share."}
           </p>
           {noNote.length > 0 && (
@@ -126,7 +122,7 @@ export default function OldSplitsPage() {
         )}
       </main>
       <FloatingAddButton />
-      <BottomNav />
+      <BottomNav activeTab={origin} />
     </div>
   )
 }

@@ -14,7 +14,7 @@ Last reviewed: 2026-12-12
 
 One column on every screen size (`max-w-lg`):
 
-- A "Settings" back button (named "Back to settings"), the "Budget" title, and the month arrows beside the title (`MonthSelector` with `maxMonth`, `size="inline"`: "Dec 2026"). The page reaches **one month past the current month**, so a scheduled change can be opened. A `?month=` further ahead, or not a month, falls back to the current month.
+- A "‹ Settings" back link (named "Back to Settings"), the "Budget" title, and the month arrows beside the title (`MonthSelector` with `maxMonth`, `size="inline"`: "Dec 2026"). The page reaches **one month past the current month**, so a scheduled change can be opened. A `?month=` further ahead, or not a month, falls back to the current month.
 - **Plan card** (`_components/plan-card.tsx`):
   - "Monthly income", the plan's start ("Since October 2026"), and the income;
   - where it comes from: "Take-home $8,400 · Freelance $700", or "$42/hr × 40 hrs a week";

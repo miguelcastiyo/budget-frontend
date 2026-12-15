@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Repeat, Sparkles } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, Plus, Repeat, Sparkles } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Header } from "@/components/layout/header"
+import { SubpageHeader, useNavOrigin } from "@/components/layout/subpage-header"
+import { tabBack, withFrom } from "@/lib/navigation/origin"
 import { Button } from "@/components/ui/button"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import type { Card as CardType, Category, DetectedSubscriptionItem, Tag } from "@/lib/domain/financial/app-types"
@@ -36,6 +38,7 @@ type Sheet = "detail" | "edit" | "stop" | null
 export function RecurringPage() {
   const router = useRouter()
   const params = useSearchParams()
+  const origin = useNavOrigin("overview")
   const authority = useFinancialAuthority()
   const month = getCurrentMonthKey()
   const pausedView = params.get("view") === "paused"
@@ -75,8 +78,8 @@ export function RecurringPage() {
     if (params.get("start") !== "1") return
     setPrefill(recurringPrefillFromParams(params))
     setNewOpen(true)
-    router.replace("/recurring")
-  }, [params, router])
+    router.replace(withFrom("/recurring", origin))
+  }, [origin, params, router])
 
   const reload = async () => {
     await loadData()
@@ -132,25 +135,21 @@ export function RecurringPage() {
 
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
-      <Header />
-      <main className="mx-auto max-w-lg px-5 pt-standalone-safe-top lg:max-w-2xl lg:px-8">
+      <Header activeTab={origin} />
+      <main className="mx-auto max-w-lg px-4 pt-standalone-safe-top sm:px-5 lg:max-w-2xl lg:px-8">
         <div className="space-y-3 pb-6">
           {pausedView ? (
-            <div className="-ml-3 flex items-center gap-1">
-              <Link href="/recurring" aria-label="Back to Recurring" className="flex size-11 items-center justify-center rounded-full hover:bg-accent">
-                <ChevronLeft className="size-[22px]" />
-              </Link>
-              <h1 className="text-lg font-semibold">Paused and ended</h1>
-            </div>
+            <SubpageHeader back={{ label: "Recurring", href: withFrom("/recurring", origin) }} title="Paused and ended" />
           ) : (
-            <div className="flex items-center justify-between">
-              <h1 className="text-[28px] font-bold tracking-tight">Recurring</h1>
-              {!empty && (
-                <Button variant="outline" size="icon" className="size-11 rounded-full bg-card" aria-label="New recurring" onClick={() => openNew()}>
+            <SubpageHeader
+              back={tabBack(origin)}
+              title="Recurring"
+              action={!empty && (
+                <Button variant="outline" size="icon" className="-mr-1 size-11 rounded-full bg-card" aria-label="New recurring" onClick={() => openNew()}>
                   <Plus className="size-5" />
                 </Button>
               )}
-            </div>
+            />
           )}
 
           {error && (
@@ -174,7 +173,7 @@ export function RecurringPage() {
               <LaterSection view={view} month={month} onOpen={openDetail} />
               {suggestions[0] && <SuggestionCard item={suggestions[0]} onAdd={addSuggestion} onDismiss={(item) => void dismissSuggestion(item)} />}
               {view.inactive.length > 0 && (
-                <Link href="/recurring?view=paused" className="flex min-h-11 items-center justify-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+                <Link href={withFrom("/recurring?view=paused", origin)} className="flex min-h-11 items-center justify-center gap-1 text-sm text-muted-foreground hover:text-foreground">
                   <span className="truncate">{inactiveLabel(view)} · {namesLine(view.inactive, 2)}</span>
                   <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
                 </Link>
@@ -183,7 +182,7 @@ export function RecurringPage() {
           )}
         </div>
       </main>
-      <BottomNav />
+      <BottomNav activeTab={origin} />
 
       <RecurringNewSheet
         open={newOpen}

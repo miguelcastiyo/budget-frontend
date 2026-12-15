@@ -6,7 +6,7 @@ test.use({ actionTimeout: 12000 })
 const DEC_11 = new Date("2026-12-11T09:00:00")
 
 async function toSettings(page: Page) {
-  const back = page.getByRole("button", { name: "Back to settings" })
+  const back = page.getByRole("link", { name: "Back to Settings" })
   const nav = page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first()
   await expect(back.or(nav).first()).toBeVisible()
   if (await back.isVisible()) {
@@ -118,7 +118,7 @@ test("a split purchase counts your share, tracks what's owed, and paying back ca
   // Owed to you: the rest comes back too.
   await page.getByRole("button", { name: /Clear/ }).first().click()
   await page.getByTestId("activity-owed").click()
-  await expect(page).toHaveURL(/\/transactions\/owed$/)
+  await expect(page).toHaveURL(/\/transactions\/owed\?from=(overview|activity|insights|settings)$/)
   await expect(page.getByTestId("owed-summary")).toContainText("$256.20")
   await page.getByRole("button", { name: "Mark Hotel paid back" }).click()
   paidBack = page.getByRole("dialog", { name: "Mark paid back" })

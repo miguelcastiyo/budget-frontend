@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Archive, ChevronLeft, ChevronRight, PiggyBank, Plus } from "lucide-react"
+import { Archive, ChevronRight, PiggyBank, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { ApiError } from "@/lib/api/client"
@@ -17,6 +17,8 @@ import { FundDialog } from "./fund-dialog"
 import { PlanSheet } from "./plan-sheet"
 import { CARD, FundSection, FundStatus, GoalBar } from "./fund-parts"
 import { FundShell } from "./fund-shell"
+import { SubpageHeader, useNavOrigin } from "@/components/layout/subpage-header"
+import { tabBack, withFrom, type NavTab } from "@/lib/navigation/origin"
 import { Amount } from "@/components/privacy/amount"
 
 function plannedFor(plan: SavingsPlanResponse | null, fundId: string): number {
@@ -29,6 +31,7 @@ export function FundsListPage() {
   const params = useSearchParams()
   const archivedView = params.get("view") === "archived"
   const createFromLink = params.get("create") === "1"
+  const origin = useNavOrigin("overview")
   const month = getCurrentMonthKey()
   const today = getLocalDateKey()
   const { data: plan, refetch: refetchPlan } = useSavingsPlan(month)
@@ -57,31 +60,27 @@ export function FundsListPage() {
   }
   const closeCreate = () => {
     setCreateOpen(false)
-    if (createFromLink) router.replace("/funds")
+    if (createFromLink) router.replace(withFrom("/funds", origin))
   }
 
   const active = (funds ?? []).filter((fund) => fund.status === "active")
   const archived = (funds ?? []).filter((fund) => fund.status === "archived")
 
   return (
-    <FundShell>
+    <FundShell activeTab={origin}>
       <div className="space-y-3 pb-6">
         {archivedView ? (
-          <div className="-ml-3 flex items-center gap-1">
-            <Link href="/funds" aria-label="Back to Funds" className="flex size-11 items-center justify-center rounded-full hover:bg-accent">
-              <ChevronLeft className="size-[22px]" />
-            </Link>
-            <h1 className="text-lg font-semibold">Archived funds</h1>
-          </div>
+          <SubpageHeader back={{ label: "Funds", href: withFrom("/funds", origin) }} title="Archived funds" />
         ) : (
-          <div className="flex items-center justify-between">
-            <h1 className="text-[28px] font-bold tracking-tight">Funds</h1>
-            {active.length > 0 && (
-              <Button variant="outline" size="icon" className="size-11 rounded-full bg-card" aria-label="New fund" onClick={() => openCreate()}>
+          <SubpageHeader
+            back={tabBack(origin)}
+            title="Funds"
+            action={active.length > 0 && (
+              <Button variant="outline" size="icon" className="-mr-1 size-11 rounded-full bg-card" aria-label="New fund" onClick={() => openCreate()}>
                 <Plus className="size-5" />
               </Button>
             )}
-          </div>
+          />
         )}
 
         {error ? (
@@ -92,16 +91,16 @@ export function FundsListPage() {
         ) : funds === null ? (
           <FundsLoading />
         ) : archivedView ? (
-          <ArchivedList funds={archived} />
+          <ArchivedList funds={archived} from={origin} />
         ) : active.length === 0 ? (
           <FundsEmpty plan={plan} month={month} onCreate={openCreate} />
         ) : (
           <>
             <FundsHero funds={active} plan={plan} month={month} onPlan={() => setPlanOpen(true)} />
-            <GoalsSection funds={active} plan={plan} today={today} />
-            <OpenEndedSection funds={active} plan={plan} />
+            <GoalsSection funds={active} plan={plan} today={today} from={origin} />
+            <OpenEndedSection funds={active} plan={plan} from={origin} />
             {archived.length > 0 && (
-              <Link href="/funds?view=archived" className="flex min-h-11 items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+              <Link href={withFrom("/funds?view=archived", origin)} className="flex min-h-11 items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground">
                 <Archive className="size-4" aria-hidden="true" />
                 {`Archived · ${archived.length}`}
               </Link>
@@ -159,7 +158,7 @@ function FundsHero({ funds, plan, month, onPlan }: { funds: FundListItem[]; plan
   )
 }
 
-function GoalsSection({ funds, plan, today }: { funds: FundListItem[]; plan: SavingsPlanResponse | null; today: string }) {
+function GoalsSection({ funds, plan, today, from }: { funds: FundListItem[]; plan: SavingsPlanResponse | null; today: string; from: NavTab }) {
   const goals = funds.filter((fund) => fund.goal_amount != null)
   if (goals.length === 0) return null
   const views = goals.map((fund) => ({ fund, view: fundRowView(fund, plannedFor(plan, fund.id), today) }))
@@ -172,7 +171,7 @@ function GoalsSection({ funds, plan, today }: { funds: FundListItem[]; plan: Sav
       <ul>
         {ordered.map(({ fund, view }) => (
           <li key={fund.id} className="border-b border-border/60 last:border-b-0">
-            <Link href={`/funds/${fund.id}`} aria-label={`Open ${fund.name}`} className="block py-3">
+            <Link href={withFrom(`/funds/${fund.id}`, from)} aria-label={`Open ${fund.name}`} className="block py-3">
               <span className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0 truncate text-[15px] font-semibold">{fund.name}</span>
                 <span className="shrink-0 text-[15px] font-semibold tabular-nums"><Amount>{money(view.balanceCents)}</Amount><span className="font-normal text-muted-foreground"><Amount>{view.spent ? " left" : ` of ${money(view.goalCents ?? 0)}`}</Amount></span></span>
@@ -190,7 +189,7 @@ function GoalsSection({ funds, plan, today }: { funds: FundListItem[]; plan: Sav
   )
 }
 
-function OpenEndedSection({ funds, plan }: { funds: FundListItem[]; plan: SavingsPlanResponse | null }) {
+function OpenEndedSection({ funds, plan, from }: { funds: FundListItem[]; plan: SavingsPlanResponse | null; from: NavTab }) {
   const open = funds.filter((fund) => fund.goal_amount == null)
   if (open.length === 0) return null
   return (
@@ -200,7 +199,7 @@ function OpenEndedSection({ funds, plan }: { funds: FundListItem[]; plan: Saving
           const planned = plannedFor(plan, fund.id)
           return (
             <li key={fund.id} className="border-b border-border/60 last:border-b-0">
-              <Link href={`/funds/${fund.id}`} aria-label={`Open ${fund.name}`} className="flex min-h-14 items-center justify-between gap-3 py-2">
+              <Link href={withFrom(`/funds/${fund.id}`, from)} aria-label={`Open ${fund.name}`} className="flex min-h-14 items-center justify-between gap-3 py-2">
                 <span className="min-w-0">
                   <span className="block truncate text-[15px] font-semibold">{fund.name}</span>
                   <span className="block text-xs text-muted-foreground"><Amount>{planned > 0 ? `${money(planned)} a month` : fund.entries_count === 0 ? "Nothing yet" : "No goal"}</Amount></span>
@@ -218,14 +217,14 @@ function OpenEndedSection({ funds, plan }: { funds: FundListItem[]; plan: Saving
   )
 }
 
-function ArchivedList({ funds }: { funds: FundListItem[] }) {
+function ArchivedList({ funds, from }: { funds: FundListItem[]; from: NavTab }) {
   if (funds.length === 0) return <p className={cn(CARD, "p-5 text-sm text-muted-foreground")}>No archived funds.</p>
   return (
     <FundSection title="Archived" aside={funds.length}>
       <ul>
         {funds.map((fund) => (
           <li key={fund.id} className="border-b border-border/60 last:border-b-0">
-            <Link href={`/funds/${fund.id}`} aria-label={`Open ${fund.name}`} className="flex min-h-14 items-center justify-between gap-3 py-2">
+            <Link href={withFrom(`/funds/${fund.id}`, from)} aria-label={`Open ${fund.name}`} className="flex min-h-14 items-center justify-between gap-3 py-2">
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-semibold">{fund.name}</span>
                 <span className="block text-xs text-muted-foreground"><Amount>{fund.goal_amount == null ? "No goal" : `Goal ${money(cents(fund.goal_amount))}`}</Amount></span>

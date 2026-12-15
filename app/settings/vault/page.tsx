@@ -1,10 +1,11 @@
 "use client"
 
+import { SubpageHeader } from "@/components/layout/subpage-header"
+import { tabBack } from "@/lib/navigation/origin"
 import { useEffect, useState } from "react"
-import Link from "next/link"
 import { safeReturnTo } from "@/lib/auth-routes"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, KeyRound, LifeBuoy, Lock, LockKeyhole, LockKeyholeOpen, LogOut, Monitor, ScanFace } from "lucide-react"
+import { Check, ChevronRight, Eye, EyeOff, KeyRound, LifeBuoy, Lock, LockKeyhole, LockKeyholeOpen, LogOut, Monitor, ScanFace } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -38,14 +39,7 @@ const FLOW_TITLES: Record<VaultFlow, string> = {
 
 function PageHeader() {
   return (
-    <div className="space-y-1">
-      <Link href="/settings" className="-ml-2 inline-flex" tabIndex={-1}>
-        <Button variant="ghost" aria-label="Back to settings" className="h-11 gap-0.5 rounded-full px-2 pr-3 text-[15px] font-normal text-muted-foreground hover:text-foreground">
-          <ChevronLeft className="size-5" aria-hidden="true" />Settings
-        </Button>
-      </Link>
-      <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">Privacy &amp; Vault</h1>
-    </div>
+    <SubpageHeader back={tabBack("settings")} title="Privacy & Vault" />
   )
 }
 

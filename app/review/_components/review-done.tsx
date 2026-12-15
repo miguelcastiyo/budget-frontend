@@ -8,15 +8,19 @@ import { summarizeFiled } from "../_lib/review-draft"
 import type { FiledEntry } from "../_hooks/use-review-queue"
 import { CATEGORIES, money } from "./review-format"
 import { Amount } from "@/components/privacy/amount"
+import { tabBack, type NavTab } from "@/lib/navigation/origin"
 
 interface Props {
+  /** The tab Review was opened from: the finish button goes back there. */
+  origin: NavTab
   filed: FiledEntry[]
   skipped: PendingTransaction[]
   onReviewSkipped: () => void
 }
 
 /** The end of a pass: what was filed this visit, anything skipped, and where to go next. */
-export function ReviewDone({ filed, skipped, onReviewSkipped }: Props) {
+export function ReviewDone({ origin, filed, skipped, onReviewSkipped }: Props) {
+  const back = tabBack(origin)
   const summary = summarizeFiled(filed)
   const empty = summary.count === 0 && skipped.length === 0
   return (
@@ -57,8 +61,8 @@ export function ReviewDone({ filed, skipped, onReviewSkipped }: Props) {
       )}
 
       <div className="grid gap-2.5 pt-2">
-        <Link href="/" className="flex h-[52px] items-center justify-center rounded-full bg-primary text-[15px] font-semibold text-primary-foreground">Back to Overview</Link>
-        {summary.count > 0 && <Link href="/transactions" className="flex h-[52px] items-center justify-center rounded-full border border-border bg-card text-[15px] font-semibold">See them in Activity</Link>}
+        <Link href={back.href} className="flex h-[52px] items-center justify-center rounded-full bg-primary text-[15px] font-semibold text-primary-foreground">Back to {back.label}</Link>
+        {summary.count > 0 && origin !== "activity" && <Link href="/transactions" className="flex h-[52px] items-center justify-center rounded-full border border-border bg-card text-[15px] font-semibold">See them in Activity</Link>}
       </div>
     </section>
   )

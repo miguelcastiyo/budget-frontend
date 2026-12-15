@@ -105,9 +105,9 @@ test("Budget: the plan card says what recurring items take from each part", asyn
   await openBudget(page)
   await setUpPlan(page, "9100")
 
-  await page.getByRole("button", { name: "Back to settings" }).click()
+  await page.getByRole("link", { name: "Back to Settings" }).click()
   await page.locator("main").getByRole("link", { name: /^Recurring/ }).click()
-  await expect(page).toHaveURL(/\/recurring$/)
+  await expect(page).toHaveURL(/\/recurring\?from=(overview|activity|insights|settings)$/)
   await page.getByRole("button", { name: "New recurring", exact: true }).filter({ visible: true }).first().click()
   const recurring = page.getByRole("dialog", { name: "New recurring" })
   await recurring.getByLabel("Amount", { exact: true }).fill("1725.00")

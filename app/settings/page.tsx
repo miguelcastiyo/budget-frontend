@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { withFrom } from "@/lib/navigation/origin"
 import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 import { ArrowDownUp, ChevronRight, Contrast, CreditCard, Layers, LockKeyhole, LogOut, Repeat, Tag, Users, Wallet } from "lucide-react"
@@ -205,7 +206,7 @@ export default function SettingsPage() {
 
         <SettingsGroup title="Planning">
           <SettingsRow icon={<Wallet />} label="Budget" href="/settings/budget" value={summary.budget} locked={locked} />
-          <SettingsRow icon={<Repeat />} label="Recurring" href="/recurring" value={summary.recurring} locked={locked} />
+          <SettingsRow icon={<Repeat />} label="Recurring" href={withFrom("/recurring", "settings")} value={summary.recurring} locked={locked} />
         </SettingsGroup>
 
         <SettingsGroup title="Organize">

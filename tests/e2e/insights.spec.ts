@@ -95,7 +95,7 @@ async function setBudget(page: Page, income: string) {
   await dialog.getByLabel("Monthly take-home income").fill(income)
   await dialog.getByRole("button", { name: /^Save · starts/ }).click()
   await expect(dialog).toHaveCount(0)
-  await page.getByRole("button", { name: "Back to settings" }).click()
+  await page.getByRole("link", { name: "Back to Settings" }).click()
   await openOverview(page)
 }
 
@@ -142,7 +142,7 @@ test("Insights shows months, money kept, a tag over time, and turns a subscripti
   await expect(subscriptions).toContainText("3 months in a row · on the 14th")
   await expect(page.getByRole("region", { name: "Committed every month" })).toContainText("$15.49")
   await subscriptions.getByRole("link", { name: "Set up Netflix as a recurring bill" }).click()
-  await expect(page).toHaveURL(/\/recurring$/)
+  await expect(page).toHaveURL(/\/recurring\?from=(overview|activity|insights|settings)$/)
   const form = page.getByRole("dialog", { name: "New recurring" })
   await expect(form.getByLabel("Name")).toHaveValue("Netflix")
   await expect(form.getByLabel("Amount", { exact: true })).toHaveValue(/15\.49/)

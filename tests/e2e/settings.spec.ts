@@ -17,7 +17,7 @@ test("Settings: rows keep their links and show values from the unlocked Vault", 
 
   for (const [name, href] of [
     [/^Budget/, "/settings/budget"],
-    [/^Recurring/, "/recurring"],
+    [/^Recurring/, "/recurring?from=settings"],
     [/^Tags/, "/settings/tags"],
     [/^Contexts/, "/settings/contexts"],
     [/^Cards/, "/settings/cards"],
@@ -40,7 +40,7 @@ test("Settings: rows keep their links and show values from the unlocked Vault", 
   await page.getByPlaceholder("Card name (e.g., Chase Sapphire)").fill("Everyday debit")
   await page.getByPlaceholder("Card name (e.g., Chase Sapphire)").press("Enter")
   await expect(page.getByText("Everyday debit")).toBeVisible()
-  await page.getByRole("button", { name: "Back to settings" }).click()
+  await page.getByRole("link", { name: "Back to Settings" }).click()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(row(page, /^Cards/).getByTestId("settings-row-value")).toHaveText("1")
 })
@@ -51,7 +51,7 @@ test("Settings: while the Vault is locked, values are hidden and Unlock opens th
 
   await row(page, /^Privacy & Vault/).click()
   await page.getByRole("button", { name: /Lock now/ }).click()
-  await page.getByRole("button", { name: "Back to Settings" }).click()
+  await page.getByRole("link", { name: "Back to Settings" }).click()
   await expect(page).toHaveURL(/\/settings$/)
 
   const banner = page.getByRole("region", { name: "Vault locked" })

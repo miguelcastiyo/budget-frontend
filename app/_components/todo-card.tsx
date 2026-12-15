@@ -3,6 +3,7 @@
 import type { ComponentType } from "react"
 import { CalendarCheck, ChevronRight, Download, HandCoins, ListChecks, Plus, Repeat } from "lucide-react"
 import Link from "next/link"
+import { withFrom } from "@/lib/navigation/origin"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { formatMonthValue } from "@/lib/date-filters"
@@ -31,7 +32,7 @@ export function TodoCard({ items, isRetrying, onOpenMonth, onRetryRecurring, onS
         {items.map((item) => (
           <li key={itemKey(item)}>
             {item.kind === "review" ? (
-              <Link href="/review" className={ROW}>
+              <Link href={withFrom("/review", "overview")} className={ROW}>
                 <Row icon={ListChecks} title={`Review ${item.count} ${item.count === 1 ? "transaction" : "transactions"}`} detail="Captured on the go, not sorted yet" chevron />
               </Link>
             ) : item.kind === "close_previous" ? (
@@ -44,7 +45,7 @@ export function TodoCard({ items, isRetrying, onOpenMonth, onRetryRecurring, onS
                 />
               </button>
             ) : item.kind === "owed" ? (
-              <Link href="/transactions/owed" className={ROW}>
+              <Link href={withFrom("/transactions/owed", "overview")} className={ROW}>
                 <Row icon={HandCoins} title={`Owed to you · ${formatCurrencyCents(item.totalCents)}`} detail={`From ${item.count} ${item.count === 1 ? "split" : "splits"}`} chevron />
               </Link>
             ) : item.kind === "recurring_failed" ? (

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { withFrom } from "@/lib/navigation/origin"
 import { AlertTriangle, CheckCircle2, ChevronDown, Pencil, Plus, RotateCcw, Wallet } from "lucide-react"
 import { ResponsiveConfirmDialog } from "@/components/ui/responsive-confirm-dialog"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
@@ -1209,7 +1210,7 @@ function AllocationEditorRow({
             <div className="flex items-center justify-between gap-3">
               <Label htmlFor={`allocation-fund-${allocation.id}`}>Fund</Label>
               <Button variant="ghost" size="sm" className="h-auto px-0 text-sm" asChild>
-                <Link href="/funds?create=1">Create new fund</Link>
+                <Link href={withFrom("/funds?create=1", "overview")}>Create new fund</Link>
               </Button>
             </div>
             <select

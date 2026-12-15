@@ -7,7 +7,7 @@ Settings → Tags manages the tags transactions are filed under. Every logged tr
 
 ## The list
 
-- A back link (`‹ Settings`, accessible name "Back to settings"), a **New** button (accessible name "New tag"), the title and one line on what tags are for.
+- A back link (`‹ Settings`, accessible name "Back to Settings"), a **New** button (accessible name "New tag"), the title and one line on what tags are for.
 - One row per tag: icon, name and what the tag is used for. Tapping a row opens its sheet; rows have no edit, remove or menu buttons.
   - Used: "31 transactions · last Dec 9".
   - Only on recurring bills: "3 recurring bills".

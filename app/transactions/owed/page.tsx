@@ -4,8 +4,10 @@
 // or select several and mark them all paid back in full on one date. Below, what came back in the last 30 days.
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { Check, ChevronLeft, ChevronRight } from "lucide-react"
+import { Check, ChevronRight } from "lucide-react"
 import { Header } from "@/components/layout/header"
+import { SubpageHeader, useNavOrigin } from "@/components/layout/subpage-header"
+import { tabBack, withFrom } from "@/lib/navigation/origin"
 import { BottomNav, FloatingAddButton } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
 import { MarkPaidBackSheet } from "@/components/budget/mark-paid-back-sheet"
@@ -55,6 +57,8 @@ function OwedRowItem({ transaction, today, selecting, checked, onToggle, onPaidB
 }
 
 export default function OwedPage() {
+  // Owed to you opens from Activity, or from Overview's To do; it belongs to that tab.
+  const origin = useNavOrigin("activity")
   const financialAuthority = useFinancialAuthority()
   const today = getLocalDateKey()
   const [owed, setOwed] = useState<OwedSplits | null>(null)
@@ -106,20 +110,19 @@ export default function OwedPage() {
 
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
-      <Header />
+      <Header activeTab={origin} />
       <main className="mx-auto max-w-lg space-y-3 px-4 pt-standalone-safe-top pb-8">
-        <div className="flex items-center justify-between gap-3 pt-2">
-          <Link href="/transactions?resume=1" className="-ml-2 inline-flex h-10 items-center gap-1 rounded-full px-2 text-sm font-medium text-muted-foreground hover:text-foreground">
-            <ChevronLeft className="size-4" aria-hidden="true" />Activity
-          </Link>
-          {waiting.length > 1 && (
-            <button type="button" onClick={() => { setSelecting((value) => !value); setSelected(new Set()) }} className="cursor-pointer text-sm font-semibold">
+        <SubpageHeader
+          back={tabBack(origin)}
+          title="Owed to you"
+          action={waiting.length > 1 && (
+            <button type="button" onClick={() => { setSelecting((value) => !value); setSelected(new Set()) }} className="h-11 cursor-pointer px-1 text-sm font-semibold">
               {selecting ? "Cancel" : "Select several"}
             </button>
           )}
-        </div>
+        />
         <section aria-label="Owed to you" className="rounded-2xl border border-border/70 bg-card px-4 py-4" data-testid="owed-summary">
-          <h1 className="text-[13px] font-medium text-muted-foreground">Owed to you</h1>
+          <p className="text-[13px] font-medium text-muted-foreground">In total</p>
           <p className="mt-1 text-[34px] font-bold leading-[38px] tracking-tight tabular-nums"><Amount>{formatCurrencyCents(owed?.summary.totalCents ?? 0)}</Amount></p>
           <p className="mt-1 text-[13px] text-muted-foreground">{owed && owed.summary.count > 0 ? owedSummaryLine(owed.summary) : "Nothing is waiting. Split a purchase to keep track of what you’re owed."}</p>
         </section>
@@ -129,7 +132,7 @@ export default function OwedPage() {
         )}
 
         {oldCount > 0 && (
-          <Link href="/transactions/splits" className="flex min-h-12 items-center justify-between rounded-2xl border border-border/70 bg-card px-4 text-[13px]" data-testid="owed-old-splits">
+          <Link href={withFrom("/transactions/splits", origin)} className="flex min-h-12 items-center justify-between rounded-2xl border border-border/70 bg-card px-4 text-[13px]" data-testid="owed-old-splits">
             <span><span className="font-semibold">{oldSplitsLine(oldCount)}</span><span className="text-muted-foreground"> · Finish</span></span>
             <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
           </Link>
@@ -177,7 +180,7 @@ export default function OwedPage() {
       ) : (
         <>
           <FloatingAddButton />
-          <BottomNav />
+          <BottomNav activeTab={origin} />
         </>
       )}
 

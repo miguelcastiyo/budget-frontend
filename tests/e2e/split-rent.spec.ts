@@ -16,7 +16,7 @@ test("rent as a repeating split: your share counts each month and the rest is ow
   await setupEncryptedFixture(page, false)
   await openSettings(page)
   await page.getByRole("link", { name: /^Recurring/ }).filter({ visible: true }).first().click()
-  await expect(page).toHaveURL(/\/recurring$/)
+  await expect(page).toHaveURL(/\/recurring\?from=(overview|activity|insights|settings)$/)
 
   // New recurring: $3,000 rent on the 1st, half is mine, tracked each month.
   await page.getByRole("button", { name: "New recurring", exact: true }).filter({ visible: true }).first().click()

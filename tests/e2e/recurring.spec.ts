@@ -13,7 +13,7 @@ async function start(page: Page, date = "2026-12-11") {
 async function openRecurring(page: Page) {
   await openSettings(page)
   await page.getByRole("link", { name: /^Recurring/ }).filter({ visible: true }).first().click()
-  await expect(page).toHaveURL(/\/recurring$/)
+  await expect(page).toHaveURL(/\/recurring\?from=(overview|activity|insights|settings)$/)
   await expect(page.getByRole("heading", { name: "Recurring", exact: true })).toBeVisible()
 }
 
@@ -52,7 +52,7 @@ test("Recurring: add with the day grid, the month at a glance, detail, edit this
   await start(page)
   // Overview's row opens Recurring; with nothing set up it is the empty state.
   await page.getByRole("link", { name: "Open Recurring" }).click()
-  await expect(page).toHaveURL(/\/recurring$/)
+  await expect(page).toHaveURL(/\/recurring\?from=(overview|activity|insights|settings)$/)
   await expect(page.getByRole("heading", { name: "Bills that repeat, in one place" })).toBeVisible()
 
   await addRecurring(page, { name: "Rent", amount: "1725.00", day: 27, tag: "Housing" })
@@ -108,7 +108,7 @@ test("Recurring: add with the day grid, the month at a glance, detail, edit this
   await expect(row(page, "Apartment rent")).toHaveCount(0)
   await expect(hero).toContainText("1 bill or transfer")
   await page.getByRole("link", { name: /^Paused · Apartment rent/ }).click()
-  await expect(page).toHaveURL(/\/recurring\?view=paused$/)
+  await expect(page).toHaveURL(/\/recurring\?view=paused&from=overview$/)
   await expect(section(page, "Paused")).toContainText("Apartment rent")
   await row(page, "Apartment rent").click()
   detail = page.getByRole("dialog", { name: "Apartment rent" })
@@ -211,7 +211,7 @@ test("Recurring: /settings/recurring redirects, and ?start=1 opens New filled in
   await start(page)
   const redirect = await page.request.get("/settings/recurring?start=1&expense=Music", { maxRedirects: 0 })
   expect(redirect.status()).toBe(307)
-  expect(redirect.headers().location).toMatch(/\/recurring\?start=1&expense=Music$/)
+  expect(redirect.headers().location).toMatch(/\/recurring\?start=1&expense=Music&from=settings$/)
 
   await openRecurring(page)
   await page.evaluate(() => window.history.pushState(null, "", "/recurring?start=1&expense=Music&amount=11.99&category=wants&billing_day=9&starts_month=2027-01"))
@@ -222,7 +222,7 @@ test("Recurring: /settings/recurring redirects, and ?start=1 opens New filled in
   await expect(dialog.getByRole("radiogroup", { name: "Day of the month" }).getByRole("radio", { name: "Day 9", exact: true })).toHaveAttribute("aria-checked", "true")
   await expect(dialog.getByRole("radiogroup", { name: "First charge" }).getByRole("radio", { name: /^Jan 9/ })).toHaveAttribute("aria-checked", "true")
   await expect(dialog.getByRole("radiogroup", { name: "Category" }).getByRole("radio", { name: "Wants" })).toHaveAttribute("aria-checked", "true")
-  await expect(page).toHaveURL(/\/recurring$/)
+  await expect(page).toHaveURL(/\/recurring\?from=(overview|activity|insights|settings)$/)
 })
 
 async function addTransactionOn(page: Page, when: string, description: string, amount: string, tag: string) {

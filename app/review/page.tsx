@@ -1,9 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
 import { Header } from "@/components/layout/header"
 import { BottomNav, FloatingAddButton } from "@/components/layout/bottom-nav"
+import { useNavOrigin } from "@/components/layout/subpage-header"
 import { useReviewQueue } from "./_hooks/use-review-queue"
 import { ReviewCard } from "./_components/review-card"
 import { ReviewDone } from "./_components/review-done"
@@ -14,10 +14,21 @@ import { ReviewToast } from "./_components/review-toast"
 
 export default function ReviewPage() {
   const review = useReviewQueue()
+  // Review opens from Overview's To do or from Activity, and belongs to that tab.
+  const origin = useNavOrigin("overview")
   const [view, setView] = useState<ReviewView>("stack")
 
   if (!review.enabled) {
-    return <main className="mx-auto max-w-lg p-6"><p>Review is unavailable.</p><Link href="/" className="underline">Back to Overview</Link></main>
+    return (
+      <div className="min-h-screen bg-background pb-mobile-nav">
+        <Header activeTab={origin} />
+        <main className="mx-auto max-w-lg space-y-3 px-4 pt-standalone-safe-top pb-8">
+          <ReviewHeader origin={origin} />
+          <p className="rounded-2xl border border-border/70 bg-card px-4 py-3 text-sm text-muted-foreground">Review is unavailable.</p>
+        </main>
+        <BottomNav activeTab={origin} />
+      </div>
+    )
   }
 
   const { queue, skipped, current, currentDraft, filed, toast } = review
@@ -29,9 +40,9 @@ export default function ReviewPage() {
 
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
-      <Header />
+      <Header activeTab={origin} />
       <main className="mx-auto max-w-lg space-y-3 px-4 pt-standalone-safe-top pb-8">
-        <ReviewHeader>
+        <ReviewHeader origin={origin}>
           {showQueue && (
             <div className="flex items-center justify-between gap-3">
               {listView
@@ -62,7 +73,7 @@ export default function ReviewPage() {
         ) : current && currentDraft && review.reviewAvailable ? (
           <ReviewCard key={current.id} review={review} item={current} draft={currentDraft} behind={Math.max(0, review.visible.length - 1)} />
         ) : !current ? (
-          <ReviewDone filed={filed} skipped={queue.filter((item) => skipped.has(item.id))} onReviewSkipped={review.reviewSkipped} />
+          <ReviewDone origin={origin} filed={filed} skipped={queue.filter((item) => skipped.has(item.id))} onReviewSkipped={review.reviewSkipped} />
         ) : null}
         {toast && (
           <ReviewToast
@@ -74,7 +85,7 @@ export default function ReviewPage() {
         )}
       </main>
       <FloatingAddButton />
-      <BottomNav />
+      <BottomNav activeTab={origin} />
     </div>
   )
 }

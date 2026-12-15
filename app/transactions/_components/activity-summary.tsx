@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { withFrom } from "@/lib/navigation/origin"
 import type { ReactNode } from "react"
 import { ChevronRight, HandCoins, PiggyBank, X } from "lucide-react"
 import { oldSplitsLine, owedSummaryLine, type OwedSummary } from "@/lib/domain/financial/split"
@@ -118,7 +119,7 @@ export function ContextFundBlock({ total, fundPaidTotal, fundPaidCount, fundName
 /** Money owed to you on split purchases, across months: opens Owed to you. */
 export function OwedRow({ summary }: { summary: OwedSummary }) {
   return (
-    <Link href="/transactions/owed" aria-label="Owed to you" className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-border/70 bg-card px-3 py-2.5 text-left" data-testid="activity-owed">
+    <Link href={withFrom("/transactions/owed", "activity")} aria-label="Owed to you" className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-border/70 bg-card px-3 py-2.5 text-left" data-testid="activity-owed">
       <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200"><HandCoins className="size-[17px]" /></span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-semibold">Owed to you</span>
@@ -134,7 +135,7 @@ export function OwedRow({ summary }: { summary: OwedSummary }) {
 export function OldSplitsBanner({ count, onDismiss }: { count: number; onDismiss: () => void }) {
   return (
     <div className="flex items-center gap-2 rounded-2xl border border-border/70 bg-card py-1.5 pl-3 pr-1.5" data-testid="activity-old-splits">
-      <Link href="/transactions/splits" className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-[13px]">
+      <Link href={withFrom("/transactions/splits", "activity")} className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-[13px]">
         <span className="min-w-0 flex-1"><span className="font-semibold">{oldSplitsLine(count)}</span><span className="text-muted-foreground"> · Finish</span></span>
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </Link>

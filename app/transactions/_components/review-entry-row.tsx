@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { withFrom } from "@/lib/navigation/origin"
 import { ChevronRight, Inbox } from "lucide-react"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { cn } from "@/lib/utils"
@@ -14,7 +15,7 @@ export function ReviewEntryRow({ className }: { className?: string }) {
   if (!authority || (!count && !pendingCaptureEnabled)) return null
   return (
     <Link
-      href="/review"
+      href={withFrom("/review", "activity")}
       aria-label={count ? `Review ${count} pending ${count === 1 ? "transaction" : "transactions"}` : "Open Review"}
       className={cn(
         "flex min-h-12 items-center gap-3 rounded-2xl border px-4 text-sm transition-colors",

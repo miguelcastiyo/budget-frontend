@@ -42,13 +42,15 @@ The list shows every waiting and skipped capture, with what each still needs or 
 
 ### End of a pass
 
-When nothing is left, "All caught up" sums up what was filed this visit by category, lists anything skipped, and links to Overview and Activity. With nothing captured at all, it reads "Nothing to review yet." and points to + and Save to Review for later.
+When nothing is left, "All caught up" sums up what was filed this visit by category, lists anything skipped, and offers "Back to <tab>" for the tab Review was opened from, plus Activity when that tab isn't Activity. With nothing captured at all, it reads "Nothing to review yet." and points to + and Save to Review for later.
 
 ### Ways in
 
 - Overview's To do card: "Review N transaction(s)".
 - Activity: a "N to review" row at the top, or a quiet Review link while capturing is on and nothing waits.
 - The desktop nav's Review tab and its count.
+
+Review belongs to the tab that opened it (Overview by default, Activity from Activity's row): that tab stays lit and the "‹" back link returns to it. See Sub-page Header in `docs/ui-patterns.md`.
 
 ## Data and rules
 

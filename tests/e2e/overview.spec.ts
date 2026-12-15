@@ -13,7 +13,7 @@ async function setBudget(page: Page, income: string) {
   await dialog.getByLabel("Monthly take-home income").fill(income)
   await dialog.getByRole("button", { name: /^Save · starts/ }).click()
   await expect(dialog).toHaveCount(0)
-  await page.getByRole("button", { name: "Back to settings" }).click()
+  await page.getByRole("link", { name: "Back to Settings" }).click()
   await openOverview(page)
 }
 
@@ -66,7 +66,7 @@ test("the current month shows what is left, the daily amount, pace and the To do
   await openOverview(page)
   const todo = page.getByRole("region", { name: "To do" })
   await todo.getByRole("link", { name: /Review 1 transaction/ }).click()
-  await expect(page).toHaveURL(/\/review$/)
+  await expect(page).toHaveURL(/\/review\?from=(overview|activity|insights|settings)$/)
 
   await openOverview(page)
   await needs.click()
@@ -76,7 +76,7 @@ test("the current month shows what is left, the daily amount, pace and the To do
 
 async function createFund(page: Page, name: string) {
   await page.getByRole("link", { name: /^(Open Funds|Funds, )/ }).filter({ visible: true }).first().click()
-  await expect(page).toHaveURL(/\/funds$/)
+  await expect(page).toHaveURL(/\/funds\?from=(overview|activity|insights|settings)$/)
   await page.getByRole("button", { name: "New fund" }).filter({ visible: true }).first().click()
   const dialog = page.getByRole("dialog", { name: "Create fund" })
   await dialog.getByLabel("Name").fill(name)
@@ -238,7 +238,7 @@ test("money rolled over at closeout adds to next month's budget until the month 
   await expect(rolled).toContainText("Rolled over from December 2026")
   await expect(rolled).toContainText("+$300.00")
   await expect(rolled).toContainText("$300.00 to Wants")
-  await page.getByRole("button", { name: "Back to settings" }).click()
+  await page.getByRole("link", { name: "Back to Settings" }).click()
   await openOverview(page)
 
   // Reopening December takes the rollover back out of January.

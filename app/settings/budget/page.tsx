@@ -1,12 +1,11 @@
 "use client"
 
+import { SubpageHeader } from "@/components/layout/subpage-header"
+import { tabBack } from "@/lib/navigation/origin"
 import { useEffect, useMemo, useRef, useState } from "react"
-import Link from "next/link"
-import { ChevronLeft } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { MonthSelector } from "@/components/budget/month-selector"
-import { Button } from "@/components/ui/button"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { ApiError } from "@/lib/api/client"
 import type { BudgetSettings, BudgetSettingsResolvedResponse, BudgetSettingsVersionItem, RecurringExpensesResponse } from "@/lib/domain/financial/app-types"
@@ -204,17 +203,11 @@ export default function BudgetSettingsPage() {
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
       <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8">
-        <div className="space-y-1">
-          <Link href="/settings" className="-ml-2 inline-flex" tabIndex={-1}>
-            <Button variant="ghost" aria-label="Back to settings" className="h-11 gap-0.5 rounded-full px-2 pr-3 text-[15px] font-normal text-muted-foreground hover:text-foreground">
-              <ChevronLeft className="size-5" aria-hidden="true" />Settings
-            </Button>
-          </Link>
-          <div className="flex items-center justify-between gap-2">
-            <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">Budget</h1>
-            <MonthSelector currentMonth={selectedMonth} onChange={handleSelectedMonthChange} maxMonth={lastMonth} size="inline" as="h2" />
-          </div>
-        </div>
+        <SubpageHeader
+          back={tabBack("settings")}
+          title="Budget"
+          titleAside={<MonthSelector currentMonth={selectedMonth} onChange={handleSelectedMonthChange} maxMonth={lastMonth} size="inline" as="h2" />}
+        />
 
         {success && <p role="status" className="px-1 text-sm text-success">{success}</p>}
         {budgetError && <p role="alert" className="px-1 text-sm text-destructive">{budgetError}</p>}

@@ -27,6 +27,7 @@ import { RecurringRow } from "./_components/recurring-row"
 import { OverviewSkeleton } from "./_components/overview-skeleton"
 import { OverviewTransactionTray } from "./_components/overview-transaction-tray"
 import { formatSavingsCurrency } from "@/lib/formatters"
+import { withFrom } from "@/lib/navigation/origin"
 import type { OwedSummary } from "@/lib/domain/financial/split"
 
 /** Set by the first-run progress card this page used to show; it still hides the setup steps. */
@@ -93,7 +94,7 @@ export default function OverviewPage() {
   }
   const handleSetupTask = (key: SetupTask["key"]) => {
     if (key === "add_first_transaction") openCreate()
-    else if (key === "add_recurring_expenses") router.push("/recurring?start=1")
+    else if (key === "add_recurring_expenses") router.push(withFrom("/recurring?start=1", "overview"))
     else router.push("/settings/data?start_import=1")
   }
 
@@ -168,7 +169,7 @@ export default function OverviewPage() {
                 emptyDescription="Add a transaction to start filling the month."
                 onEmptyAction={() => openCreate()}
               />
-              <FundsRow summary={data.funds ? fundsSummary(data.funds) : null} />
+              <FundsRow summary={data.funds ? fundsSummary(data.funds) : null} from="overview" />
               <RecurringRow items={data.recurring} />
             </div>
           </div>

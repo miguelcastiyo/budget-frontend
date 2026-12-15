@@ -14,7 +14,7 @@ Last reviewed: 2026-12-11
 
 ## The list
 
-- Header: "Recurring" and a + button (New recurring).
+- Header: a back link to the tab Recurring was opened from (Overview, Insights or Settings; Overview by default, see Sub-page Header in `docs/ui-patterns.md`), the "Recurring" title and a + button (New recurring).
 - Hero: the monthly total, "N bills and transfers", and "· X% of your income" when the month has a budget. A Needs/Wants/Savings bar with amounts. Then "December: $650 paid · $2,446 to come" with a thin bar.
 - **Coming up**: active items not logged yet, by date. Each row has a date tile, name, tag · card, and amount. Within a week, the row says "In 4 days", "Tomorrow" or "Today". A day that has passed without logging says "Due". A line in the warning colour describes what is scheduled: "Goes up to $1,800 in January", "Goes down to…", "Moves to the last day in January", "Changes in January", "Pauses in January", or "Ends after December".
 - When everything has logged, a single line says so.

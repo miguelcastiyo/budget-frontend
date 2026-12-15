@@ -74,7 +74,19 @@ Tapping a row opens `TransactionDetailSheet`, never the editor directly; Edit in
 
 ## Mobile Bottom Navigation
 
-`components/layout/bottom-nav.tsx` owns the five-position mobile navigation: Overview, Transactions, Log, Insights, and Settings. Destination items are links with route-aware `aria-current` state; Log is an action button that opens the existing transaction tray and never changes the route.
+`components/layout/bottom-nav.tsx` owns the five-position mobile navigation: Overview, Activity, Add, Insights and Settings. Destination items are links with `aria-current` on the lit tab; Add is an action button that opens the transaction tray and never changes the route. The desktop `Header` lights its items the same way.
+
+Which tab is lit comes from `activeNavTab(pathname, activeTab)`: a page that belongs to one tab by its path (`/`, `/transactions`, `/insights/*`, `/settings/*`) lights it, and a page that can be opened from several tabs passes `activeTab`.
+
+## Sub-page Header and Origin Tab
+
+Every page below a tab starts with `SubpageHeader` (`components/layout/subpage-header.tsx`): a "‹ Parent" link (accessible name "Back to <Parent>"), an optional action at the right of that row (+, ⋯, New), a 28px title with an optional `titleAside` (the Archived badge, the Budget month arrows) and an optional one-line description. The page content starts on the same left edge as the title.
+
+Funds, Recurring, Review, Owed to you and Finish old splits can be opened from more than one tab, so they belong to the tab that opened them. The link that opens one adds `?from=<tab>` (`withFrom` in `lib/navigation/origin.ts`); the page reads it with `useNavOrigin(fallback)`, lights that tab, and its back link returns there (`tabBack`: "Overview", "Activity", "Insights" or "Settings"). Without `from`, Funds, Recurring and Review fall back to Overview, and Owed to you and Finish old splits to Activity. Links inside the area (a fund, archived funds, paused recurring bills, Owed to you → Finish old splits) carry `from` on, and a nested page's back link goes to its parent page ("‹ Funds", "‹ Recurring", "‹ Privacy & Vault"). Review's done screen offers "Back to <tab>". `/settings/recurring` redirects to `/recurring?from=settings`.
+
+Settings sub-pages and Insights → Commitments use the same header with a fixed parent.
+
+Checks: `npm run test:navigation` (the origin helpers, and that these pages use `SubpageHeader` and their entry links `withFrom`) and `tests/e2e/navigation.spec.ts` in `test:e2e:ui` (the lit tab and back link per origin, and that the headers share the title size and left edge at phone width).
 
 ## Page Grids
 

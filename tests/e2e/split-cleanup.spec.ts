@@ -5,7 +5,7 @@ import { chooseCsv, exportCsv, importAll, toCheck } from "./import-helpers"
 test.use({ actionTimeout: 12000 })
 
 async function toSettings(page: Page) {
-  const back = page.getByRole("button", { name: "Back to settings" })
+  const back = page.getByRole("link", { name: "Back to Settings" })
   const nav = page.getByRole("link", { name: "Settings", exact: true }).filter({ visible: true }).first()
   await expect(back.or(nav).first()).toBeVisible()
   if (await back.isVisible()) {
@@ -47,7 +47,7 @@ test("old splits from an import are finished in Finish old splits, and the split
 
   // Finish: the two with no note at once, then the hotel as half owed, its note removed.
   await page.getByTestId("activity-old-splits").getByRole("link").click()
-  await expect(page).toHaveURL(/\/transactions\/splits$/)
+  await expect(page).toHaveURL(/\/transactions\/splits\?from=(overview|activity|insights|settings)$/)
   await expect(page.getByTestId("old-splits-summary")).toContainText("3 old splits need a share")
   const hotel = page.getByTestId("old-split-row").filter({ hasText: "Hotel" })
   await expect(hotel).toContainText("“not paid back yet”")

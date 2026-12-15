@@ -46,7 +46,7 @@ async function settle(page: Page) {
 
 /** Back to the Settings hub, by the nav link or a page's own back button. */
 async function toSettings(page: Page) {
-  const back = page.getByRole("button", { name: "Back to settings" })
+  const back = page.getByRole("link", { name: "Back to Settings" })
   if (await back.isVisible().catch(() => false)) await back.click()
   else await openSettings(page)
   await expect(page).toHaveURL(/\/settings$/)

@@ -95,6 +95,7 @@ export function OverviewTransactionTray({
         } : null}
         recurringLine={recurringScheduleLine(rule)}
         onMarkPaidBack={(target) => { onClose(); setPaidBackFor(target) }}
+        from="overview"
       />
       <MarkPaidBackSheet
         transaction={paidBackFor}

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
+import { withFrom, type NavTab } from "@/lib/navigation/origin"
 import { DialogTitle } from "@/components/ui/dialog"
 import { ResponsiveDialogFrame, ResponsiveDialogHandle, TrayCloseButton } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
@@ -34,6 +35,8 @@ interface TransactionDetailSheetProps {
   recurringLine?: string | null
   /** For a split with money owed: opens Mark paid back. */
   onMarkPaidBack?: (transaction: Transaction) => void
+  /** The tab showing the tray, so Recurring opened from it belongs to that tab. */
+  from?: NavTab
 }
 
 function formatDate(dateStr: string): string {
@@ -73,6 +76,7 @@ export function TransactionDetailSheet({
   moreLikeThis,
   recurringLine,
   onMarkPaidBack,
+  from = "activity",
 }: TransactionDetailSheetProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   // The id of the transaction whose delete is being confirmed, so the confirm step never carries over to another one.
@@ -128,7 +132,7 @@ export function TransactionDetailSheet({
             <Field label="Card" onClick={transaction.card && onFilterCard ? () => onFilterCard(transaction.card!) : undefined}>{transaction.card?.name ?? "None"}</Field>
             <Field label="Context">{transaction.context?.name ?? "None"}</Field>
             {!hasSplitShare && <Field label="Split">{transaction.is_split ? "Yes" : "No"}</Field>}
-            {isRecurring && <Field label="Recurring" href="/recurring">{recurringLine ?? "Recurring bill"}</Field>}
+            {isRecurring && <Field label="Recurring" href={withFrom("/recurring", from)}>{recurringLine ?? "Recurring bill"}</Field>}
             {transaction.source === "import" && <Field label="Added">Imported</Field>}
           </div>
 

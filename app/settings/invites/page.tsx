@@ -1,8 +1,9 @@
 "use client"
 
+import { SubpageHeader } from "@/components/layout/subpage-header"
+import { tabBack } from "@/lib/navigation/origin"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import Link from "next/link"
-import { ChevronLeft, Loader2, UserPlus } from "lucide-react"
+import { Loader2, UserPlus } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
 import { ResponsiveConfirmDialog } from "@/components/ui/responsive-confirm-dialog"
@@ -131,17 +132,11 @@ export default function PeopleSettingsPage() {
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
       <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8">
-        <div className="space-y-1">
-          <Link href="/settings" className="-ml-2 inline-flex" tabIndex={-1}>
-            <Button variant="ghost" aria-label="Back to settings" className="h-11 gap-0.5 rounded-full px-2 pr-3 text-[15px] font-normal text-muted-foreground hover:text-foreground">
-              <ChevronLeft className="size-5" aria-hidden="true" />Settings
-            </Button>
-          </Link>
-          <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">People</h1>
-          <p className="px-1 text-sm text-muted-foreground">
-            Each person you invite gets their own account and their own private budget. Nobody sees anyone else&apos;s numbers.
-          </p>
-        </div>
+        <SubpageHeader
+          back={tabBack("settings")}
+          title="People"
+          description={<>Each person you invite gets their own account and their own private budget. Nobody sees anyone else&apos;s numbers.</>}
+        />
 
         {notice && <p role="status" data-testid="people-notice" className="rounded-xl bg-success/10 px-3 py-2.5 text-sm">{notice}</p>}
 
