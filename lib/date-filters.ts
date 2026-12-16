@@ -29,18 +29,6 @@ export function getCurrentMonthKey(date = new Date()): string {
   return `${year}-${month}`
 }
 
-export function getPreviousMonthKey(month: string): string {
-  const [year, monthNumber] = month.split("-").map(Number)
-  const date = new Date(year, monthNumber - 2)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
-}
-
-export function getNextMonthKey(month: string): string {
-  const [year, monthNumber] = month.split("-").map(Number)
-  const date = new Date(year, monthNumber)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
-}
-
 export function compareMonthKeys(left: string, right: string): number {
   const leftDate = parseMonthKey(left)
   const rightDate = parseMonthKey(right)
@@ -126,23 +114,6 @@ export function getMonthDateRange(month: string): DateRangeFilter | null {
     date_from: `${year}-${normalizedMonth}-01`,
     date_to: `${year}-${normalizedMonth}-${String(daysInMonth).padStart(2, "0")}`,
   }
-}
-
-export function formatMonthLabel(month: string): string | null {
-  const parsed = parseMonthKey(month)
-  if (!parsed) {
-    return null
-  }
-
-  return parsed.toLocaleDateString(DEFAULT_LOCALE, {
-    month: "long",
-    year: "numeric",
-  })
-}
-
-export function formatMonthValue(month: string, options: Intl.DateTimeFormatOptions): string | null {
-  const parsed = parseMonthKey(month)
-  return parsed ? parsed.toLocaleDateString(DEFAULT_LOCALE, options) : null
 }
 
 export function formatDateValue(

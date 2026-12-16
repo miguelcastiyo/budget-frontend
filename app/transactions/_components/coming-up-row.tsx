@@ -3,7 +3,8 @@
 import { useState } from "react"
 import { ChevronDown, Repeat } from "lucide-react"
 import { formatCurrency } from "@/lib/formatters"
-import { comingUpLine, monthName } from "@/lib/domain/financial/activity"
+import { comingUpLine } from "@/lib/domain/financial/activity"
+import { monthAndYear } from "@/lib/month-labels"
 import type { Transaction } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { TransactionRow } from "@/components/budget/transaction-row"
@@ -16,7 +17,7 @@ import { Amount } from "@/components/privacy/amount"
 export function ComingUpRow({ items, total, month, isCurrentMonth, onSelect }: { items: Transaction[]; total: string; month: string; isCurrentMonth: boolean; onSelect: (transaction: Transaction) => void }) {
   const [open, setOpen] = useState(false)
   if (items.length === 0) return null
-  const title = isCurrentMonth ? "Coming up this month" : `Not logged in ${monthName(month)}`
+  const title = isCurrentMonth ? "Coming up this month" : `Not logged in ${monthAndYear(month)}`
   return (
     <section className="overflow-hidden rounded-2xl border border-border/70 bg-card" data-testid="activity-coming-up">
       <button

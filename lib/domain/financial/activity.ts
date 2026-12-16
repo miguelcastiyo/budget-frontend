@@ -1,9 +1,10 @@
 // Words, ranges and rows for the Activity page: the month summary, the filters and their chips, search
 // results, Coming up and the detail sheet's links. Pure; dates are "YYYY-MM-DD", months "YYYY-MM".
-import { formatDateValue, formatMonthLabel, getMonthDateRange } from "@/lib/date-filters"
+import { formatDateValue, getMonthDateRange } from "@/lib/date-filters"
 import { formatCurrency } from "@/lib/formatters"
 import type { Category, SortOrder, TransactionFilters, TransactionGroupTotal, TransactionMark, TransactionSummary } from "./app-types"
 import { parseDisplayMoneyCents } from "./money"
+import { monthAndYear, monthInYear } from "@/lib/month-labels"
 
 export type ActivityWhen = "month" | "last_30_days" | "this_year" | "all" | "custom"
 export type SearchScope = "month" | "all"
@@ -41,16 +42,6 @@ function shiftDays(date: string, days: number): string {
   const [y, m, d] = date.split("-").map(Number)
   const shifted = new Date(Date.UTC(y, m - 1, d + days))
   return shifted.toISOString().slice(0, 10)
-}
-
-/** "December 2026". */
-export function monthName(month: string): string {
-  return formatMonthLabel(month) ?? month
-}
-
-/** "December" for the year of `today`, else "December 2025". */
-export function shortMonthName(month: string, today: string): string {
-  return month.slice(0, 4) === today.slice(0, 4) ? monthName(month).replace(/\s+\d{4}$/, "") : monthName(month)
 }
 
 /** The dates a When choice covers; no bound means all time. */
@@ -113,7 +104,7 @@ export function hasActiveFilters(filters: ActivityFilters): boolean {
 }
 
 export function whenLabel(when: ActivityWhen, month: string, custom: ActivityFilters["custom"], today: string): string {
-  if (when === "month") return month === today.slice(0, 7) ? "This month" : monthName(month)
+  if (when === "month") return month === today.slice(0, 7) ? "This month" : monthAndYear(month)
   if (when === "last_30_days") return "Last 30 days"
   if (when === "this_year") return "This year"
   if (when === "all") return "All time"
@@ -193,7 +184,7 @@ export function countLabel(count: number): string {
 }
 
 function rangeSuffix(when: ActivityWhen, month: string, custom: ActivityFilters["custom"], today: string): string {
-  if (when === "month") return ` in ${shortMonthName(month, today)}`
+  if (when === "month") return ` in ${monthInYear(month, today)}`
   if (when === "last_30_days") return " in the last 30 days"
   if (when === "this_year") return " this year"
   if (when === "all") return " across all time"
@@ -248,7 +239,7 @@ export function searchLine(summary: Pick<TransactionSummary, "count" | "total_sp
   const months = monthsBetween(firstMonth, today.slice(0, 7)) + 1
   if (months < 2) return { lead, detail: null }
   const perMonth = Math.round(cents(summary.total_spent) / months / 100)
-  return { lead, detail: `since ${monthName(firstMonth)} · about ${perMonth < 1 ? "under $1" : formatCurrency(perMonth).replace(/\.00$/, "")} a month` }
+  return { lead, detail: `since ${monthAndYear(firstMonth)} · about ${perMonth < 1 ? "under $1" : formatCurrency(perMonth).replace(/\.00$/, "")} a month` }
 }
 
 /** "Electric, Car payment, Rent and 3 more". */
@@ -287,13 +278,13 @@ export function recurringScheduleLine(rule: { billing_type: string; billing_day:
 /** "Dining out · 6 this month · $265.30". */
 export function moreLikeThisLine(tagName: string, summary: Pick<TransactionSummary, "count" | "total_spent"> | null, month: string, today: string): string {
   if (!summary) return tagName
-  const when = month === today.slice(0, 7) ? "this month" : `in ${shortMonthName(month, today)}`
+  const when = month === today.slice(0, 7) ? "this month" : `in ${monthInYear(month, today)}`
   return `${tagName} · ${summary.count} ${when} · ${money(summary.total_spent)}`
 }
 
 /** "Earlier in December · 14 more", or "14 more" outside one month. */
 export function loadMoreLabel(remaining: number, month: string | null, today: string): string {
-  return month ? `Earlier in ${shortMonthName(month, today)} · ${remaining.toLocaleString("en-US")} more` : `${remaining.toLocaleString("en-US")} more`
+  return month ? `Earlier in ${monthInYear(month, today)} · ${remaining.toLocaleString("en-US")} more` : `${remaining.toLocaleString("en-US")} more`
 }
 
 /** The month's total for one day or month, from the summary's groups. */

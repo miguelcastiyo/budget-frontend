@@ -10,8 +10,9 @@ import { SplitField } from "@/components/budget/split-field"
 import { Textarea } from "@/components/ui/textarea"
 import { getLocalDateKey } from "@/lib/date-filters"
 import { draftShare, type ReviewDraft } from "../_lib/review-draft"
-import { formatMonthValue } from "@/lib/date-filters"
+
 import type { ReviewQueue } from "../_hooks/use-review-queue"
+import { monthName } from "@/lib/month-labels"
 
 interface Props {
   open: boolean
@@ -70,7 +71,7 @@ export function ReviewDetailsTray({ open, onOpenChange, review, item, draft }: P
           settle={draft.splitSettle}
           onSettleChange={(rest) => review.updateDraft(item, { splitSettle: rest === "settled" ? "settled" : "owed" })}
           shareError={share?.error ?? null}
-          monthName={formatMonthValue(draft.date.slice(0, 7), { month: "long" }) ?? ""}
+          monthName={monthName(draft.date.slice(0, 7))}
         />
         <label className="block text-xs font-semibold text-muted-foreground">
           Notes

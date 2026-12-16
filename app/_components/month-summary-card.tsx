@@ -4,13 +4,14 @@ import { Check, ChevronRight, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { formatSavingsCents as money, formatSavingsCurrency } from "@/lib/formatters"
-import { formatDateValue, formatMonthValue } from "@/lib/date-filters"
+import { formatDateValue } from "@/lib/date-filters"
 import { getAllocationTypeLabel } from "@/lib/month-closeout"
 import { cn } from "@/lib/utils"
 import type { MonthCloseoutAllocation } from "@/lib/domain/financial/app-types"
 import type { MonthResult, SummaryView } from "../_lib/overview-view"
 import { ProgressBar } from "./progress-bar"
 import { Amount } from "@/components/privacy/amount"
+import { monthAbbr, monthName } from "@/lib/month-labels"
 
 
 interface MonthSummaryCardProps {
@@ -24,13 +25,13 @@ interface MonthSummaryCardProps {
 
 /** The first card on Overview: what is left this month, or how a finished month came out. */
 export function MonthSummaryCard({ month, view, onSetBudget, onCloseMonth, onViewCloseout, onReviewCloseout }: MonthSummaryCardProps) {
-  const monthName = formatMonthValue(month, { month: "long" }) ?? month
+  const monthWord = monthName(month)
 
   if (view.kind === "no_budget") {
     return (
       <Card className="flex-row flex-wrap items-center justify-between gap-4 border-0 p-5" role="region" aria-label="Month summary">
         <div>
-          <h2 className="text-lg font-semibold">{monthName} budget</h2>
+          <h2 className="text-lg font-semibold">{monthWord} budget</h2>
           <p className="text-sm text-muted-foreground">Not set</p>
         </div>
         <Button type="button" className="rounded-full" onClick={onSetBudget}>Set budget</Button>
@@ -40,9 +41,9 @@ export function MonthSummaryCard({ month, view, onSetBudget, onCloseMonth, onVie
 
   if (view.kind === "future") {
     return (
-      <SummaryShell label="Budget" aside={`Starts ${formatMonthValue(month, { month: "short" }) ?? month} 1`}>
+      <SummaryShell label="Budget" aside={`Starts ${monthAbbr(month)} 1`}>
         <BigAmount><Amount>{money(view.budgetCents)}</Amount></BigAmount>
-        <p className="mt-0.5 text-[15px] text-muted-foreground">{monthName} hasn&apos;t started yet.</p>
+        <p className="mt-0.5 text-[15px] text-muted-foreground">{monthWord} hasn&apos;t started yet.</p>
       </SummaryShell>
     )
   }
@@ -101,9 +102,9 @@ export function MonthSummaryCard({ month, view, onSetBudget, onCloseMonth, onVie
       {closeAction && (
         <>
           <Divider />
-          {closeAction === "reclose" && <p className="mb-3 text-center text-sm text-muted-foreground">{monthName} was reopened for review.</p>}
+          {closeAction === "reclose" && <p className="mb-3 text-center text-sm text-muted-foreground">{monthWord} was reopened for review.</p>}
           <Button type="button" className="h-12 w-full rounded-full text-[15px] font-semibold" onClick={onCloseMonth}>
-            Close {monthName}
+            Close {monthWord}
           </Button>
         </>
       )}
@@ -192,7 +193,7 @@ function allocationHeading(result: MonthResult): string {
 function allocationName(allocation: MonthCloseoutAllocation): string {
   if (allocation.allocation_type === "rollover" && allocation.category && allocation.target_month) {
     const category = `${allocation.category[0].toUpperCase()}${allocation.category.slice(1)}`
-    return `${formatMonthValue(allocation.target_month, { month: "long" }) ?? allocation.target_month} ${category}`
+    return `${monthName(allocation.target_month)} ${category}`
   }
   return allocation.fund_name?.trim() || allocation.label?.trim() || getAllocationTypeLabel(allocation.allocation_type)
 }

@@ -1,7 +1,8 @@
 import { formatCurrencyCents } from "@/lib/formatters"
-import { formatMonthValue } from "@/lib/date-filters"
+
 import { parseDisplayMoneyCents } from "@/lib/domain/financial/money"
 import type { MonthCloseoutAllocation, MonthCloseoutAllocationType, MonthCloseoutComputed, MonthCloseoutResultType } from "@/lib/domain/financial/app-types"
+import { monthName } from "@/lib/month-labels"
 
 export type CloseoutOutcome = "under" | "over" | "on_plan"
 export type CloseoutDecision = "savings" | "buffer" | "split" | null
@@ -310,7 +311,7 @@ export function buildClosedSummary({
   if (outcome === "under") {
     if (allocatedCents > 0) {
       if (allocations.length === 1 && allocations[0].allocation_type === "rollover" && allocations[0].category && allocations[0].target_month) {
-        const target = formatMonthValue(allocations[0].target_month, { month: "long" }) ?? allocations[0].target_month
+        const target = monthName(allocations[0].target_month)
         const category = allocations[0].category
         return {
           title,

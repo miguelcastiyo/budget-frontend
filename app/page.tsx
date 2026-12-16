@@ -14,7 +14,7 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
-import { formatMonthValue, getCurrentMonthKey } from "@/lib/date-filters"
+import { getCurrentMonthKey } from "@/lib/date-filters"
 import type { SetupTask } from "@/lib/api/types"
 import type { MonthCloseoutResponse, Transaction } from "@/lib/domain/financial/app-types"
 import { useOverviewData } from "./_hooks/use-overview-data"
@@ -29,6 +29,7 @@ import { OverviewTransactionTray } from "./_components/overview-transaction-tray
 import { formatSavingsCurrency } from "@/lib/formatters"
 import { withFrom } from "@/lib/navigation/origin"
 import type { OwedSummary } from "@/lib/domain/financial/split"
+import { monthName } from "@/lib/month-labels"
 
 /** Set by the first-run progress card this page used to show; it still hides the setup steps. */
 const FIRST_MONTH_PROGRESS_DISMISSED_KEY = "budget-first-month-progress-dismissed"
@@ -55,7 +56,7 @@ export default function OverviewPage() {
 
   const vaultReady = authority.isUnlocked && !authority.isLoading
   const reviewEnabled = vaultReady && (authority.pendingCaptureEnabled || authority.pendingGlobalCount > 0)
-  const monthName = formatMonthValue(currentMonth, { month: "long" }) ?? currentMonth
+  const monthWord = monthName(currentMonth)
   const monthQuery = (extra: Record<string, string> = {}) => new URLSearchParams({ ...extra, month: currentMonth }).toString()
 
   const summary = useMemo(() => overview ? summaryView(overview, closeout) : null, [overview, closeout])
@@ -111,7 +112,7 @@ export default function OverviewPage() {
           {isLoading && overview && (
             <div className="mt-1 flex items-center justify-center gap-2 text-xs text-muted-foreground" role="status" aria-live="polite">
               <Spinner className="size-3.5" />
-              <span>Loading {monthName}...</span>
+              <span>Loading {monthWord}...</span>
             </div>
           )}
         </div>

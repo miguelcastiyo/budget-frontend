@@ -4,9 +4,10 @@ import { useEffect, useState } from "react"
 import { CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { formatMonthLabel, getCurrentMonthKey, parseMonthKey } from "@/lib/date-filters"
+import { getCurrentMonthKey, parseMonthKey } from "@/lib/date-filters"
 import { cn } from "@/lib/utils"
 import { monthPickerMonths } from "../_lib/fund-view"
+import { monthAndYear } from "@/lib/month-labels"
 
 export function FundTargetMonthPicker({
   value,
@@ -23,7 +24,7 @@ export function FundTargetMonthPicker({
   const parsedMonth = parseMonthKey(selectedMonth) ?? parseMonthKey(currentMonth) ?? new Date()
   const selectedYear = parsedMonth.getFullYear()
   const [viewYear, setViewYear] = useState(selectedYear)
-  const selectedLabel = value ? formatMonthLabel(value) ?? value : "No target month"
+  const selectedLabel = value ? monthAndYear(value) : "No target month"
 
   useEffect(() => {
     if (open) {
@@ -113,7 +114,7 @@ export function FundTargetMonthPicker({
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
             <p className="text-sm text-muted-foreground">
-              {value ? `Target ${formatMonthLabel(value) ?? value}` : "Optional goal timing"}
+              {value ? `Target ${monthAndYear(value)}` : "Optional goal timing"}
             </p>
             <div className="flex shrink-0 flex-wrap items-center gap-1">
               <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => onChange(currentMonth)}>

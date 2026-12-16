@@ -1,5 +1,6 @@
 import type { BudgetSettings } from "@/lib/domain/financial/app-types"
-import { incomeSourcesLine, longMonth, recurringShareLine } from "@/lib/domain/financial/budget-plan"
+import { incomeSourcesLine, recurringShareLine } from "@/lib/domain/financial/budget-plan"
+import { monthAndYear } from "@/lib/month-labels"
 import { createBudgetFormState, getAllocationPercent, getAllocationTarget, type AllocationKey } from "@/lib/budget-form"
 import { calculateMonthlyIncome } from "@/lib/income-breakdown"
 import { formatSavingsCurrency } from "@/lib/formatters"
@@ -44,7 +45,7 @@ export function PlanCard({
     <section aria-labelledby="budget-plan-heading" className="rounded-2xl border border-border/70 bg-card px-4 pb-4 pt-4">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="budget-plan-heading" className="text-[13px] font-medium text-muted-foreground">Monthly income</h2>
-        {sinceMonth && <span className="text-xs text-muted-foreground">Since {longMonth(sinceMonth)}</span>}
+        {sinceMonth && <span className="text-xs text-muted-foreground">Since {monthAndYear(sinceMonth)}</span>}
       </div>
       <p className="mt-1 text-[40px] font-bold leading-[44px] tracking-tight tabular-nums" data-testid="budget-income"><Amount>{formatSavingsCurrency(income)}</Amount></p>
       <p className="mt-1 text-[13px] text-muted-foreground"><Amount>{incomeSourcesLine(settings)}</Amount></p>

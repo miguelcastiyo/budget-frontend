@@ -18,6 +18,8 @@ async function addTransaction(page: Page, description: string, amount: string, t
   const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
+  // Leave Description first: matches from earlier purchases float over the tag row while it has focus.
+  await editor.getByLabel("Description", { exact: true }).blur()
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill(tag)
   await editor.getByRole("button", { name: "Add tag" }).click()

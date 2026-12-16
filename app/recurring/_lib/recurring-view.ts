@@ -2,7 +2,7 @@ import type { Category, DetectedSubscriptionItem, RecurringBillingType, Recurrin
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { formatMoneyCents, parseMoneyCents, tryParseMoneyCents } from "@/lib/domain/financial/money"
 import { formatSavingsCents as money } from "@/lib/formatters"
-import { addMonths, dayShort as shortDate, monthAbbr, monthName, ordinal } from "@/lib/month-labels"
+import { addMonths, dayShort as shortDate, monthAbbr, monthInYear, monthName, ordinal } from "@/lib/month-labels"
 import { EMPTY_SPLIT_DRAFT, halfShareCents, splitDraftShare, type SplitDraft } from "@/lib/domain/financial/split"
 import { getRecurringOccurrenceStatus, getVersionForMonth, groupRecurringRulesBySeries } from "./recurring-series"
 
@@ -15,9 +15,7 @@ export const cents = (value: string | null | undefined) => tryParseMoneyCents(va
 
 /** "January", or "January 2028" when it isn't this year or next January. */
 export function monthLabel(month: string, current: string): string {
-  const sameYear = month.slice(0, 4) === current.slice(0, 4)
-  const nextJanuary = month === addMonths(current, 1)
-  return sameYear || nextJanuary ? monthName(month) : `${monthName(month)} ${month.slice(0, 4)}`
+  return month === addMonths(current, 1) ? monthName(month) : monthInYear(month, current)
 }
 
 /** The charge date in `month` for a billing rule: the day, or the month's last day when it is shorter. */

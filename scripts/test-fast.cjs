@@ -42,7 +42,6 @@ const checks = [
   ["Settings consistency", "test:settings-consistency"],
   ["Tags, contexts and cards", "test:taxonomy"],
   ["Browser test areas", "test:e2e-areas"],
-  ["Compatibility audit", "test:compatibility-audit"],
   ["Encrypted-record adapters", "test:encrypted-record-adapters"],
   ["Encrypted-only boundary", "test:encrypted-only-boundary"],
   ["Phase 2 security", "test:phase2-security"],

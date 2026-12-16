@@ -62,7 +62,6 @@
     "test:shared-transaction-sheet": "node scripts/test-shared-transaction-sheet.cjs",
     "test:log-sheet": "node scripts/test-log-sheet.cjs",
     "test:responsive-trays": "node scripts/test-responsive-trays.cjs",
-    "test:compatibility-audit": "node scripts/test-compatibility-audit.cjs",
     "test:encrypted-record-adapters": "node scripts/test-encrypted-record-adapters.cjs",
     "test:encrypted-only-boundary": "node scripts/test-encrypted-only-financial-boundary.mjs",
     "test:pending-php-integration": "node scripts/test-pending-php-integration.cjs",

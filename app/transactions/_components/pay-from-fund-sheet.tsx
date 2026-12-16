@@ -10,7 +10,7 @@ import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { formatCurrency, formatCurrencyCents, getCategoryColorClass } from "@/lib/formatters"
 import { getTagIcon } from "@/lib/tag-icons"
-import { monthName } from "@/lib/domain/financial/activity"
+import { monthName } from "@/lib/month-labels"
 import { shortDate } from "@/lib/domain/financial/taxonomy-usage"
 import { fitPicks, leaveBudgetLine, payButtonLabel, payPickCents, pickStatusLine } from "@/lib/domain/financial/fund-paid"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
@@ -76,7 +76,7 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
   const result = fitPicks(eligible.filter((item) => picked.has(item.id)).map((item) => ({ id: item.id, date: item.date, amountCents: pickCents(item) })), targetCents)
   const names = Object.fromEntries(purchases.map((item) => [item.id, item.expense]))
   const status = pickStatusLine(result, names)
-  const months = [...new Set(eligible.filter((item) => picked.has(item.id)).map((item) => item.date.slice(0, 7)))].sort().map((month) => monthName(month).replace(/\s+\d{4}$/, ""))
+  const months = [...new Set(eligible.filter((item) => picked.has(item.id)).map((item) => item.date.slice(0, 7)))].sort().map((month) => monthName(month))
   // What the fund would hold in the app afterwards: its balance plus what it pays now, less the new total.
   const alreadyPaid = eligible.reduce((sum, item) => sum + (item.fund_paid?.fund_id === fundId ? cents(item.fund_paid.amount) : 0), 0)
   const after = fund ? cents(fund.current_balance) + alreadyPaid - result.totalCents : 0

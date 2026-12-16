@@ -12,8 +12,8 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import { ApiError } from "@/lib/api/client"
 import type { BudgetSettings, BudgetSettingsResolvedResponse, BudgetSettingsVersionItem, RecurringExpensesResponse } from "@/lib/domain/financial/app-types"
 import { FinancialDomainError } from "@/lib/domain/financial/errors"
-import { changeRows, longMonth, nextChangeLine, startOptions as buildStartOptions } from "@/lib/domain/financial/budget-plan"
-import { compareMonthKeys, getCurrentMonthKey, getNextMonthKey, parseMonthKey } from "@/lib/date-filters"
+import { changeRows, nextChangeLine, startOptions as buildStartOptions } from "@/lib/domain/financial/budget-plan"
+import { compareMonthKeys, getCurrentMonthKey, parseMonthKey } from "@/lib/date-filters"
 import { budgetSettingsPayload, defaultBudgetAllocationFormState, isBudgetAllocationValid, type BudgetAllocationFormState } from "@/lib/budget-allocation"
 import { calculateMonthlyIncome, defaultIncomeFormState, isIncomeFormValid, type IncomeFormState } from "@/lib/income-breakdown"
 import { createBudgetFormState, serializeBudgetFormState, type AllocationKey } from "@/lib/budget-form"
@@ -21,6 +21,7 @@ import { recurringMonthView } from "@/app/recurring/_lib/recurring-view"
 import { PlanCard } from "./_components/plan-card"
 import { ChangesList, EmptyPlan, RolloverCard } from "./_components/budget-cards"
 import { BudgetEditSheet } from "./_components/edit-sheet"
+import { addMonths, monthAndYear } from "@/lib/month-labels"
 
 export default function BudgetSettingsPage() {
   const financialAuthority = useFinancialAuthority()
@@ -30,7 +31,7 @@ export default function BudgetSettingsPage() {
   const requestedMonth = searchParams.get("month")
   const currentMonth = getCurrentMonthKey()
   // The page reaches one month ahead, so a change scheduled for next month can be opened.
-  const lastMonth = getNextMonthKey(currentMonth)
+  const lastMonth = addMonths(currentMonth, 1)
   const selectedMonth = useMemo(
     () => (
       requestedMonth && parseMonthKey(requestedMonth) && compareMonthKeys(requestedMonth, lastMonth) <= 0
@@ -188,7 +189,7 @@ export default function BudgetSettingsPage() {
     setSaveError(null)
     try {
       await financialAuthority.saveBudget(start, { effective_month: start, ...budgetSettingsPayload(incomeForm, allocationForm) })
-      snackbar.show({ text: start === selectedMonth ? "Budget saved" : `Budget saved · starts ${longMonth(start)}` })
+      snackbar.show({ text: start === selectedMonth ? "Budget saved" : `Budget saved · starts ${monthAndYear(start)}` })
       setShowBudgetEditor(false)
       setReloadKey((key) => key + 1)
     } catch (err) {
@@ -198,7 +199,7 @@ export default function BudgetSettingsPage() {
     }
   }
 
-  const monthLabel = longMonth(selectedMonth)
+  const monthLabel = monthAndYear(selectedMonth)
   const rows = changeRows(budgetVersions, selectedMonth, currentMonth)
 
   return (

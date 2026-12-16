@@ -2,15 +2,9 @@
 
 import type { ReactNode } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import {
-  compareMonthKeys,
-  formatMonthLabel,
-  formatMonthValue,
-  getCurrentMonthKey,
-  getNextMonthKey,
-  getPreviousMonthKey,
-} from "@/lib/date-filters"
+import { compareMonthKeys, getCurrentMonthKey } from "@/lib/date-filters"
 import { cn } from "@/lib/utils"
+import { addMonths, monthAbbrAndYear, monthAndYear } from "@/lib/month-labels"
 
 interface PeriodStepperProps {
   label: ReactNode
@@ -68,16 +62,16 @@ interface MonthSelectorProps {
 /** `PeriodStepper` for a month key: "December 2026" at the top of a page, "Dec 2026" beside a title. */
 export function MonthSelector({ currentMonth, onChange, allowFuture = false, maxMonth, size = "page", as, className, labelTestId }: MonthSelectorProps) {
   const lastMonth = maxMonth ?? getCurrentMonthKey()
-  const nextMonth = getNextMonthKey(currentMonth)
+  const nextMonth = addMonths(currentMonth, 1)
   const canGoForward = (allowFuture && !maxMonth) || compareMonthKeys(nextMonth, lastMonth) <= 0
   const label = size === "inline"
-    ? formatMonthValue(currentMonth, { month: "short", year: "numeric" }) ?? currentMonth
-    : formatMonthLabel(currentMonth) ?? currentMonth
+    ? monthAbbrAndYear(currentMonth)
+    : monthAndYear(currentMonth)
 
   return (
     <PeriodStepper
       label={label}
-      onPrevious={() => onChange(getPreviousMonthKey(currentMonth))}
+      onPrevious={() => onChange(addMonths(currentMonth, -1))}
       onNext={() => { if (canGoForward) onChange(nextMonth) }}
       canGoNext={canGoForward}
       size={size}

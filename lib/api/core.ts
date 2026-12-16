@@ -78,10 +78,6 @@ export class ApiClientCore {
     return apiError
   }
 
-  private async throwApiError(response: Response): Promise<never> {
-    throw await this.apiErrorFromResponse(response)
-  }
-
   private readCsrfToken(): string | null {
     if (typeof window === "undefined") {
       return null
@@ -141,7 +137,7 @@ export class ApiClientCore {
       headers: { "Content-Type": "application/json" },
     })
     if (!response.ok) {
-      await this.throwApiError(response)
+      throw await this.apiErrorFromResponse(response)
     }
 
     const result = await response.json() as { csrf_token?: string }
@@ -200,55 +196,6 @@ export class ApiClientCore {
 
     if (response.status === 204) {
       return undefined as T
-    }
-
-    return response.json()
-  }
-
-  async requestBlob(endpoint: string, options: RequestInit = {}): Promise<Blob> {
-    this.ensureCsrfTokenLoaded()
-
-    const response = await fetch(`${API_BASE}${endpoint}`, {
-      ...options,
-      headers: this.authorizedHeaders(options.method || "GET", options.headers),
-      credentials: "include",
-    })
-
-    if (!response.ok) {
-      if (response.status === 401) {
-        this.setCsrfToken(null)
-      }
-      await this.throwApiError(response)
-    }
-
-    return response.blob()
-  }
-
-  async requestFormData<T>(endpoint: string, formData: FormData, options: RequestInit = {}, allowCsrfRetry = true): Promise<T> {
-    this.ensureCsrfTokenLoaded()
-
-    const response = await fetch(`${API_BASE}${endpoint}`, {
-      ...options,
-      method: options.method || "POST",
-      body: formData,
-      headers: this.authorizedHeaders(options.method || "POST", options.headers),
-      credentials: "include",
-    })
-
-    if (!response.ok) {
-      if (response.status === 401) {
-        this.setCsrfToken(null)
-      }
-      const error = await this.apiErrorFromResponse(response)
-      if (allowCsrfRetry && this.isCsrfFailure(error, options.method || "POST")) {
-        try {
-          await this.refreshCsrfToken(true)
-          return this.requestFormData<T>(endpoint, formData, options, false)
-        } catch {
-          // Preserve the original write failure if token recovery also fails.
-        }
-      }
-      throw error
     }
 
     return response.json()

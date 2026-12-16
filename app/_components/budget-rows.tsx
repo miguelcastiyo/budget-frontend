@@ -4,11 +4,12 @@ import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { formatCategory, formatSavingsCents as money, getCategoryColorClass } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
-import { formatMonthValue } from "@/lib/date-filters"
+
 import { Amount } from "@/components/privacy/amount"
 import { useHideAmounts } from "@/components/privacy/hide-amounts-provider"
 import type { BudgetRowView } from "../_lib/overview-view"
 import { ProgressBar } from "./progress-bar"
+import { monthName } from "@/lib/month-labels"
 
 
 const NOTE_DOT: Record<string, string> = {
@@ -27,7 +28,7 @@ interface BudgetRowsProps {
 }
 
 function rolloverText(rollover: { amountCents: number; fromMonth: string }) {
-  return `Includes ${money(rollover.amountCents)} from ${formatMonthValue(rollover.fromMonth, { month: "long" }) ?? rollover.fromMonth}`
+  return `Includes ${money(rollover.amountCents)} from ${monthName(rollover.fromMonth)}`
 }
 
 /** Needs, Wants and Savings as bars, one row each. A row opens Activity filtered to that category. */

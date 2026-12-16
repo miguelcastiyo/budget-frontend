@@ -1,10 +1,11 @@
 // Words and rows for the Budget page: the Changes list, the next-change line, the Starts
 // choices in the edit sheet, and the income-sources line. Pure; months are "YYYY-MM".
-import { compareMonthKeys, formatMonthLabel, getNextMonthKey, getPreviousMonthKey } from "@/lib/date-filters"
+import { compareMonthKeys } from "@/lib/date-filters"
 import { formatSavingsCurrency } from "@/lib/formatters"
 import type { BudgetSettings, BudgetSettingsVersionItem } from "./app-types"
 import { budgetSummary } from "./settings-summary"
 import { parseDisplayMoneyCents } from "./money"
+import { addMonths, monthAndYear, monthInYear } from "@/lib/month-labels"
 
 export type BudgetVersionLike = Pick<
   BudgetSettingsVersionItem,
@@ -15,17 +16,6 @@ const month = (value: string) => value.slice(0, 7)
 const fromOf = (version: BudgetVersionLike) => month(version.applies_from_month)
 const untilOf = (version: BudgetVersionLike) => (version.applies_until_month ? month(version.applies_until_month) : null)
 const cents = parseDisplayMoneyCents
-
-/** "December 2026". */
-export function longMonth(value: string): string {
-  return formatMonthLabel(value) ?? value
-}
-
-/** "December" when `value` is in the same year as `relativeTo`, else "January 2027". */
-export function shortMonth(value: string, relativeTo: string): string {
-  if (value.slice(0, 4) !== relativeTo.slice(0, 4)) return longMonth(value)
-  return longMonth(value).replace(/\s+\d{4}$/, "")
-}
 
 function contains(version: BudgetVersionLike, value: string): boolean {
   const until = untilOf(version)
@@ -52,10 +42,10 @@ export function planLine(version: BudgetVersionLike): string {
 export function rangeLabel(version: BudgetVersionLike, currentMonth: string): string {
   const from = fromOf(version)
   const until = untilOf(version)
-  if (until === null) return compareMonthKeys(from, currentMonth) <= 0 ? `Since ${longMonth(from)}` : `From ${longMonth(from)}`
-  const last = getPreviousMonthKey(until)
-  if (last === from) return longMonth(from)
-  return `${shortMonth(from, last)} – ${longMonth(last)}`
+  if (until === null) return compareMonthKeys(from, currentMonth) <= 0 ? `Since ${monthAndYear(from)}` : `From ${monthAndYear(from)}`
+  const last = addMonths(until, -1)
+  if (last === from) return monthAndYear(from)
+  return `${monthInYear(from, last)} – ${monthAndYear(last)}`
 }
 
 export interface ChangeRow {
@@ -82,7 +72,7 @@ export function changeRows(versions: BudgetVersionLike[], viewedMonth: string, c
 export function nextChangeLine(versions: BudgetVersionLike[], viewedMonth: string): string | null {
   const next = sorted(versions).find((version) => compareMonthKeys(fromOf(version), viewedMonth) > 0)
   if (!next) return null
-  const when = shortMonth(fromOf(next), viewedMonth)
+  const when = monthInYear(fromOf(next), viewedMonth)
   const current = versionFor(versions, viewedMonth)
   if (!current) return `Your plan starts in ${when}`
   const before = cents(current.monthly_income)
@@ -107,11 +97,11 @@ export interface StartOption {
  */
 export function startOptions(versions: BudgetVersionLike[], viewedMonth: string, currentMonth: string): StartOption[] {
   const months = [viewedMonth]
-  const following = getNextMonthKey(viewedMonth)
-  if (compareMonthKeys(following, getNextMonthKey(currentMonth)) <= 0) months.push(following)
+  const following = addMonths(viewedMonth, 1)
+  if (compareMonthKeys(following, addMonths(currentMonth, 1)) <= 0) months.push(following)
   const ordered = sorted(versions)
   return months.map((start) => {
-    const name = (value: string) => shortMonth(value, start)
+    const name = (value: string) => monthInYear(value, start)
     const exact = ordered.find((version) => fromOf(version) === start) ?? null
     const covering = exact ? null : versionFor(ordered, start)
     const after = ordered.find((version) => compareMonthKeys(fromOf(version), start) > 0) ?? null
@@ -131,12 +121,12 @@ export function startOptions(versions: BudgetVersionLike[], viewedMonth: string,
         : `${name(viewedMonth)} stays without a plan.`)
     }
     if (after && (exact || covering)) parts.push(`Your ${name(fromOf(after))} change still happens.`)
-    return { month: start, label: longMonth(start), description: parts.join(" "), replacesExact: exact !== null }
+    return { month: start, label: monthAndYear(start), description: parts.join(" "), replacesExact: exact !== null }
   })
 }
 
 export function saveLabel(startMonth: string): string {
-  return `Save · starts ${longMonth(startMonth)}`
+  return `Save · starts ${monthAndYear(startMonth)}`
 }
 
 type IncomeLike = Pick<

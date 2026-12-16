@@ -202,11 +202,7 @@ export function TransactionEditorForm({
       setRecentSetups(references.recentSetups)
       setCards(sortCards(references.cards))
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.error.message)
-      } else {
-        setError("Unable to load tags and cards")
-      }
+      setError(err instanceof ApiError ? err.error.message : "Unable to load tags and cards")
     } finally {
       setIsLoadingTaxonomy(false)
     }
@@ -253,6 +249,7 @@ export function TransactionEditorForm({
     if (initializedEditorKey.current === editorKey) return
     initializedEditorKey.current = editorKey
 
+    resetForm()
     if (isEditMode && transaction) {
       setDate(parseTransactionDate(transaction.date))
       setExpense(transaction.expense)
@@ -260,7 +257,6 @@ export function TransactionEditorForm({
       const split = transaction.split && transaction.split.status !== "legacy" ? transaction.split : null
       setAmount(split ? split.total : transaction.amount)
       setCategory(transaction.category)
-      setCategoryPicked(false)
       setIsSplit(transaction.is_split)
       setSplitShareMode(!transaction.is_split ? "half" : !split ? "unset" : parseMoneyCents(transaction.amount) === halfShareCents(parseMoneyCents(split.total)) ? "half" : "other")
       setSplitOtherShare(split ? transaction.amount : "")
@@ -269,24 +265,9 @@ export function TransactionEditorForm({
       setCardId(transaction.card?.id ?? "")
       setContextId(transaction.context?.id ?? "")
       setNotes(transaction.notes ?? "")
-      setShowNewTag(false)
-      setNewTagName("")
-      setNewTagIconKey("")
-      setShowNewCard(false)
-      setNewCardName("")
-      setOpenRows(new Set())
-      setMakeRecurring(false)
-      setRecurringEditScope("transaction")
       setRecurringBillingType("day_of_month")
       setRecurringBillingDay(String(parseTransactionDate(transaction.date).getDate()))
-      recurringScheduleTouchedRef.current = false
-      setSuggestions([])
-      setError(null)
-      setNotesError(null)
-      return
     }
-
-    resetForm()
   }, [isEditMode, loadTaxonomy, open, transaction])
 
   useEffect(() => {
@@ -444,11 +425,7 @@ export function TransactionEditorForm({
       setShowNewTag(false)
       setTagPickerOpen(false)
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.error.message)
-      } else {
-        setError("Unable to create tag")
-      }
+      setError(err instanceof ApiError ? err.error.message : "Unable to create tag")
     } finally {
       setIsCreatingTag(false)
     }
@@ -468,11 +445,7 @@ export function TransactionEditorForm({
       setNewCardName("")
       setShowNewCard(false)
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.error.message)
-      } else {
-        setError("Unable to create card")
-      }
+      setError(err instanceof ApiError ? err.error.message : "Unable to create card")
     } finally {
       setIsCreatingCard(false)
     }
@@ -571,6 +544,20 @@ export function TransactionEditorForm({
     setFundQuestion({ kind: need.kind, fundName: need.fundPaid.fund_name, fundPaidCents: need.paidCents, oldCents: need.oldCents, newCents: need.newCents, balanceCents: parseMoneyCents(balance) })
   }
 
+  /** Makes the saved transaction the first of a monthly rule, from its month on. */
+  const startRecurringRule = (seedTransactionId: string, amount: string) => financialAuthority.createRecurringExpense({
+    expense: normalizedExpense,
+    amount,
+    ...(savedSplit ? { split: { total: savedSplit.total, settle: savedSplit.settle, paid_back_each_month: false } } : {}),
+    category,
+    tag_id: tagId,
+    card_id: cardId || null,
+    ...recurringSchedulePayload(recurringBillingType, recurringBillingDay),
+    starts_month: format(date, "yyyy-MM"),
+    is_active: true,
+    seed_transaction_id: seedTransactionId,
+  })
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     // Every way of saving (the button, Enter on Description, the fund question) goes through
@@ -623,7 +610,7 @@ export function TransactionEditorForm({
       if (isEditMode && transaction) {
         const payload: UpdateTransactionRequest = {
           date: normalizedDate,
-          expense: expense.trim(),
+          expense: normalizedExpense,
           amount: amountToSave,
           category,
           is_split: isSplit,
@@ -641,43 +628,21 @@ export function TransactionEditorForm({
           ? await financialAuthority.updateRecurringTransaction(transaction, payload)
           : await financialAuthority.updateTransaction(transaction, payload)
 
-        if (makeRecurring && !transactionAlreadyRecurring) {
-          const startsMonth = format(date, "yyyy-MM")
-
-          await financialAuthority.createRecurringExpense({
-            expense: expense.trim(),
-            amount: amountToSave,
-            ...(savedSplit ? { split: { total: savedSplit.total, settle: savedSplit.settle, paid_back_each_month: false } } : {}),
-            category,
-            tag_id: tagId,
-            card_id: cardId || null,
-            ...recurringSchedulePayload(recurringBillingType, recurringBillingDay),
-            starts_month: startsMonth,
-            is_active: true,
-            seed_transaction_id: updated.id,
-          })
-        }
+        if (makeRecurring && !transactionAlreadyRecurring) await startRecurringRule(updated.id, amountToSave)
 
         onTransactionUpdated?.(updated)
       } else {
         const payload: CreateTransactionRequest = {
           date: normalizedDate,
-          expense: expense.trim(),
+          expense: normalizedExpense,
           amount: amountToSave,
           category,
           is_split: isSplit,
           ...(savedSplit ? { split: savedSplit } : {}),
           tag_id: tagId,
-        }
-
-        if (cardId) {
-          payload.card_id = cardId
-        }
-        if (contextId) {
-          payload.context_id = contextId
-        }
-        if (normalizedNotes !== null) {
-          payload.notes = normalizedNotes
+          ...(cardId ? { card_id: cardId } : {}),
+          ...(contextId ? { context_id: contextId } : {}),
+          ...(normalizedNotes !== null ? { notes: normalizedNotes } : {}),
         }
         if (category === "savings" && fundChoice.funds.length > 0) {
           if (fundChoice.fundId) payload.fund_id = fundChoice.fundId
@@ -687,21 +652,8 @@ export function TransactionEditorForm({
         const created = await financialAuthority.createTransaction(payload)
 
         if (makeRecurring) {
-          const startsMonth = format(date, "yyyy-MM")
-
           try {
-            await financialAuthority.createRecurringExpense({
-              expense: expense.trim(),
-              amount: amountToSave,
-              ...(savedSplit ? { split: { total: savedSplit.total, settle: savedSplit.settle, paid_back_each_month: false } } : {}),
-              category,
-              tag_id: tagId,
-              card_id: cardId || null,
-              ...recurringSchedulePayload(recurringBillingType, recurringBillingDay),
-              starts_month: startsMonth,
-              is_active: true,
-              seed_transaction_id: created.id,
-            })
+            await startRecurringRule(created.id, amountToSave)
           } catch (recurringError) {
             try {
               await financialAuthority.deleteTransaction(created)
@@ -746,7 +698,6 @@ export function TransactionEditorForm({
     }
   }
 
-  const categoryConfig = CATEGORY_CONFIG
   const primarySuggestion = !isEditMode ? suggestions[0] : undefined
   const shownSuggestions = !isEditMode ? suggestions.slice(0, SHOWN_SUGGESTIONS) : []
   const primarySuggestionIsPrefixMatch =
@@ -763,7 +714,7 @@ export function TransactionEditorForm({
   /** "Rides · Wants · Amex Gold · 23 times": what using it fills in, and how often you used it. */
   const setupLine = (suggestion: TransactionSuggestion) => [
     suggestion.tag.name,
-    categoryConfig[suggestion.category].label,
+    CATEGORY_CONFIG[suggestion.category].label,
     suggestion.card?.name,
     suggestion.is_split ? "Split" : null,
     suggestion.usage_count > 1 ? `${suggestion.usage_count} times` : null,
@@ -878,10 +829,9 @@ export function TransactionEditorForm({
                       const suggestion = expenseAutocompleteCompletion || (primarySuggestion && primarySuggestion.expense.trim().toLocaleLowerCase() === expense.trim().toLocaleLowerCase()) ? primarySuggestion : undefined
                       if (suggestion) applySuggestion(suggestion)
                       const nextMissing = missingField({ normalizedAmount, expense: suggestion ? suggestion.expense : expense, tagId: suggestion ? suggestion.tag.id : tagId })
-                      if (nextMissing === "amount") return
-                      if (nextMissing === "description") return
+                      // Amount or Description still empty: stay here. A tag missing: show the tags. Nothing missing: done.
                       if (nextMissing === "tag") showTagSection()
-                      else event.currentTarget.blur()
+                      else if (!nextMissing) event.currentTarget.blur()
                     }}
                     enterKeyHint={normalizedAmount && expense.trim() && tagId ? "done" : "next"}
                     aria-autocomplete="list"

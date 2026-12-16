@@ -1,7 +1,8 @@
 "use client"
 
 import { formatCurrency } from "@/lib/formatters"
-import { dayLabel, groupTotal, monthName } from "@/lib/domain/financial/activity"
+import { dayLabel, groupTotal } from "@/lib/domain/financial/activity"
+import { monthAndYear } from "@/lib/month-labels"
 import type { Transaction, TransactionSummary } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { Amount } from "@/components/privacy/amount"
@@ -45,7 +46,7 @@ export function ActivityList({
           return (
             <div key={month} className={cn(index > 0 && "border-t border-border/70")}>
               <div className="flex items-baseline justify-between px-4 pb-1.5 pt-3">
-                <h3 className="text-[13px] font-semibold">{monthName(month)}</h3>
+                <h3 className="text-[13px] font-semibold">{monthAndYear(month)}</h3>
                 {total && <span className="text-xs tabular-nums text-muted-foreground">{total.count} · <Amount>{formatCurrency(total.total)}</Amount></span>}
               </div>
               {items.map((transaction) => <TransactionRow key={transaction.id} transaction={transaction} withDate onSelect={onSelect} selection={selection} className="min-h-14 py-2" />)}

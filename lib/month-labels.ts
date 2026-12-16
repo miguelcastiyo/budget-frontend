@@ -18,6 +18,16 @@ export function monthAndYear(month: string): string {
   return `${monthName(month)} ${month.slice(0, 4)}`
 }
 
+/** "Dec 2026" from "2026-12". */
+export function monthAbbrAndYear(month: string): string {
+  return `${monthAbbr(month)} ${month.slice(0, 4)}`
+}
+
+/** "December" when `month` falls in the year of `relativeTo`, else "December 2025". */
+export function monthInYear(month: string, relativeTo: string): string {
+  return month.slice(0, 4) === relativeTo.slice(0, 4) ? monthName(month) : monthAndYear(month)
+}
+
 /** "Dec 3" from "2026-12-03". */
 export function dayShort(date: string): string {
   return `${monthAbbr(date)} ${Number(date.slice(8, 10))}`

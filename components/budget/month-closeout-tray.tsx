@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { withFrom } from "@/lib/navigation/origin"
 import { AlertTriangle, CheckCircle2, ChevronDown, Pencil, Plus, RotateCcw, Wallet } from "lucide-react"
@@ -12,12 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ApiError } from "@/lib/api/client"
-import {
-  formatDateTimeValue,
-  formatMonthLabel,
-  formatMonthValue,
-  getNextMonthKey,
-} from "@/lib/date-filters"
+import { formatDateTimeValue } from "@/lib/date-filters"
 import { formatCurrency, formatCurrencyCents } from "@/lib/formatters"
 import { parseDisplayMoney, parseDisplayMoneyCents } from "@/lib/domain/financial/money"
 import {
@@ -42,6 +37,7 @@ import { readLastFund, rememberLastFund } from "@/components/budget/transaction-
 import type { Category, FundListItem, MonthCloseoutAllocation, MonthCloseoutAllocationInput, MonthCloseoutAllocationType, MonthCloseoutComputed, MonthCloseoutResponse, MonthCloseoutResultType, MonthCloseoutSaved } from "@/lib/domain/financial/app-types"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { Amount } from "@/components/privacy/amount"
+import { addMonths, monthAndYear, monthName } from "@/lib/month-labels"
 
 export type MonthCloseoutTrayMode = "close" | "view" | "edit" | "review"
 
@@ -67,13 +63,6 @@ interface EditableAllocationRow {
   notes: string
 }
 
-interface TrayPresentation {
-  title: string
-  description: string
-  isReview: boolean
-  isReadOnly: boolean
-}
-
 // "savings" (a label with no fund) is no longer offered: saving goes to a fund. Older closeouts still show it.
 const SURPLUS_TYPES: MonthCloseoutAllocationType[] = [
   "fund",
@@ -84,23 +73,11 @@ const SURPLUS_TYPES: MonthCloseoutAllocationType[] = [
   "other",
 ]
 
-function parseAmount(value: string | null | undefined): number {
-  return parseDisplayMoney(value)
-}
+const SELECT_CLASS = "border-input focus-visible:border-ring focus-visible:ring-ring/50 h-11 rounded-xl border bg-transparent px-3 text-sm outline-none focus-visible:ring-[3px]"
 
 function getResultAmount(resultType: MonthCloseoutResultType, source: MonthCloseoutComputed | MonthCloseoutSaved | null): number {
-  if (!source) {
-    return 0
-  }
-
-  if (resultType === "surplus") {
-    return parseAmount(source.surplus_amount)
-  }
-
-  if (resultType === "deficit") {
-    return parseAmount(source.deficit_amount)
-  }
-
+  if (resultType === "surplus") return parseDisplayMoney(source?.surplus_amount)
+  if (resultType === "deficit") return parseDisplayMoney(source?.deficit_amount)
   return 0
 }
 
@@ -125,7 +102,7 @@ function createAllocationRow(month: string, type: MonthCloseoutAllocationType, a
     fund_id: type === "fund" ? fundId : "",
     label: "",
     amount,
-    target_month: type === "rollover" ? getNextMonthKey(month) : "",
+    target_month: type === "rollover" ? addMonths(month, 1) : "",
     category: type === "rollover" ? "wants" : "",
     notes: "",
   }
@@ -133,51 +110,17 @@ function createAllocationRow(month: string, type: MonthCloseoutAllocationType, a
 
 function buildPayloadAllocations(rows: EditableAllocationRow[], month: string): MonthCloseoutAllocationInput[] {
   return rows
-    .filter((row) => parseAmount(row.amount) > 0)
+    .filter((row) => parseDisplayMoney(row.amount) > 0)
     .map((row) => ({
       allocation_type: row.allocation_type,
       fund_id: row.allocation_type === "fund" ? row.fund_id || null : null,
       amount: row.amount,
       label: row.label.trim() || getDefaultAllocationLabel(row.allocation_type),
       // A rollover always goes to the month after the one being closed.
-      target_month: row.allocation_type === "rollover" ? getNextMonthKey(month) : null,
+      target_month: row.allocation_type === "rollover" ? addMonths(month, 1) : null,
       category: row.allocation_type === "rollover" ? row.category || null : null,
       notes: row.notes.trim() || null,
     }))
-}
-
-function getTrayPresentation(mode: MonthCloseoutTrayMode, monthLabel: string): TrayPresentation {
-  switch (mode) {
-    case "review":
-      return {
-        title: "Closeout review",
-        description: monthLabel,
-        isReview: true,
-        isReadOnly: false,
-      }
-    case "view":
-      return {
-        title: `${monthLabel} is closed`,
-        description: "Month closeout",
-        isReview: false,
-        isReadOnly: true,
-      }
-    case "edit":
-      return {
-        title: "Month closeout",
-        description: monthLabel,
-        isReview: false,
-        isReadOnly: false,
-      }
-    case "close":
-    default:
-      return {
-        title: "Month closeout",
-        description: monthLabel,
-        isReview: false,
-        isReadOnly: false,
-      }
-  }
 }
 
 export function MonthCloseoutTray({
@@ -205,24 +148,19 @@ export function MonthCloseoutTray({
   const activeResultType = (mode === "close" ? computed?.result_type : saved?.result_type) ?? computed?.result_type ?? "balanced"
   const activeSource = mode === "close" ? computed : saved
   const resultAmount = getResultAmount(activeResultType, activeSource)
-  const monthLabel = formatMonthLabel(month) ?? month
-  const nextMonthLabel = formatMonthValue(getNextMonthKey(month), { month: "long" }) ?? getNextMonthKey(month)
-  const presentation = getTrayPresentation(mode, monthLabel)
+  const monthLabel = monthAndYear(month)
+  const nextMonthLabel = monthName(addMonths(month, 1))
+  const isReadOnly = mode === "view"
   const outcome = getCloseoutOutcome(activeResultType)
-  const receiptSource = computed
   const savedUnallocatedCents = parseDisplayMoneyCents(saved?.unallocated_amount)
 
-  const plannedTotalCents = parseDisplayMoneyCents(receiptSource?.planned.total)
-  const actualTotalCents = parseDisplayMoneyCents(receiptSource?.actual.total)
+  const plannedTotalCents = parseDisplayMoneyCents(computed?.planned.total)
+  const actualTotalCents = parseDisplayMoneyCents(computed?.actual.total)
   const resultAmountCents = parseDisplayMoneyCents(resultAmount)
   const availableAllocationCents = outcome === "under" ? resultAmountCents : 0
-  const allocatedTotalCents = useMemo(
-    () => allocations.reduce((sum, allocation) => sum + parseDisplayMoneyCents(allocation.amount), 0),
-    [allocations]
-  )
+  const allocatedTotalCents = allocations.reduce((sum, allocation) => sum + parseDisplayMoneyCents(allocation.amount), 0)
   const remainingAllocationCents = Math.max(availableAllocationCents - allocatedTotalCents, 0)
-  const allocationTypeOptions = SURPLUS_TYPES
-  const showDecisionSection = outcome === "under" && !presentation.isReadOnly
+  const showDecisionSection = outcome === "under" && !isReadOnly
   const showAllocationEditor = showDecisionSection && decision !== null && decision !== "buffer"
   const canManageSurplusAllocations = outcome === "under"
   const primaryCtaLabel =
@@ -230,7 +168,7 @@ export function MonthCloseoutTray({
       ? "Save closeout"
       : mode === "close" && (closeout?.status === "reopened" || saved?.is_stale)
         ? "Update closeout"
-        : `Close ${formatMonthValue(month, { month: "long" }) ?? month}`
+        : `Close ${monthName(month)}`
 
   useEffect(() => {
     if (!open) {
@@ -294,9 +232,8 @@ export function MonthCloseoutTray({
     }
   }, [authority, open, showDecisionSection])
 
-  const footerState = useMemo(() => {
-    if (mode === "edit") {
-      return {
+  const footerState = mode === "edit"
+    ? {
         helperText: error ? "Could not save closeout changes" : buildFooterStatus({
           outcome,
           availableCents: availableAllocationCents,
@@ -305,10 +242,8 @@ export function MonthCloseoutTray({
         buttonText: isSubmitting ? "Saving..." : primaryCtaLabel,
         disabled: allocatedTotalCents > availableAllocationCents || isSubmitting,
       }
-    }
-
-    return buildFooterState({
-      monthLabel: formatMonthValue(month, { month: "long" }) ?? month,
+    : buildFooterState({
+      monthLabel: monthName(month),
       outcome,
       decision,
       availableCents: outcome === "over" ? resultAmountCents : availableAllocationCents,
@@ -316,7 +251,6 @@ export function MonthCloseoutTray({
       isSubmitting,
       hasError: Boolean(error),
     })
-  }, [mode, error, outcome, availableAllocationCents, allocatedTotalCents, isSubmitting, primaryCtaLabel, month, decision, resultAmountCents])
 
   const validateForm = (): boolean => {
     if (!canManageSurplusAllocations) {
@@ -329,16 +263,7 @@ export function MonthCloseoutTray({
     }
 
     for (const row of allocations) {
-      const amount = parseAmount(row.amount)
-      const hasOtherValues = Boolean(
-        row.label.trim() || row.notes.trim() || row.target_month.trim() || row.allocation_type
-      )
-
-      if (!hasOtherValues && amount <= 0) {
-        continue
-      }
-
-      if (amount <= 0) {
+      if (parseDisplayMoney(row.amount) <= 0) {
         setError("Each allocation needs an amount greater than zero.")
         return false
       }
@@ -357,39 +282,36 @@ export function MonthCloseoutTray({
     return true
   }
 
-  const submitForm = async () => {
-    if (!closeout || !validateForm()) {
-      return
-    }
-
+  /** Writes, hands the result to the page and closes; a conflict keeps the tray open on the latest closeout. */
+  const save = async (write: () => Promise<MonthCloseoutResponse>, failure: string, afterWrite?: () => void) => {
     setIsSubmitting(true)
     setError(null)
-
     try {
-      const payload = {
-        notes: notes.trim() || null,
-        allocations: buildPayloadAllocations(allocations, month),
-      }
-
-      const response = mode === "edit"
-          ? await authority.updateMonthCloseout(month, payload)
-          : await authority.closeMonth(month, payload)
-
-      const fundPicked = payload.allocations.find((allocation) => allocation.allocation_type === "fund" && allocation.fund_id)
-      if (fundPicked?.fund_id) rememberLastFund(fundPicked.fund_id)
+      const response = await write()
+      afterWrite?.()
       onSaved(response)
       onOpenChange(false)
     } catch (err) {
       if (isCloseoutConflict(err)) {
+        setShowReopenConfirm(false)
         await showLatestAfterConflict()
-      } else if (err instanceof ApiError) {
-        setError(err.error.message)
       } else {
-        setError("Unable to save month closeout")
+        setError(err instanceof ApiError ? err.error.message : failure)
       }
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const submitForm = () => {
+    if (!closeout || !validateForm()) return
+    const payload = { notes: notes.trim() || null, allocations: buildPayloadAllocations(allocations, month) }
+    const fundPicked = payload.allocations.find((allocation) => allocation.allocation_type === "fund" && allocation.fund_id)
+    return save(
+      () => mode === "edit" ? authority.updateMonthCloseout(month, payload) : authority.closeMonth(month, payload),
+      "Unable to save month closeout",
+      () => { if (fundPicked?.fund_id) rememberLastFund(fundPicked.fund_id) },
+    )
   }
 
   /** Syncs, hands the month's current closeout to the page and keeps the tray open with an explanation. */
@@ -403,56 +325,11 @@ export function MonthCloseoutTray({
     } catch {
       // The message below still applies; the next save syncs before writing.
     }
-    setError(closeoutConflictMessage(formatMonthValue(month, { month: "long" }) ?? month))
+    setError(closeoutConflictMessage(monthName(month)))
   }
 
-  const handleReopen = async () => {
-    if (!closeout) {
-      return
-    }
-
-    setIsSubmitting(true)
-    setError(null)
-
-    try {
-      const response = await authority.reopenMonth(month)
-      onSaved(response)
-      setShowReopenConfirm(false)
-      onOpenChange(false)
-    } catch (err) {
-      if (isCloseoutConflict(err)) {
-        setShowReopenConfirm(false)
-        await showLatestAfterConflict()
-      } else if (err instanceof ApiError) {
-        setError(err.error.message)
-      } else {
-        setError("Unable to reopen month")
-      }
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  const handleKeep = async () => {
-    setIsSubmitting(true)
-    setError(null)
-
-    try {
-      const response = await authority.keepMonthCloseout(month)
-      onSaved(response)
-      onOpenChange(false)
-    } catch (err) {
-      if (isCloseoutConflict(err)) {
-        await showLatestAfterConflict()
-      } else if (err instanceof ApiError) {
-        setError(err.error.message)
-      } else {
-        setError("Unable to keep the closeout")
-      }
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
+  const handleReopen = () => closeout ? save(() => authority.reopenMonth(month), "Unable to reopen month", () => setShowReopenConfirm(false)) : undefined
+  const handleKeep = () => save(() => authority.keepMonthCloseout(month), "Unable to keep the closeout")
 
   const handleDecisionChange = (nextDecision: CloseoutDecision) => {
     setDecision(nextDecision)
@@ -475,7 +352,7 @@ export function MonthCloseoutTray({
   const defaultFundId = () => defaultCloseoutFundId(funds.map((fund) => fund.id), readLastFund())
 
   const addAllocation = () => {
-    setAllocations((current) => [...current, createAllocationRow(month, allocationTypeOptions[0] ?? "other", "", defaultFundId())])
+    setAllocations((current) => [...current, createAllocationRow(month, SURPLUS_TYPES[0], "", defaultFundId())])
   }
 
   const updateAllocation = (id: string, patch: Partial<EditableAllocationRow>) => {
@@ -486,28 +363,17 @@ export function MonthCloseoutTray({
         }
 
         const next = { ...allocation, ...patch }
-        if (patch.allocation_type && patch.allocation_type !== "rollover") {
-          next.target_month = ""
+        const type = patch.allocation_type
+        if (!type) return next
+        // A new type keeps only the fields it uses, starting each on its default.
+        const rollover = type === "rollover"
+        return {
+          ...next,
+          fund_id: type === "fund" ? next.fund_id || defaultFundId() : "",
+          target_month: rollover ? next.target_month || addMonths(month, 1) : "",
+          category: rollover ? next.category || "wants" : "",
+          label: next.label.trim() ? next.label : "",
         }
-        if (patch.allocation_type && patch.allocation_type !== "fund") {
-          next.fund_id = ""
-        }
-        if (patch.allocation_type === "fund" && !next.fund_id) {
-          next.fund_id = defaultFundId()
-        }
-        if (patch.allocation_type === "rollover" && !next.target_month) {
-          next.target_month = getNextMonthKey(month)
-        }
-        if (patch.allocation_type === "rollover" && !next.category) {
-          next.category = "wants"
-        }
-        if (patch.allocation_type && patch.allocation_type !== "rollover") {
-          next.category = ""
-        }
-        if (patch.allocation_type && !next.label.trim()) {
-          next.label = ""
-        }
-        return next
       })
     )
   }
@@ -521,8 +387,8 @@ export function MonthCloseoutTray({
       <ResponsiveDialog
         open={open}
         onOpenChange={onOpenChange}
-        title={presentation.title}
-        description={presentation.description}
+        title={mode === "review" ? "Closeout review" : isReadOnly ? `${monthLabel} is closed` : "Month closeout"}
+        description={isReadOnly ? "Month closeout" : monthLabel}
         footer={
           <MonthCloseoutTrayFooter
             mode={mode}
@@ -547,38 +413,54 @@ export function MonthCloseoutTray({
           </div>
         ) : null}
 
-        {presentation.isReview ? (
+        {mode === "review" ? (
           <ReviewContent saved={saved} computed={computed} />
         ) : (
-          <EditorContent
-            monthLabel={monthLabel}
-            nextMonthLabel={nextMonthLabel}
-            mode={mode}
-            outcome={outcome}
-            saved={saved}
-            computed={computed}
-            notes={notes}
-            decision={decision}
-            resultAmountCents={resultAmountCents}
-            plannedTotalCents={plannedTotalCents}
-            actualTotalCents={actualTotalCents}
-            availableAllocationCents={availableAllocationCents}
-            allocatedTotalCents={allocatedTotalCents}
-            remainingAllocationCents={remainingAllocationCents}
-            showDecisionSection={showDecisionSection}
-            showAllocationEditor={showAllocationEditor}
-            isBreakdownExpanded={isBreakdownExpanded}
-            allocations={allocations}
-            allocationTypeOptions={allocationTypeOptions}
-            funds={funds}
-            isFundsLoading={isFundsLoading}
-            onDecisionChange={handleDecisionChange}
-            onAddAllocation={addAllocation}
-            onUpdateAllocation={updateAllocation}
-            onRemoveAllocation={removeAllocation}
-            onNotesChange={setNotes}
-            onToggleBreakdown={() => setIsBreakdownExpanded((current) => !current)}
-          />
+          <div className={cn("grid gap-5 min-[900px]:grid-cols-[minmax(26rem,1.05fr)_minmax(22rem,0.95fr)] min-[900px]:items-start", (showDecisionSection || isReadOnly) && "min-[900px]:overflow-hidden")}>
+            <div className="space-y-5 min-[900px]:sticky min-[900px]:top-0">
+              <CloseoutHero
+                monthLabel={monthLabel}
+                outcome={outcome}
+                resultAmountCents={resultAmountCents}
+                plannedTotalCents={plannedTotalCents}
+                actualTotalCents={actualTotalCents}
+                saved={saved}
+                isClosed={isReadOnly}
+              />
+              {computed ? (
+                <div className="hidden min-[900px]:block">
+                  <CloseoutReceipt monthLabel={monthLabel} computed={computed} expanded collapsible={false} />
+                </div>
+              ) : null}
+            </div>
+
+            <div className="space-y-5">
+              {showDecisionSection ? (
+                <ExtraMoneyDecision availableAllocationCents={availableAllocationCents} decision={decision} onDecisionChange={handleDecisionChange} />
+              ) : null}
+              {showAllocationEditor ? (
+                <AllocationEditor
+                  monthLabel={monthLabel}
+                  nextMonthLabel={nextMonthLabel}
+                  maxAllocationAmountCents={availableAllocationCents}
+                  remainingAllocationCents={remainingAllocationCents}
+                  allocations={allocations}
+                  funds={funds}
+                  isFundsLoading={isFundsLoading}
+                  onAddAllocation={addAllocation}
+                  onUpdateAllocation={updateAllocation}
+                  onRemoveAllocation={removeAllocation}
+                />
+              ) : null}
+              {isReadOnly ? <ClosedMonthPanel monthLabel={monthLabel} outcome={outcome} saved={saved} resultAmountCents={resultAmountCents} allocatedTotalCents={allocatedTotalCents} /> : null}
+              <MonthNoteCard monthLabel={monthLabel} isReadOnly={isReadOnly} notes={notes} savedNotes={saved?.notes ?? null} onNotesChange={setNotes} />
+              {computed ? (
+                <div className="min-[900px]:hidden">
+                  <CloseoutReceipt monthLabel={monthLabel} computed={computed} expanded={isBreakdownExpanded} collapsible onToggle={() => setIsBreakdownExpanded((current) => !current)} />
+                </div>
+              ) : null}
+            </div>
+          </div>
         )}
       </ResponsiveDialog>
 
@@ -721,130 +603,6 @@ function ReviewContent({
       ) : null}
 
       {saved?.allocations?.length ? <CloseoutLedger allocations={saved.allocations} /> : null}
-    </div>
-  )
-}
-
-function EditorContent({
-  monthLabel,
-  nextMonthLabel,
-  mode,
-  outcome,
-  saved,
-  computed,
-  notes,
-  decision,
-  resultAmountCents,
-  plannedTotalCents,
-  actualTotalCents,
-  availableAllocationCents,
-  allocatedTotalCents,
-  remainingAllocationCents,
-  showDecisionSection,
-  showAllocationEditor,
-  isBreakdownExpanded,
-  allocations,
-  allocationTypeOptions,
-  funds,
-  isFundsLoading,
-  onDecisionChange,
-  onAddAllocation,
-  onUpdateAllocation,
-  onRemoveAllocation,
-  onNotesChange,
-  onToggleBreakdown,
-}: {
-  monthLabel: string
-  nextMonthLabel: string
-  mode: MonthCloseoutTrayMode
-  outcome: CloseoutOutcome
-  saved: MonthCloseoutSaved | null
-  computed: MonthCloseoutComputed | null
-  notes: string
-  decision: CloseoutDecision
-  resultAmountCents: number
-  plannedTotalCents: number
-  actualTotalCents: number
-  availableAllocationCents: number
-  allocatedTotalCents: number
-  remainingAllocationCents: number
-  showDecisionSection: boolean
-  showAllocationEditor: boolean
-  isBreakdownExpanded: boolean
-  allocations: EditableAllocationRow[]
-  allocationTypeOptions: MonthCloseoutAllocationType[]
-  funds: FundListItem[]
-  isFundsLoading: boolean
-  onDecisionChange: (decision: CloseoutDecision) => void
-  onAddAllocation: () => void
-  onUpdateAllocation: (id: string, patch: Partial<EditableAllocationRow>) => void
-  onRemoveAllocation: (id: string) => void
-  onNotesChange: (value: string) => void
-  onToggleBreakdown: () => void
-}) {
-  const isReadOnly = mode === "view"
-
-  return (
-    <div className={cn("grid gap-5 min-[900px]:grid-cols-[minmax(26rem,1.05fr)_minmax(22rem,0.95fr)] min-[900px]:items-start", (showDecisionSection || isReadOnly) && "min-[900px]:overflow-hidden")}>
-      <div className="space-y-5 min-[900px]:sticky min-[900px]:top-0">
-        <CloseoutHero
-          monthLabel={monthLabel}
-          outcome={outcome}
-          resultAmountCents={resultAmountCents}
-          plannedTotalCents={plannedTotalCents}
-          actualTotalCents={actualTotalCents}
-          saved={saved}
-          isClosed={isReadOnly}
-        />
-
-        {computed ? (
-          <div className="hidden min-[900px]:block">
-            <CloseoutReceipt monthLabel={monthLabel} computed={computed} expanded collapsible={false} />
-          </div>
-        ) : null}
-      </div>
-
-      <div className="space-y-5">
-        {showDecisionSection ? (
-          <ExtraMoneyDecision
-            availableAllocationCents={availableAllocationCents}
-            decision={decision}
-            onDecisionChange={onDecisionChange}
-          />
-        ) : null}
-
-        {showAllocationEditor ? (
-          <AllocationEditor
-            monthLabel={monthLabel}
-            nextMonthLabel={nextMonthLabel}
-            maxAllocationAmountCents={availableAllocationCents}
-            remainingAllocationCents={remainingAllocationCents}
-            allocationTypeOptions={allocationTypeOptions}
-            allocations={allocations}
-            funds={funds}
-            isFundsLoading={isFundsLoading}
-            onAddAllocation={onAddAllocation}
-            onUpdateAllocation={onUpdateAllocation}
-            onRemoveAllocation={onRemoveAllocation}
-          />
-        ) : null}
-
-        {isReadOnly ? <ClosedMonthPanel monthLabel={monthLabel} outcome={outcome} saved={saved} resultAmountCents={resultAmountCents} allocatedTotalCents={allocatedTotalCents} /> : null}
-
-        <MonthNoteCard monthLabel={monthLabel} isReadOnly={isReadOnly} notes={notes} savedNotes={saved?.notes ?? null} onNotesChange={onNotesChange} />
-
-        {computed ? (
-          <div className="min-[900px]:hidden">
-            <CloseoutReceipt
-              monthLabel={monthLabel}
-              computed={computed}
-              expanded={isBreakdownExpanded}
-              collapsible
-              onToggle={onToggleBreakdown}
-            />
-          </div>
-        ) : null}
-      </div>
     </div>
   )
 }
@@ -1041,12 +799,6 @@ function ExtraMoneyDecision({
                   : "border-border/60 bg-background hover:border-foreground/20 hover:bg-muted/30"
               )}
               onClick={() => onDecisionChange(option.value)}
-              onKeyDown={(event) => {
-                if (event.key === " " || event.key === "Enter") {
-                  event.preventDefault()
-                  onDecisionChange(option.value)
-                }
-              }}
             >
               <div className="flex items-start justify-between gap-3">
                 <p className="font-medium text-foreground">{option.title}</p>
@@ -1071,7 +823,6 @@ function AllocationEditor({
   nextMonthLabel,
   maxAllocationAmountCents,
   remainingAllocationCents,
-  allocationTypeOptions,
   allocations,
   funds,
   isFundsLoading,
@@ -1083,7 +834,6 @@ function AllocationEditor({
   nextMonthLabel: string
   maxAllocationAmountCents: number
   remainingAllocationCents: number
-  allocationTypeOptions: MonthCloseoutAllocationType[]
   allocations: EditableAllocationRow[]
   funds: FundListItem[]
   isFundsLoading: boolean
@@ -1108,7 +858,6 @@ function AllocationEditor({
             monthLabel={monthLabel}
             nextMonthLabel={nextMonthLabel}
             allocation={allocation}
-            allocationTypeOptions={allocationTypeOptions}
             funds={funds}
             isFundsLoading={isFundsLoading}
             onUpdate={onUpdateAllocation}
@@ -1129,7 +878,6 @@ function AllocationEditorRow({
   monthLabel,
   nextMonthLabel,
   allocation,
-  allocationTypeOptions,
   funds,
   isFundsLoading,
   onUpdate,
@@ -1138,7 +886,6 @@ function AllocationEditorRow({
   monthLabel: string
   nextMonthLabel: string
   allocation: EditableAllocationRow
-  allocationTypeOptions: MonthCloseoutAllocationType[]
   funds: FundListItem[]
   isFundsLoading: boolean
   onUpdate: (id: string, patch: Partial<EditableAllocationRow>) => void
@@ -1146,7 +893,7 @@ function AllocationEditorRow({
 }) {
   const hasCustomLabel = Boolean(allocation.label.trim())
   // An older closeout may use a type no longer offered (a fundless "Savings"); keep it selectable while editing.
-  const typeOptions = allocationTypeOptions.includes(allocation.allocation_type) ? allocationTypeOptions : [...allocationTypeOptions, allocation.allocation_type]
+  const typeOptions = SURPLUS_TYPES.includes(allocation.allocation_type) ? SURPLUS_TYPES : [...SURPLUS_TYPES, allocation.allocation_type]
 
   return (
     <div className="rounded-2xl border border-border/60 bg-background/80 p-4">
@@ -1165,7 +912,7 @@ function AllocationEditorRow({
           <Label htmlFor={`allocation-type-${allocation.id}`}>Send to</Label>
           <select
             id={`allocation-type-${allocation.id}`}
-            className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-11 rounded-xl border bg-transparent px-3 text-sm outline-none focus-visible:ring-[3px]"
+            className={SELECT_CLASS}
             value={allocation.allocation_type}
             onChange={(event) =>
               onUpdate(allocation.id, {
@@ -1194,7 +941,7 @@ function AllocationEditorRow({
             <Label htmlFor={`allocation-category-${allocation.id}`}>Add to {nextMonthLabel}&apos;s budget</Label>
             <select
               id={`allocation-category-${allocation.id}`}
-              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-11 rounded-xl border bg-transparent px-3 text-sm outline-none focus-visible:ring-[3px]"
+              className={SELECT_CLASS}
               value={allocation.category}
               onChange={(event) => onUpdate(allocation.id, { category: event.target.value as Category })}
             >
@@ -1215,7 +962,7 @@ function AllocationEditorRow({
             </div>
             <select
               id={`allocation-fund-${allocation.id}`}
-              className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-11 rounded-xl border bg-transparent px-3 text-sm outline-none focus-visible:ring-[3px]"
+              className={SELECT_CLASS}
               value={allocation.fund_id}
               onChange={(event) => onUpdate(allocation.id, { fund_id: event.target.value })}
               disabled={isFundsLoading}

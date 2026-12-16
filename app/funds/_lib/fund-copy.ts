@@ -4,14 +4,10 @@ import type { FundEntry, FundListItem } from "@/lib/domain/financial/app-types"
 import { fundPace, type FundPace } from "@/lib/domain/financial/funds"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { formatSavingsCents as money } from "@/lib/formatters"
-import { monthAndYear as monthLong, monthAbbr, monthName, dayShort as dayLabel } from "@/lib/month-labels"
+import { monthAndYear as monthLong, monthAbbrAndYear as monthShort, monthName, dayShort as dayLabel } from "@/lib/month-labels"
 
 export { formatSavingsCents as money } from "@/lib/formatters"
-export { monthAndYear as monthLong, monthName, dayShort as dayLabel } from "@/lib/month-labels"
-/** "Dec 2026" */
-export function monthShort(month: string): string {
-  return `${monthAbbr(month)} ${month.slice(0, 4)}`
-}
+export { monthAndYear as monthLong, monthAbbrAndYear as monthShort, monthName, dayShort as dayLabel } from "@/lib/month-labels"
 
 export const cents = (value: string | number | null | undefined) => (value == null || value === "" ? 0 : parseMoneyCents(String(value)))
 

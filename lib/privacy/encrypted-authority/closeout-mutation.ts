@@ -4,8 +4,9 @@ import type { EncryptedFinancialAuthority } from "./authority"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { resolvedBudget } from "@/lib/domain/financial/budgets"
-import { getNextMonthKey } from "@/lib/date-filters"
+
 import { closeoutTotalsCents, encryptedCloseout } from "./derived"
+import { addMonths } from "@/lib/month-labels"
 
 export type CloseoutPayload = {
   notes?: string | null
@@ -47,7 +48,7 @@ export async function commitEncryptedCloseout(
   // A rollover adds to the next month's budget, so it has to name that month and a category.
   for (const allocation of payload.allocations ?? []) {
     if (allocation.allocation_type !== "rollover") continue
-    if (allocation.target_month !== getNextMonthKey(month)) throw new FinancialDomainError("VALIDATION_FAILED", "A rollover goes to the next month", [{ field: "target_month", message: "A rollover goes to the next month" }])
+    if (allocation.target_month !== addMonths(month, 1)) throw new FinancialDomainError("VALIDATION_FAILED", "A rollover goes to the next month", [{ field: "target_month", message: "A rollover goes to the next month" }])
     if (!["needs", "wants", "savings"].includes(String(allocation.category ?? ""))) throw new FinancialDomainError("VALIDATION_FAILED", "Choose the budget the rollover adds to", [{ field: "category", message: "Choose the budget the rollover adds to" }])
   }
   const priorCloseouts = authority.store.values().filter((record) =>

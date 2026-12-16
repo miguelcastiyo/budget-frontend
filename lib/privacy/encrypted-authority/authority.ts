@@ -8,7 +8,6 @@ import { EncryptedRecordStore, type DecryptedFinancialRecord } from "./record-st
 import { rehydrateFinancialState, type RehydratedFinancialState } from "./rehydrate"
 import type { SourceMutationDiff } from "../../domain/financial/transaction-fund-diff"
 import { serializeEncryptedRecord, typedRecordFromPayload } from "../encrypted-records/adapters"
-import { auditEncryptedRecordPayloads, emptyCompatibilityAuditReport, mergeCompatibilityAuditReports, type CompatibilityAuditReport } from "../encrypted-records/compatibility-audit"
 
 export interface BatchCommitOptions { expectedRevisionOverrides?: Record<string, number> }
 export interface PreparedSourceBatch { readonly body: string }
@@ -18,7 +17,6 @@ type PendingScope = "capture" | "finalize" | "undo" | "discard" | "restore"
 
 export class EncryptedFinancialAuthority {
   readonly store = new EncryptedRecordStore()
-  private compatibilityReport: CompatibilityAuditReport = emptyCompatibilityAuditReport()
   private state: RehydratedFinancialState | null = null
   private readonly listeners = new Set<() => void>()
   private stateVersion = 0
@@ -32,7 +30,6 @@ export class EncryptedFinancialAuthority {
   constructor(private readonly api: Pick<ApiClientCore, "request">, private readonly runtimeKey: CryptoKey, private readonly vaultId: string) {}
 
   getState(): RehydratedFinancialState { if (!this.state) throw new Error("ENCRYPTED_AUTHORITY_NOT_BOOTSTRAPPED"); return this.state }
-  getCompatibilityAudit(): CompatibilityAuditReport { return this.compatibilityReport }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   getVersion = () => this.stateVersion
   private publish(state: RehydratedFinancialState) {
@@ -44,7 +41,6 @@ export class EncryptedFinancialAuthority {
   async bootstrap(): Promise<RehydratedFinancialState> {
     const version = this.stateVersion
     const staged = new EncryptedRecordStore()
-    let report = emptyCompatibilityAuditReport()
     let cursor = "0"
     let more = true
     while (more) {
@@ -57,7 +53,6 @@ export class EncryptedFinancialAuthority {
           if (error instanceof EncryptedRecordClientError) throw new Error(`${error.code}:${envelope.record_id}`, { cause: error })
           throw error
         }
-        report = mergeCompatibilityAuditReports(report, auditEncryptedRecordPayloads([value]))
         staged.replace(typedRecordFromPayload(envelope, value))
       }
       cursor = batch.next_cursor; staged.setCursor(cursor); more = batch.has_more
@@ -67,7 +62,6 @@ export class EncryptedFinancialAuthority {
     this.store.clear()
     for (const record of staged.values()) this.store.replace(record)
     this.store.setCursor(staged.getCursor())
-    this.compatibilityReport = report
     this.publish(state)
     return state
   }
@@ -92,11 +86,6 @@ export class EncryptedFinancialAuthority {
     const encrypted = await encryptRecord(this.runtimeKey, this.vaultId, payload, current.envelope.record_revision + 1, recordId)
     const envelope = await this.api.request<EncryptedRecordEnvelope>(`/me/encrypted-records/${encodeURIComponent(recordId)}`, { method: "PUT", body: JSON.stringify({ envelope: encrypted.envelope, expected_revision: current.envelope.record_revision, idempotency_key: encrypted.idempotencyKey }) })
     this.store.replace({ ...current, envelope, data }); this.publish(rehydrateFinancialState(this.store.values())); return this.getState()
-  }
-
-  async updateSource(recordId: string, data: Record<string, unknown>) {
-    await this.update(recordId, data)
-    return this.store.get(recordId) ?? (() => { throw new Error("ENCRYPTED_AUTHORITY_STATE_INVALID") })()
   }
 
   async remove(recordId: string) {

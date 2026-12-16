@@ -32,11 +32,11 @@ import {
   removeFilterChip,
   searchLine,
   searchesAllTime,
-  shortMonthName,
   whenLabel,
   type ActivityFilters,
   type SearchScope,
 } from "@/lib/domain/financial/activity"
+import { monthInYear } from "@/lib/month-labels"
 import type { Card, Category, Context, MonthOverviewResponse, RecurringExpense, RecurringExpensesResponse, Tag, Transaction, TransactionSummary, TransactionsPage as TransactionsPageResult } from "@/lib/domain/financial/app-types"
 import { ReviewEntryRow } from "./_components/review-entry-row"
 import { ActivityList } from "./_components/activity-list"
@@ -459,7 +459,7 @@ export default function TransactionsPage() {
 
   const context = monthContext?.month === month ? monthContext : null
   const isCurrentMonth = month === currentMonth
-  const monthWord = shortMonthName(month, today)
+  const monthWord = monthInYear(month, today)
   const showMonthStepper = filters.when === "month" && !allTime
   const remaining = Math.max(totalItems - transactions.length, 0)
   const recurringRule = selectedTransaction?.recurring_expense_id

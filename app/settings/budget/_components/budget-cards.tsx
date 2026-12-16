@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button"
 import { StatusPill } from "@/app/settings/_components/settings-row"
 import type { BudgetSettingsResolvedResponse } from "@/lib/domain/financial/app-types"
 import type { ChangeRow } from "@/lib/domain/financial/budget-plan"
-import { formatMonthLabel } from "@/lib/date-filters"
+
 import { formatCurrency } from "@/lib/formatters"
 import { Amount } from "@/components/privacy/amount"
+import { monthAndYear } from "@/lib/month-labels"
 
 export function RolloverCard({ rolloverIn }: { rolloverIn: NonNullable<BudgetSettingsResolvedResponse["rollover_in"]> }) {
   const parts = (["needs", "wants", "savings"] as const)
@@ -15,7 +16,7 @@ export function RolloverCard({ rolloverIn }: { rolloverIn: NonNullable<BudgetSet
   return (
     <section role="note" aria-label="Rolled over" className="rounded-2xl border border-border/70 bg-card px-4 py-3.5">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[15px] font-semibold">Rolled over from {formatMonthLabel(rolloverIn.from_month) ?? rolloverIn.from_month}</p>
+        <p className="text-[15px] font-semibold">Rolled over from {monthAndYear(rolloverIn.from_month)}</p>
         <p className="text-[15px] font-semibold tabular-nums">+<Amount>{formatCurrency(Number(rolloverIn.total))}</Amount></p>
       </div>
       <p className="mt-1 text-[13px] leading-[18px] text-muted-foreground">

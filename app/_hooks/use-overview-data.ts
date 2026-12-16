@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ApiError } from "@/lib/api/client"
 import type { FundListItem, MonthCloseoutResponse, MonthOverviewResponse, RecurringExpense, RecurringExpensesResponse, Transaction } from "@/lib/domain/financial/app-types"
-import { getCurrentMonthKey, getPreviousMonthKey } from "@/lib/date-filters"
+import { getCurrentMonthKey } from "@/lib/date-filters"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
+import { addMonths } from "@/lib/month-labels"
 
 export interface OverviewData {
   overview: MonthOverviewResponse | null
@@ -54,7 +55,7 @@ export function useOverviewData(month: string): OverviewData {
       const [overviewResult, closeoutResult, previousResult, fundsResult, recurringResult] = await Promise.allSettled([
         overviewRequest,
         authority.getMonthCloseout(month),
-        isCurrentMonth ? authority.getMonthCloseout(getPreviousMonthKey(month)) : Promise.resolve(null),
+        isCurrentMonth ? authority.getMonthCloseout(addMonths(month, -1)) : Promise.resolve(null),
         authority.getFunds({ status: "active" }),
         // After this month's materialization, so its logged charges count.
         overviewRequest.then(() => authority.getRecurringExpenses(getCurrentMonthKey()) as Promise<RecurringExpensesResponse>),

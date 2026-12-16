@@ -6,11 +6,12 @@ import Link from "next/link"
 import { withFrom } from "@/lib/navigation/origin"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { formatMonthValue } from "@/lib/date-filters"
+
 import { Amount } from "@/components/privacy/amount"
 import { formatCurrencyCents, formatSavingsCurrency } from "@/lib/formatters"
 import type { SetupTask } from "@/lib/api/types"
 import type { TodoItem } from "../_lib/overview-view"
+import { monthName } from "@/lib/month-labels"
 
 interface TodoCardProps {
   items: TodoItem[]
@@ -39,7 +40,7 @@ export function TodoCard({ items, isRetrying, onOpenMonth, onRetryRecurring, onS
               <button type="button" className={ROW} onClick={() => onOpenMonth(item.month)}>
                 <Row
                   icon={CalendarCheck}
-                  title={`Close ${formatMonthValue(item.month, { month: "long" }) ?? item.month}`}
+                  title={`Close ${monthName(item.month)}`}
                   detail={previousDetail(item)}
                   chevron
                 />
