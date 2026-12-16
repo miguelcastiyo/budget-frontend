@@ -1,7 +1,7 @@
 import { pendingMonthSummary, isClosedCloseout } from "./pending-summary"
 import { getAllocationTypeLabel } from "@/lib/month-closeout"
 import { formatCurrencyCents } from "@/lib/formatters"
-import type { CommitmentsResponse, InsightsMetricsResponse, InsightsTagDetailResponse, MonthCloseoutAllocationType } from "@/lib/domain/financial/app-types"
+import type { CommitmentsResponse, InsightsMetricsResponse, InsightsTagDetailResponse, MonthCloseoutAllocationType, MonthCloseoutResponse, MonthCloseoutResultType, MonthCloseoutStatus, MonthOverviewResponse, RecurringExpensesResponse, SavingsPlanFundPace, SavingsPlanResponse } from "@/lib/domain/financial/app-types"
 import { monthOverview } from "@/lib/domain/financial/overview"
 import { resolvedAmounts, resolvedBudget } from "@/lib/domain/financial/budgets"
 import { addMonths, insightsReview, USUAL_MONTHS } from "@/lib/domain/financial/insights-review"
@@ -36,37 +36,22 @@ function monthsBetween(from: string, to: string): string[] {
   return result
 }
 
-function encryptedSavingsOverview(state: RehydratedFinancialState, month: string, savingsBudgetCents: number): any {
-  const { funds, entries } = fundState(state)
-  const monthTransactions = state.transactions.filter((item) => !item.isDeleted && item.date.startsWith(month) && item.category === "savings")
-  const savedAmountCents = monthTransactions.reduce((sum, item) => sum + item.amountCents, 0)
-  const transactionIds = monthTransactions.map((item) => item.id)
-  const transactionDirectedCents = entries.filter((entry) => entry.sourceType === "transaction" && entry.direction === "in" && entry.sourceTransactionId != null && transactionIds.some((id) => sameReferenceId(id, entry.sourceTransactionId!))).reduce((sum, entry) => sum + entry.amountCents, 0)
-  const rawPlan = state.savingsPlans.find((item) => String(item.month ?? item.effective_month ?? "").slice(0, 7) === month)
-  const allocations = state.savingsPlans.filter((item) => String(item.month ?? "").slice(0, 7) === month && item.fund_id != null).map((item) => ({ fundId: String(item.fund_id), month, plannedAmountCents: item.planned_amount_cents == null ? cents(item.planned_amount) : Number(item.planned_amount_cents) }))
-  const plan: SavingsPlan = { id: String(rawPlan?.id ?? `plan:${month}`), month, savingsBudgetCents, allocations, status: String(rawPlan?.status ?? "active") as SavingsPlan["status"] }
-  const summary = planSummary(plan, funds, entries)
-  const plannedCents = cents(summary.planned)
-  const unassignedCents = Math.max(savingsBudgetCents - plannedCents, 0)
-  return { has_budget: savingsBudgetCents > 0, has_plan: allocations.length > 0, budget_amount: formatMoneyCents(savingsBudgetCents), saved_amount: formatMoneyCents(savedAmountCents), remaining_to_save: formatMoneyCents(Math.max(savingsBudgetCents - savedAmountCents, 0)), over_saved_amount: formatMoneyCents(Math.max(savedAmountCents - savingsBudgetCents, 0)), planned_to_funds: summary.planned, unassigned_budget: formatMoneyCents(unassignedCents), transaction_directed_to_funds: formatMoneyCents(transactionDirectedCents), saved_outside_funds: formatMoneyCents(Math.max(savedAmountCents - transactionDirectedCents, 0)), is_overallocated: false, overallocation_amount: "0.00", needs_attention: false }
-}
-
-export function encryptedMonthOverview(state: RehydratedFinancialState, month: string, currentDate = getLocalDateKey()): any {
+export function encryptedMonthOverview(state: RehydratedFinancialState, month: string, currentDate = getLocalDateKey()): MonthOverviewResponse {
   const rules = resolveRules(state.recurringRules.map((raw) => recurringRuleFromRaw(raw, month)), month)
   const projectedRecurring = rules.map((rule) => generatedTransaction(rule, { id: `${rule.id}:${month}`, recurringExpenseId: rule.id, occurrenceMonth: `${month}-01`, dueDate: dueDate(rule, month), transactionId: `projected:${rule.id}:${month}` } as RecurringOccurrence))
   const rollover = rolloverInCents(state, month)
-  const result: any = monthOverview({ transactions: state.transactions, budgets: state.budgets, occurrences: state.recurringOccurrences as any, projectedRecurring, month, currentDate, rollovers: rollover.cents })
+  const result = monthOverview({ transactions: state.transactions, budgets: state.budgets, projectedRecurring, month, currentDate, rollovers: rollover.cents })
   const budgetAmounts = result.budget?.allocations ?? { needs: "0.00", wants: "0.00", savings: "0.00" }
-  const categories = result.categories.map((item: any) => {
-    const budget = budgetAmounts[item.category as keyof typeof budgetAmounts] ?? "0.00"
+  const categories = result.categories.map((item) => {
+    const budget = budgetAmounts[item.category]
     const spent = cents(item.total), target = cents(budget)
-    const rolloverCents = rollover.cents[item.category as keyof CategoryCents] ?? 0
-    return { category: item.category, budget_amount: budget, rollover_amount: formatMoneyCents(rolloverCents), rollover_from_month: rolloverCents > 0 ? rollover.fromMonth : null, actual_spend: item.total, remaining_amount: formatMoneyCents(target - spent), percent_used: percent(spent, target), status: spent > target ? "over" : target > 0 && spent * 100 >= target * 80 ? "near" : "under" }
+    const rolloverCents = rollover.cents[item.category] ?? 0
+    return { category: item.category, budget_amount: budget, rollover_amount: formatMoneyCents(rolloverCents), rollover_from_month: rolloverCents > 0 ? rollover.fromMonth : null, actual_spend: item.total, remaining_amount: formatMoneyCents(target - spent), percent_used: percent(spent, target), status: spent > target ? "over" as const : target > 0 && spent * 100 >= target * 80 ? "near" as const : "under" as const }
   })
   const totalSpend = cents(result.summary.totalSpent)
   // Money rolled in from last month adds to what the month can spend.
-  const totalBudget = cents(result.budget?.settings?.monthlyIncomeCents) + (result.budget?.settings ? rollover.totalCents : 0)
-  const hasBudget = Boolean(result.budget?.settings)
+  const totalBudget = cents(result.budget?.settings.monthlyIncomeCents) + (result.budget ? rollover.totalCents : 0)
+  const hasBudget = result.budget !== null
   const leftThisMonth = hasBudget ? formatMoneyCents(totalBudget - totalSpend) : null
   const [year, monthNumber] = month.split("-").map(Number)
   const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
@@ -75,9 +60,16 @@ export function encryptedMonthOverview(state: RehydratedFinancialState, month: s
   // Days remaining counts today on the current month: what is left can still be spent today.
   const daysRemaining = result.monthProgress === "current" ? daysInMonth - day + 1 : daysInMonth - elapsed
   const dailyAvailable = result.monthProgress === "current" && hasBudget ? dailyAllowanceCents(totalBudget - totalSpend, daysRemaining) : null
-  const progress = { status: result.monthProgress === "upcoming" ? "future" : result.monthProgress, days_in_month: daysInMonth, day_of_month: result.monthProgress === "current" ? day : 0, days_elapsed: elapsed, days_remaining: daysRemaining, percent_elapsed: percent(elapsed, daysInMonth), daily_available_remaining: dailyAvailable == null ? null : formatMoneyCents(dailyAvailable), projected_month_end_spend: null }
+  const progress = { status: result.monthProgress === "upcoming" ? "future" as const : result.monthProgress, days_in_month: daysInMonth, day_of_month: result.monthProgress === "current" ? day : 0, days_elapsed: elapsed, days_remaining: daysRemaining, percent_elapsed: percent(elapsed, daysInMonth), daily_available_remaining: dailyAvailable == null ? null : formatMoneyCents(dailyAvailable), projected_month_end_spend: null }
   const budgetView = { has_budget: hasBudget, monthly_income: hasBudget ? formatMoneyCents(totalBudget) : null, resolved_effective_month: result.budget?.resolvedEffectiveMonth ?? null, is_exact_match: result.budget?.isExactMatch ?? false }
-  return { month, budget: budgetView, fund_paid: { total: formatMoneyCents(result.fundPaid.cents), count: result.fundPaid.count }, summary: { total_spent: result.summary.totalSpent, percent_spent: hasBudget ? percent(totalSpend, totalBudget) : null, total_spend: result.summary.totalSpent, transaction_count: result.summary.count, average_transaction: result.summary.avgTransaction, left_this_month: leftThisMonth, total_budget: hasBudget ? formatMoneyCents(totalBudget) : null, monthly_income: formatMoneyCents(totalBudget) }, month_progress: progress, categories, tags: result.tags.map((item: any) => { const spend = item.total; const percentOfSpend = percent(cents(spend), totalSpend); return { tag_id: item.tagId, tag_name: state.tags.find((tag) => sameReferenceId(tag.id, String(item.tagId)))?.name ?? "", icon_key: state.tags.find((tag) => sameReferenceId(tag.id, String(item.tagId)))?.iconKey ?? null, spend, percent_of_total_spend: percentOfSpend, percent_of_monthly_spend: percentOfSpend } }), recurring: { generated_total: result.recurring.generatedTotal, count: result.recurring.count }, savings_plan: encryptedSavingsOverview(state, month, cents(result.budget?.allocations?.savings ?? 0)), status_cards: categories, recent_transactions: result.recentTransactions.map((item: any) => { const tag = state.tags.find((candidate) => sameReferenceId(candidate.id, String(item.tagId ?? ""))); const context = state.contexts.find((candidate) => sameReferenceId(candidate.id, String(item.contextId ?? ""))); const card = state.cards.find((candidate) => sameReferenceId(candidate.id, String(item.cardId ?? ""))); return { id: item.id, date: item.date, expense: item.expense, amount: formatMoneyCents(item.amountCents), category: item.category, is_split: item.isSplit, notes: item.notes, source: item.source === "import" ? "import" : item.source === "recurring" ? "recurring" : "manual", recurring_expense_id: item.recurringExpenseId, tag: { id: item.tagId ?? "", name: tag?.name ?? "", icon_key: tag?.iconKey ?? null }, context: item.contextId == null ? null : { id: String(item.contextId), name: context?.name ?? "", icon_key: context?.iconKey ?? null }, card: item.cardId == null ? null : { id: String(item.cardId), name: card?.name ?? "", is_favorite: card?.isFavorite ?? false }, created_at: "", updated_at: "", split: splitView(item) } }), }
+  return {
+    month,
+    budget: budgetView,
+    summary: { total_spent: result.summary.totalSpent, total_budget: hasBudget ? formatMoneyCents(totalBudget) : null, left_this_month: leftThisMonth, percent_spent: hasBudget ? percent(totalSpend, totalBudget) : null },
+    month_progress: progress,
+    categories,
+    recent_transactions: result.recentTransactions.map((item) => { const tag = state.tags.find((candidate) => sameReferenceId(candidate.id, String(item.tagId ?? ""))); const context = state.contexts.find((candidate) => sameReferenceId(candidate.id, String(item.contextId ?? ""))); const card = state.cards.find((candidate) => sameReferenceId(candidate.id, String(item.cardId ?? ""))); return { id: item.id, date: item.date, expense: item.expense, amount: formatMoneyCents(item.amountCents), category: item.category, is_split: item.isSplit, notes: item.notes, source: item.source === "import" ? "import" : item.source === "recurring" ? "recurring" : "manual", recurring_expense_id: item.recurringExpenseId, tag: { id: item.tagId ?? "", name: tag?.name ?? "", icon_key: tag?.iconKey ?? null }, context: item.contextId == null ? null : { id: String(item.contextId), name: context?.name ?? "", icon_key: context?.iconKey ?? null }, card: item.cardId == null ? null : { id: String(item.cardId), name: card?.name ?? "", is_favorite: card?.isFavorite ?? false }, created_at: "", updated_at: "", split: splitView(item) } }),
+  }
 }
 
 // Projected recurring bills for each month from first to last (YYYY-MM).
@@ -189,7 +181,7 @@ function keptMonth(state: RehydratedFinancialState, month: string, incomeCents: 
     ...allocations.map((item) => {
       const fund = item.fund_id == null ? undefined : funds.find((candidate) => sameReferenceId(candidate.id, String(item.fund_id)))
       const label = item.label == null ? "" : String(item.label).trim()
-      return { name: fund?.name || label || getAllocationTypeLabel(String(item.allocation_type ?? "fund") as MonthCloseoutAllocationType), amount: formatMoneyCents(item.amount_cents == null ? cents(item.amount) : Number(item.amount_cents)) }
+      return { name: fund?.name || label || getAllocationTypeLabel(allocationType(item.allocation_type)), amount: formatMoneyCents(item.amount_cents == null ? cents(item.amount) : Number(item.amount_cents)) }
     }),
   ]
   return { month, income: formatMoneyCents(incomeCents), spend: formatMoneyCents(spentCents), kept: formatMoneyCents(incomeCents - spentCents), closed, destinations }
@@ -252,63 +244,22 @@ export function encryptedCommitments(state: RehydratedFinancialState, today = ge
   }
 }
 
-export function encryptedRecurring(state: RehydratedFinancialState, month: string): any {
+export function encryptedRecurring(state: RehydratedFinancialState, month: string): RecurringExpensesResponse {
   const rules = state.recurringRules.map((raw) => recurringRuleFromRaw(raw, month))
   const resolved = new Set(resolveRules(rules, month).map((rule) => rule.id))
   const items = recurringTimeline(rules).map((rule) => { const raw = state.recurringRules.find((candidate) => String(candidate.id ?? candidate.source_id ?? "") === rule.id); const tagId = String(raw?.tag_id ?? raw?.tagId ?? ""); const cardId = String(raw?.card_id ?? raw?.cardId ?? ""); const tag = state.tags.find((candidate) => sameReferenceId(candidate.id, tagId)); const card = state.cards.find((candidate) => sameReferenceId(candidate.id, cardId)); return { id: rule.id, series_id: rule.seriesId, expense: rule.expense, amount: formatMoneyCents(rule.amountCents), category: rule.category, billing_type: rule.billingType, billing_day: rule.billingDay, projected_date_for_month: dueDate(rule, month), starts_month: rule.startsMonth, ends_month: rule.endsMonth, is_active: rule.isActive, generated_for_month: state.recurringOccurrences.some((occurrence) => sameReferenceId(String(occurrence.recurring_expense_id ?? ""), rule.id) && String(occurrence.occurrence_month ?? "").startsWith(month)), created_at: String(raw?.created_at ?? ""), updated_at: String(raw?.updated_at ?? ""), tag: { id: tagId, name: tag?.name ?? "", icon_key: tag?.iconKey ?? null }, card: card ? { id: card.id, name: card.name, is_favorite: card.isFavorite } : null, split: rule.splitTotalCents ? { total: formatMoneyCents(rule.splitTotalCents), settle: rule.splitSettle ?? "owed", paid_back_each_month: rule.splitPaidBackEachMonth === true } : null } })
   const committedItems = items.filter((item) => resolved.has(item.id))
   const committedCents = committedItems.reduce((sum, item) => sum + cents(item.amount), 0)
-  const generatedItems = committedItems.filter((item) => item.generated_for_month)
-  const generatedCents = generatedItems.reduce((sum, item) => sum + cents(item.amount), 0)
-  const generatedCount = generatedItems.length
-  const upcomingCount = Math.max(committedItems.length - generatedCount, 0)
   const ruleIds = items.map((item) => item.id)
   const charges = state.transactions
     .filter((item) => !item.isDeleted && item.source === "recurring" && item.recurringExpenseId != null && ruleIds.some((id) => sameReferenceId(id, String(item.recurringExpenseId))))
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdSequence - a.createdSequence)
     .map((item) => ({ recurring_expense_id: String(item.recurringExpenseId), transaction_id: item.id, date: item.date, amount: formatMoneyCents(item.amountCents) }))
   const income = budgetFor(state, month)?.incomeCents ?? null
-  return { month, items, charges, income: income == null ? null : formatMoneyCents(income), committed_total: formatMoneyCents(committedCents), generated_total: formatMoneyCents(generatedCents), upcoming_total: formatMoneyCents(committedCents - generatedCents), items_count: items.length, generated_count: generatedCount, upcoming_count: upcomingCount, logged_count: generatedCount }
+  return { month, items, charges, income: income == null ? null : formatMoneyCents(income), committed_total: formatMoneyCents(committedCents), items_count: items.length }
 }
 
-export function encryptedFundCloseoutSummary(state: RehydratedFinancialState, year: number): any {
-  const { funds, entries } = fundState(state)
-  const yearPrefix = `${year}-`
-  const closeouts = state.closeouts.filter((item) => !item.is_deleted && String(item.month ?? "").startsWith(yearPrefix) && String(item.status ?? "") === "closed")
-  const allocations = state.closeoutAllocations.filter((item) => !item.is_deleted && String(item.month ?? item.closeout_month ?? "").startsWith(yearPrefix) && String(item.allocation_type ?? "fund") === "fund")
-  const fundById = new Map(funds.map((fund) => [fund.id, fund]))
-  const fundCloseoutEntries = entries.filter((entry) => entry.sourceType === "month_closeout" && entry.direction === "in" && entry.entryDate.startsWith(yearPrefix))
-  const totalCloseoutContributed = fundCloseoutEntries.reduce((sum, entry) => sum + entry.amountCents, 0)
-  const fundTotals = new Map<string, { amountCents: number; count: number }>()
-  for (const entry of fundCloseoutEntries) {
-    const current = fundTotals.get(entry.fundId) ?? { amountCents: 0, count: 0 }
-    current.amountCents += entry.amountCents
-    current.count += 1
-    fundTotals.set(entry.fundId, current)
-  }
-  const months = closeouts
-    .filter((closeout) => String(closeout.result_type ?? "") === "surplus")
-    .map((closeout) => {
-      const closeoutId = String(closeout.id ?? "")
-      const monthKey = String(closeout.month ?? "").slice(0, 7)
-      const monthAllocations = allocations.filter((allocation) => String(allocation.month ?? allocation.closeout_month ?? "").slice(0, 7) === monthKey && (allocation.closeout_id == null || sameReferenceId(String(allocation.closeout_id), closeoutId)))
-      const allocatedCents = monthAllocations.reduce((sum, allocation) => sum + cents(allocation.amount_cents ?? allocation.amount ?? 0), 0)
-      const surplusCents = cents(closeout.surplus_amount_cents ?? closeout.surplus_amount ?? 0)
-      return { month: String(closeout.month ?? "").slice(0, 7), result_type: String(closeout.result_type), surplus_amount: formatMoneyCents(surplusCents), allocated_to_funds: formatMoneyCents(allocatedCents), unassigned_amount: formatMoneyCents(Math.max(surplusCents - allocatedCents, 0)), fund_allocations: monthAllocations.map((allocation) => { const fundId = String(allocation.fund_id ?? ""); return { fund_id: fundId, fund_name: fundById.get(fundId)?.name ?? "", amount: formatMoneyCents(cents(allocation.amount_cents ?? allocation.amount ?? 0)) } }) }
-    })
-  const fundRows = [...fundTotals.entries()]
-    .sort((left, right) => right[1].amountCents - left[1].amountCents || (fundById.get(left[0])?.name ?? "").localeCompare(fundById.get(right[0])?.name ?? ""))
-    .map(([fundId, total]) => {
-      const fund = fundById.get(fundId)
-      if (!fund) return null
-      const balanceCents = ledgerBalance(entries, fundId)
-      return { fund: { id: fund.id, name: fund.name, fund_type: fund.fundType, goal_amount: fund.goalAmountCents == null ? null : formatMoneyCents(fund.goalAmountCents), current_balance: formatMoneyCents(balanceCents), percent_funded: fund.goalAmountCents == null || fund.goalAmountCents === 0 ? null : formatMoneyCents(Math.round((balanceCents * 10000) / fund.goalAmountCents)) }, closeout_contributed: formatMoneyCents(total.amountCents), closeout_count: total.count }
-    }).filter(Boolean)
-  const unassignedCloseoutTotal = months.reduce((sum, month) => sum + cents(month.unassigned_amount), 0)
-  return { year, total_closeout_contributed: formatMoneyCents(totalCloseoutContributed), funds: fundRows, unassigned_closeout_total: formatMoneyCents(unassignedCloseoutTotal), months }
-}
-
-export function encryptedSavingsPlan(state: RehydratedFinancialState, month: string): any {
+export function encryptedSavingsPlan(state: RehydratedFinancialState, month: string): SavingsPlanResponse {
   const { funds, entries } = fundState(state)
   const monthBudget = monthBudgetCents(state, month)
   const budgetResolution = monthBudget?.resolution ?? null
@@ -348,7 +299,7 @@ export function encryptedSavingsPlan(state: RehydratedFinancialState, month: str
     const balance = ledgerBalance(entries, fund.id)
     const basis = balance - transaction
     const shortfall = goal == null ? null : Math.max(goal - basis, 0)
-    let pace: any = { status: "unavailable", planning_basis_balance: null, goal_shortfall: null, months_remaining: null, recommended_amount: null }
+    let pace: SavingsPlanFundPace = { status: "unavailable", planning_basis_balance: null, goal_shortfall: null, months_remaining: null, recommended_amount: null }
     if (fund.status !== "active") pace = { status: "unavailable", planning_basis_balance: null, goal_shortfall: null, months_remaining: null, recommended_amount: null }
     else if (goal == null) pace = { status: "no_goal", planning_basis_balance: null, goal_shortfall: null, months_remaining: null, recommended_amount: null }
     // Saved to its goal and used: it needs nothing more.
@@ -364,8 +315,8 @@ export function encryptedSavingsPlan(state: RehydratedFinancialState, month: str
   })
   const transactionDirectedCents = [...transactionContributions.values()].reduce((sum, value) => sum + value, 0)
   const closeoutDirectedCents = [...closeoutContributions.values()].reduce((sum, value) => sum + value, 0)
-  const goalPacing = savingsBudgetCents == null ? { status: "unavailable", recommended_total: null, gap_to_savings_budget: null, headroom_vs_savings_budget: null } : month !== getCurrentMonthKey() ? { status: "historical", recommended_total: null, gap_to_savings_budget: null, headroom_vs_savings_budget: null } : (() => { const recommended = fundRows.reduce((sum, item) => sum + cents(item.pace.recommended_amount), 0); return { status: "available", recommended_total: formatMoneyCents(recommended), gap_to_savings_budget: formatMoneyCents(Math.max(recommended - savingsBudgetCents, 0)), headroom_vs_savings_budget: formatMoneyCents(Math.max(savingsBudgetCents - recommended, 0)) } })()
-  return { month, status: savingsBudgetCents == null ? "missing_budget" : closeout?.status === "closed" ? "closed" : "active", is_editable: savingsBudgetCents != null && closeout?.status !== "closed", has_plan: allocations.length > 0, budget: { has_budget: savingsBudgetCents != null, resolved_effective_month: budgetResolution?.resolvedEffectiveMonth ?? null, savings_budget: savingsBudgetCents == null ? null : formatMoneyCents(savingsBudgetCents) }, summary: { saved_amount: formatMoneyCents(savedAmountCents), remaining_to_save: formatMoneyCents(savingsBudgetCents == null ? 0 : Math.max(savingsBudgetCents - savedAmountCents, 0)), over_saved_amount: formatMoneyCents(savingsBudgetCents == null ? 0 : Math.max(savedAmountCents - savingsBudgetCents, 0)), planned_to_funds: summary.planned, unassigned_budget: formatMoneyCents(savingsBudgetCents == null ? 0 : Math.max(savingsBudgetCents - plannedCents, 0)), transaction_directed_to_funds: formatMoneyCents(transactionDirectedCents), saved_outside_funds: formatMoneyCents(Math.max(savedAmountCents - transactionDirectedCents, 0)), closeout_directed_to_funds: formatMoneyCents(closeoutDirectedCents), is_overallocated: savingsBudgetCents != null && plannedCents > savingsBudgetCents, overallocation_amount: formatMoneyCents(savingsBudgetCents == null ? 0 : Math.max(plannedCents - savingsBudgetCents, 0)) }, funds: fundRows, goal_pacing: goalPacing }
+  const goalPacing = savingsBudgetCents == null ? { status: "unavailable" as const, recommended_total: null, gap_to_savings_budget: null, headroom_vs_savings_budget: null } : month !== getCurrentMonthKey() ? { status: "historical" as const, recommended_total: null, gap_to_savings_budget: null, headroom_vs_savings_budget: null } : (() => { const recommended = fundRows.reduce((sum, item) => sum + cents(item.pace.recommended_amount), 0); return { status: "available" as const, recommended_total: formatMoneyCents(recommended), gap_to_savings_budget: formatMoneyCents(Math.max(recommended - savingsBudgetCents, 0)), headroom_vs_savings_budget: formatMoneyCents(Math.max(savingsBudgetCents - recommended, 0)) } })()
+  return { month, status: savingsBudgetCents == null ? "missing_budget" as const : closeout?.status === "closed" ? "closed" as const : "active" as const, is_editable: savingsBudgetCents != null && closeout?.status !== "closed", has_plan: allocations.length > 0, budget: { has_budget: savingsBudgetCents != null, resolved_effective_month: budgetResolution?.resolvedEffectiveMonth ?? null, savings_budget: savingsBudgetCents == null ? null : formatMoneyCents(savingsBudgetCents) }, summary: { saved_amount: formatMoneyCents(savedAmountCents), remaining_to_save: formatMoneyCents(savingsBudgetCents == null ? 0 : Math.max(savingsBudgetCents - savedAmountCents, 0)), over_saved_amount: formatMoneyCents(savingsBudgetCents == null ? 0 : Math.max(savedAmountCents - savingsBudgetCents, 0)), planned_to_funds: summary.planned, unassigned_budget: formatMoneyCents(savingsBudgetCents == null ? 0 : Math.max(savingsBudgetCents - plannedCents, 0)), transaction_directed_to_funds: formatMoneyCents(transactionDirectedCents), saved_outside_funds: formatMoneyCents(Math.max(savedAmountCents - transactionDirectedCents, 0)), closeout_directed_to_funds: formatMoneyCents(closeoutDirectedCents), is_overallocated: savingsBudgetCents != null && plannedCents > savingsBudgetCents, overallocation_amount: formatMoneyCents(savingsBudgetCents == null ? 0 : Math.max(plannedCents - savingsBudgetCents, 0)) }, funds: fundRows, goal_pacing: goalPacing }
 }
 
 /** A month's planned and actual totals by category, in cents: what a closeout snapshots and later compares. */
@@ -408,21 +359,25 @@ export function closeoutStaleReasons(saved: Record<string, unknown>, live: Close
 const sum = (side: CategoryCents) => side.needs + side.wants + side.savings
 const describeResult = (resultCents: number) => resultCents === 0 ? "on plan" : `${formatCurrencyCents(Math.abs(resultCents))} ${resultCents > 0 ? "under plan" : "over plan"}`
 
-export function encryptedCloseout(state: RehydratedFinancialState, month: string): any {
+const ALLOCATION_TYPES: readonly MonthCloseoutAllocationType[] = ["fund", "savings", "investment", "debt", "rollover", "buffer", "covered_by_buffer", "ignored", "other"]
+const allocationType = (value: unknown): MonthCloseoutAllocationType => ALLOCATION_TYPES.find((type) => type === value) ?? "fund"
+const isResultType = (value: unknown): value is MonthCloseoutResultType => value === "surplus" || value === "deficit" || value === "balanced"
+
+export function encryptedCloseout(state: RehydratedFinancialState, month: string): MonthCloseoutResponse {
   const pendingCount = pendingMonthSummary(state.pendingTransactions, month).count
   const saved = state.closeouts.find((item) => String(item.month ?? "").slice(0, 7) === month && item.is_deleted !== true && item.deleted_at == null)
   const allocations = state.closeoutAllocations.filter((item) => String(item.month ?? item.closeout_month ?? "") === month && item.is_deleted !== true).map((item) => {
     const fund = item.fund_id == null ? undefined : state.funds.find((candidate) => sameReferenceId(String(candidate.id ?? ""), String(item.fund_id)))
-    return { id: String(item.id ?? ""), fund_id: item.fund_id == null ? null : String(item.fund_id), fund_name: fund?.name == null ? null : String(fund.name), label: item.label == null ? null : String(item.label), amount: formatMoneyCents(item.amount_cents == null ? cents(item.amount) : Number(item.amount_cents)), allocation_type: String(item.allocation_type ?? "fund"), target_month: item.target_month == null ? null : String(item.target_month), category: isBudgetCategory(item.category) ? item.category : null, notes: item.notes == null ? null : String(item.notes) }
+    return { id: String(item.id ?? ""), fund_id: item.fund_id == null ? null : String(item.fund_id), fund_name: fund?.name == null ? null : String(fund.name), label: item.label == null ? null : String(item.label), amount: formatMoneyCents(item.amount_cents == null ? cents(item.amount) : Number(item.amount_cents)), allocation_type: allocationType(item.allocation_type), target_month: item.target_month == null ? null : String(item.target_month), category: isBudgetCategory(item.category) ? item.category : null, notes: item.notes == null ? null : String(item.notes) }
   })
   let budget: ReturnType<typeof resolvedBudget> | null = null
   try { budget = resolvedBudget(state.budgets, month) } catch { budget = null }
-  if (!budget) return { month, status: "missing_budget", is_closeable: false, pending_count: pendingCount, computed: null, closeout: null }
+  if (!budget) return { month, status: "missing_budget" as const, is_closeable: false, pending_count: pendingCount, computed: null, closeout: null }
   const { planned, actual } = closeoutTotalsCents(state, month)!
   const plannedTotal = planned.needs + planned.wants + planned.savings
   const actualTotal = actual.needs + actual.wants + actual.savings
   const difference = plannedTotal - actualTotal
-  const resultType = difference > 0 ? "surplus" : difference < 0 ? "deficit" : "balanced"
+  const resultType: MonthCloseoutResultType = difference > 0 ? "surplus" : difference < 0 ? "deficit" : "balanced"
   const surplus = Math.max(difference, 0)
   const deficit = Math.max(-difference, 0)
   const spendingDifference = planned.needs + planned.wants - actual.needs - actual.wants
@@ -430,8 +385,8 @@ export function encryptedCloseout(state: RehydratedFinancialState, month: string
   const resultAmount = saved?.result_type === "surplus" ? surplus : deficit
   const allocated = allocations.reduce((sum, item) => sum + cents(item.amount), 0)
   const staleReasons = saved && isClosedCloseout(saved) ? closeoutStaleReasons(saved, { planned, actual }) : []
-  const closeout = saved ? { id: String(saved.id ?? ""), month, status: isClosedCloseout(saved) ? "closed" : "reopened", result_type: String(saved.result_type ?? resultType), surplus_amount: formatMoneyCents(saved.surplus_amount_cents == null ? (saved.result_type === "surplus" ? resultAmount : 0) : Number(saved.surplus_amount_cents)), deficit_amount: formatMoneyCents(saved.deficit_amount_cents == null ? (saved.result_type === "deficit" ? resultAmount : 0) : Number(saved.deficit_amount_cents)), allocated_amount: formatMoneyCents(allocated), unallocated_amount: formatMoneyCents(Math.max(resultAmount - allocated, 0)), allocations, is_stale: staleReasons.length > 0, stale_reasons: staleReasons, closed_at: String(saved.closed_at ?? ""), reopened_at: null, notes: saved.notes == null ? null : String(saved.notes) } : null
+  const closeout = saved ? { id: String(saved.id ?? ""), month, status: isClosedCloseout(saved) ? "closed" as const : "reopened" as const, result_type: isResultType(saved.result_type) ? saved.result_type : resultType, surplus_amount: formatMoneyCents(saved.surplus_amount_cents == null ? (saved.result_type === "surplus" ? resultAmount : 0) : Number(saved.surplus_amount_cents)), deficit_amount: formatMoneyCents(saved.deficit_amount_cents == null ? (saved.result_type === "deficit" ? resultAmount : 0) : Number(saved.deficit_amount_cents)), allocated_amount: formatMoneyCents(allocated), unallocated_amount: formatMoneyCents(Math.max(resultAmount - allocated, 0)), allocations, is_stale: staleReasons.length > 0, stale_reasons: staleReasons, closed_at: String(saved.closed_at ?? ""), reopened_at: null, notes: saved.notes == null ? null : String(saved.notes) } : null
   const currentMonth = getCurrentMonthKey()
-  const status = closeout ? (closeout.status === "reopened" ? "reopened" : "closed") : month < currentMonth ? "ready_to_close" : month > currentMonth ? "future" : "open"
+  const status: MonthCloseoutStatus = closeout ? closeout.status : month < currentMonth ? "ready_to_close" : month > currentMonth ? "future" : "open"
   return { month, status, is_closeable: month < currentMonth && pendingCount === 0, pending_count: pendingCount, computed, closeout }
 }

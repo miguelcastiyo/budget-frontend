@@ -1,14 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { LayoutDashboard, Receipt, LineChart, Settings, ListChecks } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { getCurrentMonthKey } from "@/lib/date-filters"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
-import { hasTransactionViewState } from "@/lib/transaction-view-state"
+import { useTransactionsHref } from "@/hooks/use-transactions-href"
 import { activeNavTab } from "@/components/layout/bottom-nav"
 import type { NavTab } from "@/lib/navigation/origin"
 
@@ -25,13 +23,7 @@ export function Header({ activeTab }: { activeTab?: NavTab } = {}) {
   const pathname = usePathname()
   const authority = useFinancialAuthority()
   const reviewEnabled = authority.pendingCaptureEnabled || (authority.isUnlocked && authority.pendingGlobalCount > 0)
-  const [transactionsHref, setTransactionsHref] = useState("/transactions")
-
-  useEffect(() => {
-    setTransactionsHref(hasTransactionViewState(profile?.id ?? "")
-      ? "/transactions?resume=1"
-      : `/transactions?month=${getCurrentMonthKey()}`)
-  }, [profile?.id])
+  const transactionsHref = useTransactionsHref(profile?.id)
 
   return (
     <header className="sticky top-0 z-40 hidden lg:block bg-background/80 backdrop-blur-xl border-b border-border/50">

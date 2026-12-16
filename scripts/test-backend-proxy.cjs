@@ -2,10 +2,9 @@
 // backend (see budget-backend README, "Client IP and proxy trust").
 const fs = require("node:fs")
 const path = require("node:path")
-const ts = require("typescript")
 
 const root = path.resolve(__dirname, "..")
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
+require("./ts-loader.cjs")
 
 const { NextRequest } = require("next/server")
 const { proxy, config } = require("../proxy.ts")

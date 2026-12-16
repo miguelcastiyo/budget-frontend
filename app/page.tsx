@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import { HideAmountsButton } from "@/components/privacy/amount"
@@ -33,13 +33,15 @@ import { monthName } from "@/lib/month-labels"
 
 /** Set by the first-run progress card this page used to show; it still hides the setup steps. */
 const FIRST_MONTH_PROGRESS_DISMISSED_KEY = "budget-first-month-progress-dismissed"
+const noSubscription = () => () => {}
 
 export default function OverviewPage() {
   const router = useRouter()
   const { setupStatus } = useAuth()
   const authority = useFinancialAuthority()
   const [currentMonth, setCurrentMonth] = useState(getCurrentMonthKey())
-  const [setupDismissed, setSetupDismissed] = useState(false)
+  // Set by a dismiss button that no longer exists; still honoured for the people who used it.
+  const setupDismissed = useSyncExternalStore(noSubscription, () => window.localStorage.getItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY) === "1", () => false)
   const [owed, setOwed] = useState<OwedSummary | null>(null)
   const [isCloseoutTrayOpen, setIsCloseoutTrayOpen] = useState(false)
   const [closeoutTrayMode, setCloseoutTrayMode] = useState<MonthCloseoutTrayMode>("close")
@@ -47,10 +49,6 @@ export default function OverviewPage() {
   const { overview, closeout, isLoading, error, reload } = data
   const { openCreate } = useTransactionSheet()
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null)
-
-  useEffect(() => {
-    setSetupDismissed(window.localStorage.getItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY) === "1")
-  }, [])
 
   useTransactionCreated(() => void reload())
 

@@ -1,14 +1,4 @@
-const fs = require("node:fs")
-const Module = require("node:module")
-const path = require("node:path")
-const ts = require("typescript")
-
-const root = path.resolve(__dirname, "..")
-const originalResolve = Module._resolveFilename
-Module._resolveFilename = function (request, parent, isMain, options) {
-  return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options)
-}
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
+require("./ts-loader.cjs")
 
 const { canonicalRecordFamily, parseEncryptedRecordPayload, serializeEncryptedRecord } = require("../lib/privacy/encrypted-records/adapters.ts")
 const assert = (condition, message) => { if (!condition) throw new Error(message) }

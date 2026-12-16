@@ -1,14 +1,7 @@
 // Import & export: reading a CSV, matching its columns, the questions a file raises, the check's words,
 // past imports with Undo, and export ranges. These are the pure rules the Settings > Import & export page shows.
-const fs = require("node:fs")
-const Module = require("node:module")
-const path = require("node:path")
 const assert = require("node:assert/strict")
-const ts = require("typescript")
-const root = path.resolve(__dirname, "..")
-const originalResolve = Module._resolveFilename
-Module._resolveFilename = function (request, parent, isMain, options) { return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
+require("./ts-loader.cjs")
 const flow = require("../app/settings/data/_lib/import-export.ts")
 const { planCsvImport } = require("../lib/domain/financial/csv.ts")
 

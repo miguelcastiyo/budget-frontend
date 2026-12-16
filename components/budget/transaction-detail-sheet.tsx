@@ -7,7 +7,7 @@ import { DialogTitle } from "@/components/ui/dialog"
 import { ResponsiveDialogFrame, ResponsiveDialogHandle, TrayCloseButton } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { formatCurrency, formatCategory, getCategoryColorClass } from "@/lib/formatters"
-import { getTagIcon } from "@/lib/tag-icons"
+import { TagIcon } from "@/components/common/tag-icon"
 import type { Card, Tag, Transaction } from "@/lib/domain/financial/app-types"
 import { ChevronRight, HandCoins, Pencil, PiggyBank, Trash2 } from "lucide-react"
 import { SplitChip, SplitOfLine } from "@/components/budget/split-chip"
@@ -90,7 +90,6 @@ export function TransactionDetailSheet({
 
   if (!transaction) return null
   const confirmingDelete = open && confirmingDeleteId === transaction.id
-  const TagIcon = getTagIcon(transaction.tag.name, transaction.tag.icon_key)
   const isRecurring = Boolean(transaction.recurring_expense_id) || transaction.source === "recurring"
 
   const fundPaid = transaction.fund_paid ?? null
@@ -117,7 +116,7 @@ export function TransactionDetailSheet({
           {/* × on the right, where every tray has it. */}
           <TrayCloseButton disabled={isDeleting} className="absolute -right-2.5 -top-1" />
           <div aria-hidden="true" className={cn("mx-auto mt-2 flex size-12 items-center justify-center rounded-[14px]", getCategoryColorClass(transaction.category))}>
-            <TagIcon className="size-6 text-white" />
+            <TagIcon name={transaction.tag.name} iconKey={transaction.tag.icon_key} className="size-6 text-white" />
           </div>
           <DialogTitle className="mt-3 text-[17px] font-semibold">{transaction.expense}</DialogTitle>
           <p className="mt-0.5 text-[36px] font-bold leading-10 tracking-tight tabular-nums"><Amount>{formatCurrency(transaction.amount)}</Amount></p>

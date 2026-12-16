@@ -344,7 +344,6 @@ export interface TransactionSuggestionsResponse {
 
 export type MonthOverviewStatus = "past" | "current" | "future"
 export type MonthOverviewCategoryStatus = "under" | "near" | "over"
-export type MonthOverviewStatusCardTone = "good" | "neutral" | "warning" | "danger"
 
 export interface MonthOverviewBudget {
   monthly_income: string | null
@@ -384,30 +383,8 @@ export interface MonthOverviewCategoryItem {
   status: MonthOverviewCategoryStatus
 }
 
-export interface MonthOverviewTag {
-  tag_id: string
-  tag_name: string
-  icon_key: string | null
-  spend: string
-  percent_of_monthly_spend: string
-}
 
-export interface MonthOverviewRecurringSummary {
-  committed_total: string
-  generated_total: string
-  upcoming_total: string
-  items_count: number
-  generated_count: number
-  upcoming_count: number
-}
 
-export interface MonthOverviewStatusCard {
-  id: string
-  tone: MonthOverviewStatusCardTone
-  title: string
-  value: string
-  detail: string
-}
 
 export type FundStatus = "active" | "archived"
 export type FundType = "goal" | "emergency" | "buffer" | "debt" | "investment" | "other"
@@ -620,30 +597,10 @@ export interface UpdateFundEntryRequest {
 export interface MonthOverviewResponse {
   month: string
   budget: MonthOverviewBudget
-  /** Purchases this month that funds paid for, left out of the budget. */
-  fund_paid?: { total: string; count: number }
   summary: MonthOverviewSummary
   month_progress: MonthOverviewMonthProgress
   categories: MonthOverviewCategoryItem[]
-  tags: MonthOverviewTag[]
-  recurring: MonthOverviewRecurringSummary
-  savings_plan: {
-    has_budget: boolean
-    has_plan: boolean
-    budget_amount: string | null
-    saved_amount: string
-    remaining_to_save: string
-    over_saved_amount: string
-    planned_to_funds: string
-    unassigned_budget: string
-    transaction_directed_to_funds: string
-    saved_outside_funds: string
-    is_overallocated: boolean
-    overallocation_amount: string
-    needs_attention: boolean
-  }
   recent_transactions: Transaction[]
-  status_cards: MonthOverviewStatusCard[]
 }
 
 export type MonthCloseoutStatus =

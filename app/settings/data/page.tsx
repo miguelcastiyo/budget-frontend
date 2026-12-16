@@ -3,7 +3,7 @@
 import { useSnackbar } from "@/components/common/snackbar"
 import { SubpageHeader } from "@/components/layout/subpage-header"
 import { tabBack } from "@/lib/navigation/origin"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { BottomNav } from "@/components/layout/bottom-nav"
@@ -195,15 +195,17 @@ export default function DataSettingsPage() {
     } catch { setRecoveryBlocked(true); setRecoveryMessage(MESSAGES.storage) }
   }
 
+  // Effects re-check when the account or authority instance changes, using the latest check.
+  const recheckDataRecovery = useEffectEvent(() => void checkDataRecovery())
+
   useEffect(() => {
     if (!account || !authority.authority) { if (account) forgetPreparedDataOperation(account); setRecoveryBlocked(true); return }
-    void checkDataRecovery()
-    // The check belongs to the current account and authority instance.
+    recheckDataRecovery()
   }, [account, authority.authority])
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === `budget.data-operation-recovery.${encodeURIComponent(account)}`) void checkDataRecovery()
+      if (event.key === `budget.data-operation-recovery.${encodeURIComponent(account)}`) recheckDataRecovery()
     }
     window.addEventListener("storage", onStorage)
     return () => window.removeEventListener("storage", onStorage)

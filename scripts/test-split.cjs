@@ -1,14 +1,7 @@
 // Split purchases: your share is the amount; what you paid, what's owed and what came back sit beside it.
 // The states, the odd cent, paybacks, validation, the fund-paid interplay and the words the screens show.
-const fs = require("node:fs")
-const Module = require("node:module")
-const path = require("node:path")
 const assert = require("node:assert/strict")
-const ts = require("typescript")
-const root = path.resolve(__dirname, "..")
-const originalResolve = Module._resolveFilename
-Module._resolveFilename = function (request, parent, isMain, options) { return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
+require("./ts-loader.cjs")
 const split = require("../lib/domain/financial/split.ts")
 const paid = require("../lib/domain/financial/fund-paid.ts")
 const { createTransaction, updateTransaction } = require("../lib/domain/financial/transactions.ts")
@@ -75,7 +68,7 @@ assert.equal(legacy.splitTotalCents, null)
 const records = [
   { id: "a", userId: "u", date: "2026-10-14", expense: "Hotel", category: "wants", isSplit: true, notes: null, source: "manual", recurringExpenseId: null, importFingerprint: null, tagId: "t", contextId: null, cardId: null, isDeleted: false, createdSequence: 1, amountCents: 45620, splitTotalCents: 91240, splitSettle: "owed" },
 ]
-const overview = monthOverview({ transactions: records, budgets: [], occurrences: [], month: "2026-10", currentDate: "2026-10-20" })
+const overview = monthOverview({ transactions: records, budgets: [], month: "2026-10", currentDate: "2026-10-20" })
 assert.equal(overview.summary.totalSpent, "456.20", "the month counts the share, not what you paid")
 
 // With a fund that paid the whole charge

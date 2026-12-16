@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react"
+import { useResetOnOpen } from "@/hooks/use-reset-on-open"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { getCurrentMonthKey, parseMonthKey } from "@/lib/date-filters"
@@ -26,11 +27,7 @@ export function FundTargetMonthPicker({
   const [viewYear, setViewYear] = useState(selectedYear)
   const selectedLabel = value ? monthAndYear(value) : "No target month"
 
-  useEffect(() => {
-    if (open) {
-      setViewYear(selectedYear)
-    }
-  }, [open, selectedYear])
+  useResetOnOpen(open, selectedYear, () => setViewYear(selectedYear))
 
   useEffect(() => {
     if (disabled && value) {

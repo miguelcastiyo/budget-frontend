@@ -1,14 +1,7 @@
 // Budget page: the Changes list, the next-change line, the Starts choices, the Save label,
 // and the income and recurring lines on the plan card.
-const fs = require("node:fs")
-const Module = require("node:module")
-const path = require("node:path")
 const assert = require("node:assert/strict")
-const ts = require("typescript")
-const root = path.resolve(__dirname, "..")
-const originalResolve = Module._resolveFilename
-Module._resolveFilename = function (request, parent, isMain, options) { return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
+require("./ts-loader.cjs")
 const plan = require("../lib/domain/financial/budget-plan.ts")
 
 // Versions as getBudgetVersions returns them: until is the next version's start, "-01" form.

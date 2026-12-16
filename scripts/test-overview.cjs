@@ -1,13 +1,6 @@
 // Overview screen: month pace, the daily amount, and the view models the cards read.
-const fs = require("node:fs")
-const Module = require("node:module")
-const path = require("node:path")
 const assert = require("node:assert/strict")
-const ts = require("typescript")
-const root = path.resolve(__dirname, "..")
-const originalResolve = Module._resolveFilename
-Module._resolveFilename = function (request, parent, isMain, options) { return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
+require("./ts-loader.cjs")
 const { monthPace, dailyAllowanceCents, paceToleranceCents } = require("../lib/domain/financial/pace.ts")
 const view = require("../app/_lib/overview-view.ts")
 
@@ -34,7 +27,7 @@ const overview = (progress, extra = {}) => ({
   summary: { total_spent: "925.00", total_budget: "2500.00", left_this_month: "1575.00", percent_spent: "37.00" },
   month_progress: progress,
   categories: [category("needs", "1400.00", "470.00"), category("wants", "600.00", "255.00"), category("savings", "500.00", "200.00")],
-  tags: [], recurring: {}, savings_plan: {}, recent_transactions: [], status_cards: [],
+  recent_transactions: [],
   ...extra,
 })
 const current = { status: "current", days_in_month: 31, day_of_month: 11, days_elapsed: 11, days_remaining: 21, percent_elapsed: "35.48", daily_available_remaining: "75.00", projected_month_end_spend: null }

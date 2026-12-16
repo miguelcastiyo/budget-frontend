@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { TagIconPicker } from "@/components/settings/tag-icon-picker"
-import { getTagIcon } from "@/lib/tag-icons"
+import { TagIcon } from "@/components/common/tag-icon"
 import { cn } from "@/lib/utils"
 
 interface InlineCreateTagControlProps {
@@ -42,7 +42,6 @@ export function InlineCreateTagControl({
   subtitle,
   compact = false,
 }: InlineCreateTagControlProps) {
-  const TagInputIcon = getTagIcon(name || "Tag", iconKey || null)
   const inputHeightClassName = compact ? "h-11 sm:h-10" : "h-12"
   const buttonHeightClassName = compact ? "h-11 sm:h-10" : "h-12"
 
@@ -51,7 +50,7 @@ export function InlineCreateTagControl({
       <InlineCreateHeader title="Create tag" subtitle={subtitle} onCancel={onCancel} cancelLabel="Cancel new tag" />
       <div className="grid min-w-0 gap-3">
         <div className="relative min-w-0">
-          <TagInputIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <TagIcon name={name || "Tag"} iconKey={iconKey || null} className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Tag name"
             value={name}

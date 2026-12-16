@@ -6,8 +6,8 @@ import { ApiError, apiClient } from "@/lib/api/client"
 import { EncryptedFinancialAuthority } from "@/lib/privacy/encrypted-authority"
 import { VaultManager } from "@/lib/privacy/vault-manager"
 import { createPassphraseWrapper, createRecoveryWrapper, generateRecoverySecret, type VaultInitializationPayload } from "@/lib/privacy/vault-crypto"
-import type { TransactionFilters, TransactionMark, Card, Context, CreateTransactionRequest, CreateFundEntryRequest, CreateFundRequest, DataRunItem, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Tag, Transaction, TransactionSuggestion, TransactionSuggestionsResponse, Category, UpdateFundEntryRequest, UpdateFundRequest, UpdateTransactionRequest, MonthCloseoutResponse, CloseMonthRequest, UpdateMonthCloseoutRequest, ReplaceSavingsPlanRequest, InsightsMetricsResponse, InsightsTagDetailResponse, CommitmentsResponse } from "@/lib/domain/financial/app-types"
-import { encryptedCommitments, encryptedFundCloseoutSummary, encryptedInsights, encryptedInsightsTag, encryptedMonthOverview, encryptedRecurring } from "@/lib/privacy/encrypted-authority/derived"
+import type { TransactionFilters, TransactionMark, Card, Context, CreateTransactionRequest, CreateFundEntryRequest, CreateFundRequest, DataRunItem, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Tag, Transaction, TransactionSuggestion, TransactionSuggestionsResponse, Category, UpdateFundEntryRequest, UpdateFundRequest, UpdateTransactionRequest, MonthCloseoutResponse, CloseMonthRequest, UpdateMonthCloseoutRequest, ReplaceSavingsPlanRequest, InsightsMetricsResponse, InsightsTagDetailResponse, CommitmentsResponse, BudgetSettingsResolvedResponse, BudgetSettingsVersionsResponse, MonthOverviewResponse, RecurringExpensesResponse, SavingsPlanResponse } from "@/lib/domain/financial/app-types"
+import { encryptedCommitments, encryptedInsights, encryptedInsightsTag, encryptedMonthOverview, encryptedRecurring } from "@/lib/privacy/encrypted-authority/derived"
 import { requireEncryptedAuthority, type EncryptedOperationDependencies } from "@/lib/privacy/encrypted-authority/authority-adapters"
 import { pendingDevelopmentEnabled } from "@/lib/privacy/encrypted-authority/pending-development"
 import { pendingMonthSummary, pendingCloseoutConflicts, type PendingMonthSummary, type PendingCloseoutConflict } from "@/lib/privacy/encrypted-authority/pending-summary"
@@ -85,7 +85,7 @@ interface FinancialAuthorityContextValue {
    */
   getTransactionReferences: () => Promise<TransactionReferences>
   getOldestTransactionDate: () => Promise<string | null>
-  getTransactionsPage: (filters: TransactionFilters, page?: number) => Promise<any>
+  getTransactionsPage: (filters: TransactionFilters, page?: number) => Promise<ReturnType<typeof transactionsPageFromState>>
   createTag: (input: { name: string; icon_key?: string | null }) => Promise<Tag>
   createCard: (input: { name: string }) => Promise<Card>
   createContext: (input: { name: string; icon_key?: string | null }) => Promise<Context>
@@ -108,7 +108,6 @@ interface FinancialAuthorityContextValue {
   setFundPayments: (fundId: string, input: FundPaymentsRequest) => Promise<{ paid: number; totalCents: number }>
   /** The fund a transaction is tied to, if any. */
   getTransactionFundLink: (transactionId: string) => Promise<{ fundId: string; direction: "in" | "out" } | null>
-  getFundCloseoutSummary: (year: number) => Promise<any>
   getImportTags: () => Promise<Tag[]>
   planCsvImport: (rows: CsvRow[], options: EncryptedCsvImportOptions) => Promise<CsvImportPlan>
   commitCsvImport: (plan: CsvImportPlan, sourceFilename: string) => Promise<{ batchId: string }>
@@ -122,16 +121,16 @@ interface FinancialAuthorityContextValue {
   setFundStatus: (fundId: string, status: "active" | "archived") => Promise<void>
   moveFundMoney: (fromId: string, toId: string, amount: string) => Promise<{ transferId: string }>
   dismissFundDone: (fundId: string, key: string) => Promise<void>
-  getBudgetResolution: (month: string) => Promise<any>
-  getBudgetVersions: () => Promise<any>
+  getBudgetResolution: (month: string) => Promise<BudgetSettingsResolvedResponse>
+  getBudgetVersions: () => Promise<BudgetSettingsVersionsResponse>
   saveBudget: (month: string, payload: Record<string, unknown>) => Promise<void>
-  getMonthOverview: (month: string) => Promise<any>
+  getMonthOverview: (month: string) => Promise<MonthOverviewResponse>
   getInsightsMetrics: (from: string, to: string) => Promise<InsightsMetricsResponse>
   getInsightsTag: (tagId: string, from: string, to: string) => Promise<InsightsTagDetailResponse>
   getCommitments: () => Promise<CommitmentsResponse>
-  getRecurringExpenses: (month: string) => Promise<any>
+  getRecurringExpenses: (month: string) => Promise<RecurringExpensesResponse>
   materializeRecurring: (month: string) => Promise<RecurringMaterializationResult>
-  getSavingsPlan: (month: string) => Promise<any>
+  getSavingsPlan: (month: string) => Promise<SavingsPlanResponse>
   createRecurringExpense: (input: Record<string, unknown>) => Promise<void>
   updateRecurringExpense: (id: string, input: Record<string, unknown>) => Promise<void>
   deleteRecurringExpense: (id: string) => Promise<void>
@@ -140,7 +139,7 @@ interface FinancialAuthorityContextValue {
   endRecurringExpense: (id: string) => Promise<void>
   pauseRecurringExpense: (id: string) => Promise<void>
   resumeRecurringExpense: (id: string) => Promise<void>
-  replaceSavingsPlan: (month: string, request: ReplaceSavingsPlanRequest) => Promise<any>
+  replaceSavingsPlan: (month: string, request: ReplaceSavingsPlanRequest) => Promise<SavingsPlanResponse>
   getMonthCloseout: (month: string) => Promise<MonthCloseoutResponse>
   closeMonth: (month: string, payload: CloseMonthRequest) => Promise<MonthCloseoutResponse>
   updateMonthCloseout: (month: string, payload: UpdateMonthCloseoutRequest) => Promise<MonthCloseoutResponse>
@@ -176,7 +175,8 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
   const validRollout = isAuthenticated && rollout?.account === accountId ? rollout : null
   const captureEnabled = localPendingEnabled || Boolean(validRollout?.capture && validRollout.recovery)
   const recoveryEnabled = localPendingEnabled || Boolean(validRollout?.recovery)
-  const authorityVersion = useSyncExternalStore(authority?.subscribe ?? emptySubscribe, authority?.getVersion ?? zeroVersion, zeroVersion)
+  // Re-render on each publish of the authority, so the context value below picks up the new state.
+  useSyncExternalStore(authority?.subscribe ?? emptySubscribe, authority?.getVersion ?? zeroVersion, zeroVersion)
 
   useEffect(() => { setLocalPendingEnabled(pendingDevelopmentEnabled()) }, [])
   useEffect(() => {
@@ -433,7 +433,6 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     getFundEntries: (fundId: string) => runEncrypted((deps) => getEncryptedFundEntries(deps, fundId)),
     setFundPayments: (fundId: string, input: FundPaymentsRequest) => runEncrypted((deps) => setEncryptedFundPayments(deps, fundId, input)),
     getTransactionFundLink: async (transactionId: string) => runEncrypted((deps) => transactionFundLink(deps, transactionId)),
-    getFundCloseoutSummary: (year: number) => runEncrypted((deps) => encryptedFundCloseoutSummary(deps.authority.getState(), year)),
   }), [runEncrypted])
 
   const importOperations = useMemo(() => ({
@@ -454,13 +453,13 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
   }), [runEncrypted])
 
   const derivedOperations = useMemo(() => ({
-    getMonthOverview: (month: string) => runEncrypted((deps) => encryptedMonthOverview(requireEncryptedAuthority(deps).getState(), month)),
+    getMonthOverview: async (month: string) => runEncrypted((deps) => encryptedMonthOverview(requireEncryptedAuthority(deps).getState(), month)),
     getInsightsMetrics: async (from: string, to: string) => runEncrypted((deps) => encryptedInsights(requireEncryptedAuthority(deps).getState(), from, to)),
     getInsightsTag: async (tagId: string, from: string, to: string) => runEncrypted((deps) => encryptedInsightsTag(requireEncryptedAuthority(deps).getState(), tagId, from, to)),
     getCommitments: async () => runEncrypted((deps) => encryptedCommitments(requireEncryptedAuthority(deps).getState())),
-    getRecurringExpenses: (month: string) => runEncrypted((deps) => encryptedRecurring(requireEncryptedAuthority(deps).getState(), month)),
+    getRecurringExpenses: async (month: string) => runEncrypted((deps) => encryptedRecurring(requireEncryptedAuthority(deps).getState(), month)),
     materializeRecurring: (month: string) => runEncrypted((deps) => materializeEncryptedRecurring(requireEncryptedAuthority(deps), month)),
-    getSavingsPlan: (month: string) => runEncrypted((deps) => getEncryptedSavingsPlan(deps, month)),
+    getSavingsPlan: async (month: string) => runEncrypted((deps) => getEncryptedSavingsPlan(deps, month)),
   }), [runEncrypted])
 
   const closeoutOperations = useMemo(() => ({
@@ -471,13 +470,15 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     keepMonthCloseout: (month: string) => runEncrypted((deps) => keepEncryptedMonthCloseout(deps, month)),
   }), [runEncrypted])
 
+  // A new object each time the authority publishes.
+  const financialState = authority?.getState()
   const value = useMemo<FinancialAuthorityContextValue>(() => ({
     isVaultSetupRequired,
     isLoading,
     pendingCaptureEnabled: captureEnabled,
     pendingRecoveryEnabled: recoveryEnabled,
-    pendingGlobalCount: authority ? authority.getState().pendingTransactions.length : 0,
-    pendingCloseoutConflicts: authority ? pendingCloseoutConflicts(authority.getState()) : [],
+    pendingGlobalCount: financialState ? financialState.pendingTransactions.length : 0,
+    pendingCloseoutConflicts: financialState ? pendingCloseoutConflicts(financialState) : [],
     getPendingMonthSummary: (month) => runEncrypted((deps) => pendingMonthSummary(deps.authority.getState().pendingTransactions, month)),
     syncFinancialState: async () => { await runEncrypted((deps) => deps.authority.bootstrap()) },
     isUnlocked: Boolean(authority),
@@ -510,7 +511,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     resumeRecurringExpense: (id) => recurring ? recurring.resume(id) : unavailableFinancialOperation(),
     replaceSavingsPlan: (month, request) => runEncrypted((deps) => replaceEncryptedSavingsPlan(deps, month, request)),
     ...closeoutOperations,
-  }), [authority, authorityVersion, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, graceId, graceIdleSeconds, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, rotateRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
+  }), [authority, financialState, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, graceId, graceIdleSeconds, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, rotateRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
 
   // Keep the grace alive only while the page is visible. iOS suspends timers in
   // the background, which is what makes the server idle timeout measure time away.

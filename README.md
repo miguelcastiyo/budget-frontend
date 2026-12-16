@@ -68,11 +68,11 @@ BUDGET_NODE_BIN=/path/to/node BUDGET_ALLOW_NODE_MISMATCH=1 scripts/dev-local.sh
 
 ## Validation commands
 
-`npm test` runs the deterministic frontend suite, including typecheck, domain, authority, encrypted-boundary, security and helper checks. The checks run in parallel; each prints `ok` or `FAIL` as it finishes, and the full output of every failed check is printed at the end.
+`npm test` runs the deterministic frontend suite, including typecheck, domain, authority, encrypted-boundary, security and helper checks. The checks run in parallel. When all pass, it prints a single line; the full output of every failed check is printed at the end. Add `--verbose` (`node scripts/test-fast.cjs --verbose`) to list each passing check too. The checks load TypeScript through `scripts/ts-loader.cjs`, which caches compiled files in `node_modules/.cache/ts-checks/`.
 
 Use the following commands for broader validation:
 
-- `npm run lint` — ESLint checks.
+- `npm run lint` — ESLint checks. Any warning fails the run.
 - `npm run build` — production build.
 - `npm run test:browser` — Playwright browser suite using the standard configuration.
 - `npm run test:vault-crypto` — focused Vault and Quick Unlock browser checks.
@@ -95,7 +95,9 @@ npm run e2e:serve                     # in a separate terminal
 PW_REUSE=1 npx playwright test tests/e2e/transaction-sheet.spec.ts --project=chromium
 ```
 
-The reused server serves the last build, so restart `npm run e2e:serve` after changing app code. Changes to test files need no restart.
+The reused server serves the last build, so restart `npm run e2e:serve` after changing app code. Changes to test files need no restart. With `PW_REUSE=1`, Playwright refuses to run when files under `app/`, `components/`, `lib/`, `hooks/` or `public/` (or the app config) changed after `e2e:serve` started its build.
+
+Locally Playwright uses the `dot` reporter, one character per test with failures in full; CI keeps the `list` reporter.
 
 To run only the specs for one area, in Chromium (add `PW_REUSE=1` to reuse the server):
 

@@ -9,7 +9,7 @@ import { ErrorDialog, transactionError, type ErrorDialogState } from "@/componen
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { getLocalDateKey } from "@/lib/date-filters"
 import { monthFilters, moreLikeThisLine, recurringScheduleLine } from "@/lib/domain/financial/activity"
-import type { RecurringExpense, Transaction, TransactionSummary, TransactionsPage } from "@/lib/domain/financial/app-types"
+import type { RecurringExpense, Transaction, TransactionSummary } from "@/lib/domain/financial/app-types"
 import type { FundDelete } from "@/lib/domain/financial/fund-paid"
 
 /**
@@ -45,7 +45,7 @@ export function OverviewTransactionTray({
     let current = true
     const target = transaction
     void Promise.resolve()
-      .then(() => authority.getTransactionsPage({ ...monthFilters(month, "exclude"), tag_ids: target.tag.id }, 1) as Promise<TransactionsPage>)
+      .then(() => authority.getTransactionsPage({ ...monthFilters(month, "exclude"), tag_ids: target.tag.id }, 1))
       .then((page) => { if (current) setMoreLikeThis({ id: target.id, summary: page.summary }) })
       .catch(() => undefined)
     return () => { current = false }

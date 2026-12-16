@@ -39,6 +39,13 @@ export type UnlockGraceServer = {
   lastGraceKey: () => string | null
 }
 
+const VAULT_PASSPHRASE = "test v2 vault password 2026"
+// Vault setup is slow (key derivation and four screens), so each worker runs it once: the first
+// test creates the Vault through the setup screens and later tests start from a copy of the
+// metadata it stored. Setup writes no records, so nothing else carries over. Every test still
+// unlocks with the passphrase.
+let preparedVault: Record<string, unknown> | null = null
+
 /**
  * `unlockGrace: true` mocks the unlock-grace endpoints. Without it they answer
  * 404 like a server with the feature disabled. `role` sets the signed-in account's role (member by default).
@@ -47,7 +54,7 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
   const grace = { calls: [] as string[], current: null as { id: string; key: string } | null, lastKey: null as string | null, sequence: 0 }
   const graceUnavailable = { status: 404, json: { error: { code: "UNLOCK_GRACE_UNAVAILABLE", message: "Unlock grace is unavailable." } } }
   const graceBody = (current: { id: string; key: string }) => ({ grace_id: current.id, grace_key: current.key, idle_timeout_seconds: 600, expires_at: "2099-01-01T00:00:00Z" })
-  let metadata: Record<string, unknown> | null = null
+  let metadata: Record<string, unknown> | null = preparedVault ? structuredClone(preparedVault) : null
   let sequence = 0
   const records: Record<string, unknown>[] = []
   const bodies: string[] = []
@@ -117,21 +124,24 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
     }
     return route.fulfill({ status: 404, json: {} })
   })
-  await page.goto("/settings/vault")
-  await page.getByTestId("privacy-setup-start").click()
-  await page.getByLabel("Vault passphrase", { exact: true }).fill("test v2 vault password 2026")
-  await page.getByLabel("Confirm Vault passphrase").fill("test v2 vault password 2026")
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
-  const recovery = await page.getByLabel("Recovery code", { exact: true }).innerText()
-  await page.getByText("I've saved my recovery code somewhere safe.").click()
-  await page.getByLabel("Enter the last 4 characters of your recovery code.").fill(recovery.replace(/-/g, "").slice(-4))
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "Vault status" })).toBeVisible()
-  await page.goto("/settings", { waitUntil: "domcontentloaded" })
-  await expect(page.getByText("Appearance", { exact: true })).toBeVisible({ timeout: 20000 })
+  if (!metadata) {
+    await page.goto("/settings/vault")
+    await page.getByTestId("privacy-setup-start").click()
+    await page.getByLabel("Vault passphrase", { exact: true }).fill(VAULT_PASSPHRASE)
+    await page.getByLabel("Confirm Vault passphrase").fill(VAULT_PASSPHRASE)
+    await page.getByRole("button", { name: "Continue", exact: true }).click()
+    const recovery = await page.getByLabel("Recovery code", { exact: true }).innerText()
+    await page.getByText("I've saved my recovery code somewhere safe.").click()
+    await page.getByLabel("Enter the last 4 characters of your recovery code.").fill(recovery.replace(/-/g, "").slice(-4))
+    await page.getByRole("button", { name: "Continue", exact: true }).click()
+    await expect(page.getByRole("heading", { name: "Vault status" })).toBeVisible()
+    await page.goto("/settings", { waitUntil: "domcontentloaded" })
+    await expect(page.getByText("Appearance", { exact: true })).toBeVisible({ timeout: 20000 })
+    preparedVault = structuredClone(metadata)
+  }
   await page.goto("/")
   await page.getByRole("button", { name: "Use Vault passphrase" }).click()
-  await page.getByLabel("Vault passphrase", { exact: true }).fill("test v2 vault password 2026")
+  await page.getByLabel("Vault passphrase", { exact: true }).fill(VAULT_PASSPHRASE)
   await page.getByRole("button", { name: "Unlock Vault" }).click()
   await expect(page.getByRole("link", { name: "Overview", exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 20000 })
   const unlockGrace: UnlockGraceServer = { calls: grace.calls, expire: () => { grace.current = null }, lastGraceKey: () => grace.lastKey }

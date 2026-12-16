@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import { ApiError } from "@/lib/api/core"
 import { FinancialDomainError } from "@/lib/domain/financial/errors"
 import { getLocalDateKey } from "@/lib/date-filters"
@@ -31,7 +31,12 @@ export function useQuickCapture({ authority, busy, setBusy, onError, onNotice, d
   const batchAuthority = useRef<EncryptedFinancialAuthority | null>(null)
   const outcomeUncertain = useRef(false)
   const inFlight = useRef(false)
-  useEffect(() => { if (!draft) { setCaptureBatch(null); setInternalAmount(""); setInternalDescription(""); setInternalDate(getLocalDateKey()) } }, [authority])
+  // A new authority (lock, unlock, another account) starts an internal draft over.
+  const [draftAuthority, setDraftAuthority] = useState(authority)
+  if (draftAuthority !== authority) {
+    setDraftAuthority(authority)
+    if (!draft) { setCaptureBatch(null); setInternalAmount(""); setInternalDescription(""); setInternalDate(getLocalDateKey()) }
+  }
   async function capture(event: FormEvent) {
     event.preventDefault(); if (!authority || busy || inFlight.current) return
     if (captureBatch && batchAuthority.current !== authority) { onError("The save outcome is uncertain. Sync Review to check it before continuing."); return }

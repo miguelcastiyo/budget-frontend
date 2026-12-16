@@ -1,21 +1,4 @@
-const fs = require("node:fs")
-const Module = require("node:module")
-const path = require("node:path")
-const ts = require("typescript")
-
-const projectRoot = path.resolve(__dirname, "..")
-const originalResolveFilename = Module._resolveFilename
-
-Module._resolveFilename = function resolveFilename(request, parent, isMain, options) {
-  if (request.startsWith("@/")) {
-    return originalResolveFilename(resolveAlias(request), parent, isMain, options)
-  }
-
-  return originalResolveFilename(request, parent, isMain, options)
-}
-
-require.extensions[".ts"] = compileTypeScript
-require.extensions[".tsx"] = compileTypeScript
+require("./ts-loader.cjs")
 
 const income = require("../lib/income-breakdown.ts")
 const allocation = require("../lib/budget-allocation.ts")
@@ -504,42 +487,6 @@ assertDeepEqual(
 )
 
 console.log("Frontend helper tests passed")
-
-function compileTypeScript(module, filename) {
-  const source = fs.readFileSync(filename, "utf8")
-  const transpiled = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      jsx: ts.JsxEmit.ReactJSX,
-      module: ts.ModuleKind.CommonJS,
-      moduleResolution: ts.ModuleResolutionKind.NodeJs,
-      target: ts.ScriptTarget.ES2020,
-    },
-    fileName: filename,
-  })
-
-  module._compile(transpiled.outputText, filename)
-}
-
-function resolveAlias(request) {
-  const aliasPath = path.join(projectRoot, request.slice(2))
-  const candidates = [
-    aliasPath,
-    `${aliasPath}.ts`,
-    `${aliasPath}.tsx`,
-    `${aliasPath}.js`,
-    `${aliasPath}.jsx`,
-    path.join(aliasPath, "index.ts"),
-    path.join(aliasPath, "index.tsx"),
-  ]
-
-  const resolved = candidates.find((candidate) => fs.existsSync(candidate))
-  if (!resolved) {
-    throw new Error(`Unable to resolve alias ${request}`)
-  }
-
-  return resolved
-}
 
 function assertEqual(actual, expected, label) {
   if (actual !== expected) {

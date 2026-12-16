@@ -11,12 +11,12 @@
     "doctor:local": "bash scripts/doctor-local.sh",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/ --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsbuildinfo",
     "test:budget-helpers": "node scripts/smoke-budget-helpers.cjs",
     "test:fast": "node scripts/test-fast.cjs",
     "test:value-helpers": "node scripts/test-value-helpers.cjs",
-    "e2e:serve": "NEXT_DIST_DIR=.next-playwright npm run build && NEXT_DIST_DIR=.next-playwright npm run start -- --hostname 127.0.0.1 --port 3100",
+    "e2e:serve": "mkdir -p node_modules/.cache && touch node_modules/.cache/e2e-build-started && NEXT_DIST_DIR=.next-playwright npm run build && NEXT_DIST_DIR=.next-playwright npm run start -- --hostname 127.0.0.1 --port 3100",
     "test:e2e:quick": "playwright test --project=chromium",
     "test:e2e:transactions": "playwright test --project=chromium tests/e2e/transaction-sheet.spec.ts tests/e2e/transactions.spec.ts tests/e2e/activity.spec.ts tests/e2e/classic-quick-add.spec.ts tests/e2e/classic-inline-card-draft.spec.ts tests/e2e/classic-date-picker.spec.ts tests/e2e/responsive-trays.spec.ts tests/e2e/split.spec.ts tests/e2e/split-cleanup.spec.ts",
     "test:e2e:vault": "playwright test --project=chromium tests/e2e/vault-crypto.spec.ts tests/e2e/unlock-grace.spec.ts tests/e2e/devices.spec.ts tests/e2e/encrypted-records.spec.ts tests/e2e/privacy-vault.spec.ts",
@@ -66,7 +66,7 @@
     "test:encrypted-only-boundary": "node scripts/test-encrypted-only-financial-boundary.mjs",
     "test:pending-php-integration": "node scripts/test-pending-php-integration.cjs",
     "test:interaction:headed": "playwright test --headed",
-    "test": "npm run test:fast"
+    "test": "node scripts/test-fast.cjs"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "1.1.11",

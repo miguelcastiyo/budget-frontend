@@ -1,14 +1,10 @@
 // Activity page: the Marked filters, totals by day, month and part, Coming up kept out of the list,
 // the words on the page (summary, filtered title, search line, chips), the saved view, and Select several.
 const fs = require("node:fs")
-const Module = require("node:module")
 const path = require("node:path")
 const assert = require("node:assert/strict")
-const ts = require("typescript")
 const root = path.resolve(__dirname, "..")
-const originalResolve = Module._resolveFilename
-Module._resolveFilename = function (request, parent, isMain, options) { return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
+require("./ts-loader.cjs")
 const transactions = require("../lib/domain/financial/transactions.ts")
 const viewModels = require("../lib/domain/financial/view-models.ts")
 const activity = require("../lib/domain/financial/activity.ts")

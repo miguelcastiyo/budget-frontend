@@ -3,7 +3,7 @@
 import { Check, FileDown, FileText, HandCoins, PiggyBank, Repeat, Split } from "lucide-react"
 import { SplitChip, SplitOfLine } from "@/components/budget/split-chip"
 import { formatCurrency, getCategoryColorClass } from "@/lib/formatters"
-import { getTagIcon } from "@/lib/tag-icons"
+import { TagIcon } from "@/components/common/tag-icon"
 import { shortDate } from "@/lib/domain/financial/activity"
 import type { Transaction, TransactionMark } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
@@ -62,7 +62,6 @@ export interface ListSelection {
  * opens the same detail tray everywhere.
  */
 export function TransactionRow({ transaction, withDate = false, onSelect, selection, className }: { transaction: Transaction; withDate?: boolean; onSelect: (transaction: Transaction) => void; selection?: ListSelection; className?: string }) {
-  const TagIcon = getTagIcon(transaction.tag.name, transaction.tag.icon_key)
   const checked = selection ? selection.ids.has(transaction.id) : false
   // Just added from the sheet: tinted for a moment, so you see where it landed.
   const justAdded = useRecentlyAddedTransactionId() === transaction.id
@@ -82,7 +81,7 @@ export function TransactionRow({ transaction, withDate = false, onSelect, select
         </span>
       )}
       <span aria-hidden="true" className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", getCategoryColorClass(transaction.category))}>
-        <TagIcon className="size-4 text-white" />
+        <TagIcon name={transaction.tag.name} iconKey={transaction.tag.icon_key} className="size-4 text-white" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-medium">{transaction.expense}</span>

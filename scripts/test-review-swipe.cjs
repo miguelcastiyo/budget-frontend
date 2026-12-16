@@ -1,7 +1,5 @@
-const fs = require("node:fs")
-const ts = require("typescript")
 const assert = require("node:assert/strict")
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename)
+require("./ts-loader.cjs")
 const { reviewSwipeAction, reviewSwipeAxis, reviewSwipeStartAllowed, reviewSwipeStartTargetAllowed } = require("../lib/review-swipe.ts")
 // Right finalizes, left skips; only clearly sideways swipes past the threshold count.
 assert.equal(reviewSwipeAction(100, 5), "finalize")

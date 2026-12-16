@@ -1,14 +1,7 @@
 // Hide amounts: which text counts as an amount, how it is split and masked, and how saved settings are read.
 // The screens use these rules through <Amount> and label(); see docs/privacy.md, "Hide amounts".
-const fs = require("node:fs")
-const Module = require("node:module")
-const path = require("node:path")
 const assert = require("node:assert/strict")
-const ts = require("typescript")
-const root = path.resolve(__dirname, "..")
-const originalResolve = Module._resolveFilename
-Module._resolveFilename = function (request, parent, isMain, options) { return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
+require("./ts-loader.cjs")
 const hide = require("../lib/privacy/hide-amounts.ts")
 
 const amounts = (text) => hide.splitAmounts(text).filter((part) => part.amount).map((part) => part.text)

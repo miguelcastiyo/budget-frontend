@@ -10,7 +10,7 @@ import { BottomNav } from "@/components/layout/bottom-nav"
 import { MonthSelector } from "@/components/budget/month-selector"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { ApiError } from "@/lib/api/client"
-import type { BudgetSettings, BudgetSettingsResolvedResponse, BudgetSettingsVersionItem, RecurringExpensesResponse } from "@/lib/domain/financial/app-types"
+import type { BudgetSettings, BudgetSettingsResolvedResponse, BudgetSettingsVersionItem } from "@/lib/domain/financial/app-types"
 import { FinancialDomainError } from "@/lib/domain/financial/errors"
 import { changeRows, nextChangeLine, startOptions as buildStartOptions } from "@/lib/domain/financial/budget-plan"
 import { compareMonthKeys, getCurrentMonthKey, parseMonthKey } from "@/lib/date-filters"
@@ -101,9 +101,9 @@ export default function BudgetSettingsPage() {
       setMissingBudget(false)
       setRecurringCents(null)
       const [budgetResult, versionsResult, recurringResult] = await Promise.allSettled([
-        Promise.resolve().then(() => financialAuthority.getBudgetResolution(selectedMonth) as Promise<BudgetSettingsResolvedResponse>),
+        Promise.resolve().then(() => financialAuthority.getBudgetResolution(selectedMonth)),
         Promise.resolve().then(() => financialAuthority.getBudgetVersions()),
-        Promise.resolve().then(() => financialAuthority.getRecurringExpenses(selectedMonth) as Promise<RecurringExpensesResponse>),
+        Promise.resolve().then(() => financialAuthority.getRecurringExpenses(selectedMonth)),
       ])
       if (cancelled) return
 

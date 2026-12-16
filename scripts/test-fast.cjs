@@ -1,4 +1,5 @@
-// Runs every fast check at once (up to one per CPU) and prints each check's output when it finishes.
+// Runs every fast check at once (up to one per CPU). Quiet when everything passes: one summary line.
+// A failing check prints its full output; --verbose also lists every check with its time.
 // The checks only read source files, so they are independent of each other.
 const { spawn } = require("node:child_process")
 const os = require("node:os")
@@ -47,6 +48,7 @@ const checks = [
   ["Phase 2 security", "test:phase2-security"],
 ]
 
+const verbose = process.argv.includes("--verbose")
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm"
 const concurrency = Math.max(1, Math.min(checks.length, os.availableParallelism ? os.availableParallelism() : os.cpus().length))
 
@@ -71,7 +73,7 @@ async function main() {
       const result = await runCheck(queue.shift())
       const seconds = (result.ms / 1000).toFixed(1)
       if (result.status === 0) {
-        console.log(`ok    ${result.label} (${result.script}) ${seconds}s`)
+        if (verbose) console.log(`ok    ${result.label} (${result.script}) ${seconds}s`)
       } else {
         failures.push(result)
         console.log(`FAIL  ${result.label} (${result.script}) ${seconds}s, exit code ${result.status}`)
@@ -88,7 +90,7 @@ async function main() {
     console.error(`\n${failures.length} of ${checks.length} fast checks failed (${total}s).`)
     process.exit(1)
   }
-  console.log(`\nAll ${checks.length} fast checks passed (${total}s).`)
+  console.log(`All ${checks.length} fast checks passed (${total}s).`)
 }
 
 void main()

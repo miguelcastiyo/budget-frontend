@@ -17,8 +17,8 @@ test("Quick Unlock converts PRF extension inputs to browser byte arrays", () => 
   const first = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
   const registration = registrationOptionsForBrowser({ challenge: first, user: { id: first }, extensions: { prf: { eval: { first } } } })
   const assertion = assertionOptionsForBrowser({ challenge: first, allowCredentials: [], extensions: { prf: { evalByCredential: { credential: { first } } } } })
-  expect((registration.extensions as any)?.prf?.eval?.first).toBeInstanceOf(Uint8Array)
-  expect((assertion.extensions as any)?.prf?.evalByCredential?.credential?.first).toBeInstanceOf(Uint8Array)
+  expect(registration.extensions?.prf?.eval?.first).toBeInstanceOf(Uint8Array)
+  expect(assertion.extensions?.prf?.evalByCredential?.credential?.first).toBeInstanceOf(Uint8Array)
 })
 
 test("Quick Unlock asks for this device's own authenticator, so no phone QR code is offered", () => {

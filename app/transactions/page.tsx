@@ -37,7 +37,7 @@ import {
   type SearchScope,
 } from "@/lib/domain/financial/activity"
 import { monthInYear } from "@/lib/month-labels"
-import type { Card, Category, Context, MonthOverviewResponse, RecurringExpense, RecurringExpensesResponse, Tag, Transaction, TransactionSummary, TransactionsPage as TransactionsPageResult } from "@/lib/domain/financial/app-types"
+import type { Card, Category, Context, RecurringExpense, Tag, Transaction, TransactionSummary, TransactionsPage as TransactionsPageResult } from "@/lib/domain/financial/app-types"
 import { ReviewEntryRow } from "./_components/review-entry-row"
 import { ActivityList } from "./_components/activity-list"
 import { ContextFundBlock, FilteredSummaryCard, FundPaidRow, MonthSummaryCard, OldSplitsBanner, OwedRow } from "./_components/activity-summary"
@@ -232,7 +232,7 @@ export default function TransactionsPage() {
     try {
       await ensureMaterialized(listFilters.date_from?.slice(0, 7) ?? currentMonth)
       const [page, oldest] = await Promise.all([
-        financialAuthority.getTransactionsPage(listFilters, 1) as Promise<TransactionsPageResult>,
+        financialAuthority.getTransactionsPage(listFilters, 1),
         // Unfiltered: a filter that matches nothing must not read as "no transactions yet".
         financialAuthority.getOldestTransactionDate(),
       ])
@@ -250,10 +250,10 @@ export default function TransactionsPage() {
     await ensureMaterialized(targetMonth)
     const read = <T,>(load: () => Promise<T>) => Promise.resolve().then(load)
     const [base, comingUp, overview, recurring] = await Promise.allSettled([
-      read(() => financialAuthority.getTransactionsPage(monthFilters(targetMonth, "exclude"), 1) as Promise<TransactionsPageResult>),
-      read(() => financialAuthority.getTransactionsPage(monthFilters(targetMonth, "only"), 1) as Promise<TransactionsPageResult>),
-      read(() => financialAuthority.getMonthOverview(targetMonth) as Promise<MonthOverviewResponse>),
-      read(() => financialAuthority.getRecurringExpenses(targetMonth) as Promise<RecurringExpensesResponse>),
+      read(() => financialAuthority.getTransactionsPage(monthFilters(targetMonth, "exclude"), 1)),
+      read(() => financialAuthority.getTransactionsPage(monthFilters(targetMonth, "only"), 1)),
+      read(() => financialAuthority.getMonthOverview(targetMonth)),
+      read(() => financialAuthority.getRecurringExpenses(targetMonth)),
     ])
     const overviewValue = overview.status === "fulfilled" ? overview.value : null
     setMonthContext({
@@ -297,7 +297,7 @@ export default function TransactionsPage() {
   const revalidateLoaded = useCallback(async (loadedPageCount: number) => {
     setContextReload((value) => value + 1)
     try {
-      const pages = await Promise.all(Array.from({ length: loadedPageCount }, (_, index) => financialAuthority.getTransactionsPage(listFilters, index + 1) as Promise<TransactionsPageResult>))
+      const pages = await Promise.all(Array.from({ length: loadedPageCount }, (_, index) => financialAuthority.getTransactionsPage(listFilters, index + 1)))
       const first = pages[0]
       if (!first) return
       setTransactions(mergeTransactionPages(pages.map((page) => page.items)))
@@ -348,7 +348,7 @@ export default function TransactionsPage() {
     let current = true
     const target = selectedTransaction
     void Promise.resolve()
-      .then(() => financialAuthority.getTransactionsPage({ ...monthFilters(month, "exclude"), tag_ids: target.tag.id }, 1) as Promise<TransactionsPageResult>)
+      .then(() => financialAuthority.getTransactionsPage({ ...monthFilters(month, "exclude"), tag_ids: target.tag.id }, 1))
       .then((page) => { if (current) setMoreLikeThisSummary({ id: target.id, summary: page.summary }) })
       .catch(() => undefined)
     return () => { current = false }

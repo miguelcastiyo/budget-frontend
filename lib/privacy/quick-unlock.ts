@@ -74,26 +74,34 @@ export const QUICK_UNLOCK_HINTS = ["client-device"] as const
 /** Unlock may only use the authenticator built into this device, so a phone (QR code) is never offered. */
 export const QUICK_UNLOCK_TRANSPORTS = ["internal"] as const
 
-export function registrationOptionsForBrowser(options: Record<string, any>): PublicKeyCredentialCreationOptions {
-  return { ...options, hints: [...QUICK_UNLOCK_HINTS], challenge: base64UrlToBytes(options.challenge), user: { ...options.user, id: base64UrlToBytes(options.user.id) }, excludeCredentials: (options.excludeCredentials ?? []).map((item: any) => ({ ...item, id: base64UrlToBytes(item.id) })), extensions: browserPrfExtensions(options.extensions) } as unknown as PublicKeyCredentialCreationOptions
+// The server's WebAuthn options as JSON: binary values arrive as base64url text, and other fields
+// pass through to the browser unchanged.
+type PrfInputsJson = { first?: string; second?: string }
+type ExtensionsJson = { prf?: { eval?: PrfInputsJson; evalByCredential?: Record<string, PrfInputsJson> }; [name: string]: unknown }
+type CredentialDescriptorJson = { id: string; type?: string; transports?: string[] }
+export type QuickUnlockRegistrationOptionsJson = { challenge_id?: string; challenge: string; user: { id: string; [field: string]: unknown }; excludeCredentials?: CredentialDescriptorJson[]; extensions?: ExtensionsJson; [field: string]: unknown }
+export type QuickUnlockAssertionOptionsJson = { challenge_id?: string; challenge: string; allowCredentials?: CredentialDescriptorJson[]; extensions?: ExtensionsJson; [field: string]: unknown }
+
+export function registrationOptionsForBrowser(options: QuickUnlockRegistrationOptionsJson): PublicKeyCredentialCreationOptions {
+  return { ...options, hints: [...QUICK_UNLOCK_HINTS], challenge: base64UrlToBytes(options.challenge), user: { ...options.user, id: base64UrlToBytes(options.user.id) }, excludeCredentials: (options.excludeCredentials ?? []).map((item) => ({ ...item, id: base64UrlToBytes(item.id) })), extensions: browserPrfExtensions(options.extensions) } as unknown as PublicKeyCredentialCreationOptions
 }
 
-export function assertionOptionsForBrowser(options: Record<string, any>): PublicKeyCredentialRequestOptions {
-  return { ...options, hints: [...QUICK_UNLOCK_HINTS], challenge: base64UrlToBytes(options.challenge), allowCredentials: (options.allowCredentials ?? []).map((item: any) => ({ ...item, id: base64UrlToBytes(item.id), transports: [...QUICK_UNLOCK_TRANSPORTS] })), extensions: browserPrfExtensions(options.extensions) } as unknown as PublicKeyCredentialRequestOptions
+export function assertionOptionsForBrowser(options: QuickUnlockAssertionOptionsJson): PublicKeyCredentialRequestOptions {
+  return { ...options, hints: [...QUICK_UNLOCK_HINTS], challenge: base64UrlToBytes(options.challenge), allowCredentials: (options.allowCredentials ?? []).map((item) => ({ ...item, id: base64UrlToBytes(item.id), transports: [...QUICK_UNLOCK_TRANSPORTS] })), extensions: browserPrfExtensions(options.extensions) } as unknown as PublicKeyCredentialRequestOptions
 }
 
-function browserPrfExtensions(extensions: Record<string, any> | undefined): Record<string, any> | undefined {
+function browserPrfExtensions(extensions: ExtensionsJson | undefined): Record<string, unknown> | undefined {
   if (!extensions?.prf) return extensions
-  const convertInputs = (inputs: Record<string, any> | undefined) => inputs ? { ...inputs, ...(inputs.first ? { first: base64UrlToBytes(inputs.first) } : {}), ...(inputs.second ? { second: base64UrlToBytes(inputs.second) } : {}) } : inputs
+  const convertInputs = (inputs: PrfInputsJson | undefined) => inputs ? { ...inputs, ...(inputs.first ? { first: base64UrlToBytes(inputs.first) } : {}), ...(inputs.second ? { second: base64UrlToBytes(inputs.second) } : {}) } : inputs
   const prf = extensions.prf
-  return { ...extensions, prf: { ...prf, ...(prf.eval ? { eval: convertInputs(prf.eval) } : {}), ...(prf.evalByCredential ? { evalByCredential: Object.fromEntries(Object.entries(prf.evalByCredential).map(([id, inputs]) => [id, convertInputs(inputs as Record<string, any>)])) } : {}) } }
+  return { ...extensions, prf: { ...prf, ...(prf.eval ? { eval: convertInputs(prf.eval) } : {}), ...(prf.evalByCredential ? { evalByCredential: Object.fromEntries(Object.entries(prf.evalByCredential).map(([id, inputs]) => [id, convertInputs(inputs)])) } : {}) } }
 }
 
-export function quickUnlockRegistrationCredentialOptions(options: Record<string, any>): CredentialCreationOptions {
+export function quickUnlockRegistrationCredentialOptions(options: QuickUnlockRegistrationOptionsJson): CredentialCreationOptions {
   return { publicKey: registrationOptionsForBrowser(options) }
 }
 
-export function quickUnlockAssertionCredentialOptions(options: Record<string, any>): CredentialRequestOptions {
+export function quickUnlockAssertionCredentialOptions(options: QuickUnlockAssertionOptionsJson): CredentialRequestOptions {
   return { publicKey: assertionOptionsForBrowser(options) }
 }
 
@@ -123,13 +131,13 @@ export async function assertLocalQuickUnlockWrapProof(wrappingVaultKey: CryptoKe
 }
 
 type QuickUnlockApi = {
-  getQuickUnlockRegistrationOptions: (prfInput: string) => Promise<Record<string, any>>
-  completeQuickUnlockRegistration: (payload: Record<string, unknown>) => Promise<Record<string, any>>
-  getQuickUnlockAssertionOptions: () => Promise<Record<string, any>>
-  completeQuickUnlockAssertion: (payload: Record<string, unknown>) => Promise<Record<string, any>>
+  getQuickUnlockRegistrationOptions: (prfInput: string) => Promise<QuickUnlockRegistrationOptionsJson>
+  completeQuickUnlockRegistration: (payload: Record<string, unknown>) => Promise<Record<string, unknown>>
+  getQuickUnlockAssertionOptions: () => Promise<QuickUnlockAssertionOptionsJson>
+  completeQuickUnlockAssertion: (payload: Record<string, unknown>) => Promise<{ wrapped_vault_key: string }>
 }
 
-export async function enrollQuickUnlock(api: QuickUnlockApi, wrappingVaultKey: CryptoKey): Promise<Record<string, any>> {
+export async function enrollQuickUnlock(api: QuickUnlockApi, wrappingVaultKey: CryptoKey): Promise<Record<string, unknown>> {
   const prfInput = createPrfInput()
   const options = await api.getQuickUnlockRegistrationOptions(bytesToBase64Url(prfInput))
   const credential = await navigator.credentials.create(quickUnlockRegistrationCredentialOptions(options))

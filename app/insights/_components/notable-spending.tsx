@@ -11,6 +11,7 @@ import type { Category, InsightsLargestTransactionItem } from "@/lib/domain/fina
 import { parseIsoDate } from "@/lib/date-filters"
 import { formatCurrency, getCategoryColorClass } from "@/lib/formatters"
 import { getTagIcon } from "@/lib/tag-icons"
+import { TagIcon } from "@/components/common/tag-icon"
 import { cn } from "@/lib/utils"
 import { Amount } from "@/components/privacy/amount"
 import { useHideAmounts } from "@/components/privacy/hide-amounts-provider"
@@ -163,12 +164,11 @@ export function NotableSpendingSection({
 }
 
 function SingleNotableSpendingRow({ item }: { item: InsightsLargestTransactionItem }) {
-  const TagIcon = getTagIcon(item.tag.name, item.tag.icon_key)
 
   return (
     <div className="flex min-w-0 items-center gap-3 p-3">
       <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", getCategoryColorClass(item.category))}>
-        <TagIcon className="h-4 w-4 text-white" />
+        <TagIcon name={item.tag.name} iconKey={item.tag.icon_key} className="h-4 w-4 text-white" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{item.expense}</p>
@@ -191,7 +191,6 @@ function GroupedNotableSpendingRow({
   item: Extract<NotableSpendingItem, { type: "group" }>
   onOpen: () => void
 }) {
-  const TagIcon = getTagIcon(item.tag.name, item.tag.icon_key)
   const { label } = useHideAmounts()
 
   return (
@@ -202,7 +201,7 @@ function GroupedNotableSpendingRow({
       aria-label={label(`Open details for ${item.expense}, ${item.count} payments totaling ${formatMoney(item.totalAmount)}`)}
     >
       <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", getCategoryColorClass(item.category))}>
-        <TagIcon className="h-4 w-4 text-white" />
+        <TagIcon name={item.tag.name} iconKey={item.tag.icon_key} className="h-4 w-4 text-white" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{item.expense}</p>

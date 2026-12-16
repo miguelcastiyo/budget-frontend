@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ApiError } from "@/lib/api/client"
-import type { FundListItem, MonthCloseoutResponse, MonthOverviewResponse, RecurringExpense, RecurringExpensesResponse, Transaction } from "@/lib/domain/financial/app-types"
+import type { FundListItem, MonthCloseoutResponse, MonthOverviewResponse, RecurringExpense, Transaction } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey } from "@/lib/date-filters"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { addMonths } from "@/lib/month-labels"
@@ -58,7 +58,7 @@ export function useOverviewData(month: string): OverviewData {
         isCurrentMonth ? authority.getMonthCloseout(addMonths(month, -1)) : Promise.resolve(null),
         authority.getFunds({ status: "active" }),
         // After this month's materialization, so its logged charges count.
-        overviewRequest.then(() => authority.getRecurringExpenses(getCurrentMonthKey()) as Promise<RecurringExpensesResponse>),
+        overviewRequest.then(() => authority.getRecurringExpenses(getCurrentMonthKey())),
       ])
       if (requestId !== requestRef.current) return
       if (overviewResult.status === "rejected") throw overviewResult.reason

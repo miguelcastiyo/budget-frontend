@@ -1,13 +1,6 @@
 // Review: the card's draft, suggestions, what is missing, and the end-of-session summary.
-const fs = require("node:fs")
-const Module = require("node:module")
-const path = require("node:path")
 const assert = require("node:assert/strict")
-const ts = require("typescript")
-const root = path.resolve(__dirname, "..")
-const originalResolve = Module._resolveFilename
-Module._resolveFilename = function (request, parent, isMain, options) { return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
+require("./ts-loader.cjs")
 const r = require("../app/review/_lib/review-draft.ts")
 
 const pending = (extra = {}) => ({ id: "p1", capturedAt: "2026-12-10T16:42:00.000Z", date: "2026-12-10", amountCents: 650, description: "Coffee", category: null, tagId: null, cardId: null, contextId: null, isSplit: null, notes: null, ...extra })

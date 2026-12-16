@@ -1,7 +1,7 @@
 import nextVitals from "eslint-config-next/core-web-vitals"
 import nextTs from "eslint-config-next/typescript"
 
-export default [
+const config = [
   {
     ignores: [".next/**", ".next-playwright/**", "node_modules/**", "dist/**", "out/**", "test-results/**", "playwright-report/**", "next-env.d.ts"],
   },
@@ -29,3 +29,5 @@ export default [
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
 ]
+
+export default config

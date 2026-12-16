@@ -1,14 +1,10 @@
 // Paid from a fund: the budget rule (a purchase counts only for what no fund paid), picking purchases
 // against a statement, the edit and delete questions, and the words the screens show.
 const fs = require("node:fs")
-const Module = require("node:module")
 const path = require("node:path")
 const assert = require("node:assert/strict")
-const ts = require("typescript")
 const root = path.resolve(__dirname, "..")
-const originalResolve = Module._resolveFilename
-Module._resolveFilename = function (request, parent, isMain, options) { return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
+require("./ts-loader.cjs")
 const paid = require("../lib/domain/financial/fund-paid.ts")
 const { monthOverview } = require("../lib/domain/financial/overview.ts")
 const { spendingByMonth } = require("../lib/domain/financial/insights-history.ts")
@@ -58,10 +54,9 @@ const record = (id, date, cents, extra = {}) => ({ id, userId: "u", date, expens
     record("train", "2026-10-04", 10000, { fundPaidCents: 4000, fundPaidFundId: "f1", contextId: "japan" }),
     record("groceries", "2026-10-05", 8000, { category: "needs" }),
   ]
-  const overview = monthOverview({ transactions, budgets: [], occurrences: [], month: "2026-10", currentDate: "2026-10-20" })
-  assert.equal(overview.progress, 6000 + 8000, "the month counts only what no fund paid")
+  const overview = monthOverview({ transactions, budgets: [], month: "2026-10", currentDate: "2026-10-20" })
+  assert.equal(overview.summary.totalSpent, "140.00", "the month counts only what no fund paid")
   assert.deepEqual(overview.categories.map((item) => [item.category, item.total]), [["needs", "80.00"], ["wants", "60.00"], ["savings", "0.00"]])
-  assert.deepEqual(overview.fundPaid, { cents: 64000, count: 2 })
   assert.equal(overview.recentTransactions.length, 3, "recent purchases still list every purchase")
   const months = spendingByMonth({ transactions, projectedRecurring: [], months: ["2026-10"], today: "2026-10-20" })
   assert.equal(months[0].wantsCents, 6000, "Insights month bars count only what no fund paid")

@@ -27,7 +27,7 @@ export function PrivacySetupFlow() {
   const { signOut } = useAuth()
   const router = useRouter()
   const manager = useRef(new VaultManager()).current
-  const createdRef = useRef<CreatedVault | null>(null)
+  const [created, setCreated] = useState<CreatedVault | null>(null)
   const [step, setStep] = useState<Step>("intro")
   const [passphrase, setPassphrase] = useState("")
   const [confirmPassphrase, setConfirmPassphrase] = useState("")
@@ -45,7 +45,7 @@ export function PrivacySetupFlow() {
     if (passphraseError) { setError(passphraseError); return }
     if (passphrase !== confirmPassphrase) { setError("The passphrases do not match."); return }
     try {
-      createdRef.current = await createVault(passphrase)
+      setCreated(await createVault(passphrase))
       setStep("recovery")
     } catch (cause) {
       setRequiresRecentAuth(cause instanceof ApiError && cause.error.code === "RECENT_AUTH_REQUIRED")
@@ -54,7 +54,6 @@ export function PrivacySetupFlow() {
   }
 
   const confirmRecovery = async (): Promise<boolean> => {
-    const created = createdRef.current
     if (!created) return false
     setError(null)
     setRequiresRecentAuth(false)
@@ -86,7 +85,7 @@ export function PrivacySetupFlow() {
       <div className="space-y-2"><Input aria-label="Vault passphrase" placeholder="Vault passphrase" type="password" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} autoComplete="new-password" /><p className="text-xs text-muted-foreground">Use at least 12 characters. Keep it somewhere safe.</p><Input aria-label="Confirm Vault passphrase" placeholder="Confirm Vault passphrase" type="password" value={confirmPassphrase} onChange={(event) => setConfirmPassphrase(event.target.value)} autoComplete="new-password" /></div>
       <div className="flex gap-2"><Button type="button" onClick={() => void initialize()} disabled={!passphrase}>Continue</Button><Button type="button" variant="ghost" onClick={() => setStep("intro")}>Back</Button></div>
     </>}
-    {step === "recovery" && createdRef.current && <RecoveryCodeCeremony code={createdRef.current.recoverySecret} onConfirmed={() => void confirmRecovery()} onCancel={() => { manager.lock(); createdRef.current = null; setStep("intro") }} />}
+    {step === "recovery" && created && <RecoveryCodeCeremony code={created.recoverySecret} onConfirmed={() => void confirmRecovery()} onCancel={() => { manager.lock(); setCreated(null); setStep("intro") }} />}
     {step === "success" && <div className="space-y-3"><h2 className="font-semibold">You&apos;re ready</h2><p className="text-sm text-muted-foreground">Your financial data is now protected by your Vault.</p><Button type="button" onClick={() => router.push("/settings")}>Start budgeting</Button></div>}
     {step === "failure" && <div className="space-y-3"><h2 className="font-semibold">We couldn&apos;t finish setting up your Vault</h2><Button type="button" onClick={() => { setError(null); setStep("intro") }}>Try again</Button></div>}
     {error && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{error}</p>{requiresRecentAuth && <p className="text-muted-foreground">For this security step, confirm your account sign-in again.</p>}</div>}

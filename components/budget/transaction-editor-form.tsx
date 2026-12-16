@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react"
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import { rememberLastFund, TransactionFundField, useTransactionFund } from "./transaction-fund-field"
 import { ResponsiveDialogFrame, TrayHeader } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
@@ -206,7 +206,7 @@ export function TransactionEditorForm({
     } finally {
       setIsLoadingTaxonomy(false)
     }
-  }, [getTransactionReferences])
+  }, [getTransactionReferences, setCards, setError, setIsLoadingTaxonomy, setQuickPickTags, setTags])
 
   const loadContexts = useCallback(async () => {
     setIsLoadingContexts(true)
@@ -219,7 +219,7 @@ export function TransactionEditorForm({
     } finally {
       setIsLoadingContexts(false)
     }
-  }, [financialAuthority])
+  }, [financialAuthority, setContextLoadError, setContexts, setIsLoadingContexts])
 
   useEffect(() => {
     if (contextPickerOpen) {
@@ -232,9 +232,10 @@ export function TransactionEditorForm({
       setContextPickerOpen(false)
       setTagPickerOpen(false)
     }
-  }, [open])
+  }, [open, setContextPickerOpen])
 
-  useEffect(() => {
+  // Runs when the editor opens or closes, or is given another transaction (the effect below).
+  const syncEditorWithOpen = useEffectEvent(() => {
     if (!open) {
       // A typed create draft survives dismissal (an accidental swipe or Escape must
       // not discard input); an empty one, or an edit, re-initializes on next open.
@@ -268,7 +269,8 @@ export function TransactionEditorForm({
       setRecurringBillingType("day_of_month")
       setRecurringBillingDay(String(parseTransactionDate(transaction.date).getDate()))
     }
-  }, [isEditMode, loadTaxonomy, open, transaction])
+  })
+  useEffect(() => { syncEditorWithOpen() }, [isEditMode, loadTaxonomy, open, transaction])
 
   useEffect(() => {
     if (!open) {
@@ -287,7 +289,7 @@ export function TransactionEditorForm({
     }, 200)
 
     return () => window.clearTimeout(timeoutId)
-  }, [isEditMode, open, showNewCard, showNewTag])
+  }, [amountInputRef, didAutoFocusOnOpenRef, isEditMode, open, showNewCard, showNewTag])
 
   useEffect(() => {
     if (!open || isEditMode) {
@@ -331,7 +333,7 @@ export function TransactionEditorForm({
     }, 300)
 
     return () => window.clearTimeout(timeoutId)
-  }, [expense, financialAuthority, isEditMode, open])
+  }, [appliedSuggestionExpenseRef, expense, financialAuthority, isEditMode, open, setSuggestions, suggestionRequestRef])
 
   const resetForm = () => {
     const now = new Date()

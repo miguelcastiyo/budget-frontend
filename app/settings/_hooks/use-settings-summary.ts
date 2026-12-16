@@ -4,7 +4,6 @@ import { useEffect, useState } from "react"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { getCurrentMonthKey } from "@/lib/date-filters"
 import { FinancialDomainError } from "@/lib/domain/financial/errors"
-import type { BudgetSettingsResolvedResponse, RecurringExpensesResponse } from "@/lib/domain/financial/app-types"
 import { budgetSummary, countSummary, lastImportSummary, recurringSummary } from "@/lib/domain/financial/settings-summary"
 
 export interface SettingsSummary {
@@ -38,8 +37,8 @@ export function useSettingsSummary(): SettingsSummary {
     // Each read is wrapped so one that throws synchronously still only blanks its own row.
     const read = <T,>(operation: () => Promise<T> | T) => Promise.resolve().then(operation)
     void Promise.allSettled([
-      read(() => authority.getBudgetResolution(month) as Promise<BudgetSettingsResolvedResponse>),
-      read(() => authority.getRecurringExpenses(month) as Promise<RecurringExpensesResponse>),
+      read(() => authority.getBudgetResolution(month)),
+      read(() => authority.getRecurringExpenses(month)),
       read(() => authority.getTags()),
       read(() => authority.getContexts()),
       read(() => authority.getCards()),

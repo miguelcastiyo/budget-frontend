@@ -1,13 +1,12 @@
 "use client"
 
-import { useEffect, useState, type ComponentType } from "react"
+import { type ComponentType } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { LayoutDashboard, LineChart, Plus, Receipt, Settings } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { getCurrentMonthKey } from "@/lib/date-filters"
 import { useAuth } from "@/components/auth/auth-provider"
-import { hasTransactionViewState } from "@/lib/transaction-view-state"
+import { useTransactionsHref } from "@/hooks/use-transactions-href"
 import { useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
 import { tabForPath, type NavTab } from "@/lib/navigation/origin"
 
@@ -86,13 +85,7 @@ export function BottomNav({ activeTab }: { activeTab?: NavTab } = {}) {
   const { profile } = useAuth()
   const pathname = usePathname()
   const { openCreate } = useTransactionSheet()
-  const [transactionsHref, setTransactionsHref] = useState("/transactions")
-
-  useEffect(() => {
-    try {
-      setTransactionsHref(hasTransactionViewState(profile?.id ?? "") ? "/transactions?resume=1" : `/transactions?month=${getCurrentMonthKey()}`)
-    } catch { setTransactionsHref(`/transactions?month=${getCurrentMonthKey()}`) }
-  }, [profile?.id])
+  const transactionsHref = useTransactionsHref(profile?.id)
 
   return (
     <nav className="mobile-bottom-nav lg:hidden" aria-label="Primary">

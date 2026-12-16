@@ -1,13 +1,6 @@
-const fs = require("node:fs")
-const Module = require("node:module")
-const path = require("node:path")
 const { webcrypto } = require("node:crypto")
-const ts = require("typescript")
 const assert = require("node:assert/strict")
-const root = path.resolve(__dirname, "..")
-const resolve = Module._resolveFilename
-Module._resolveFilename = function (request, parent, isMain, options) { return resolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
-require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename)
+require("./ts-loader.cjs")
 global.window = { isSecureContext: true, crypto: webcrypto }
 global.crypto = webcrypto
 const { EncryptedFinancialAuthority } = require("../lib/privacy/encrypted-authority/authority.ts")
