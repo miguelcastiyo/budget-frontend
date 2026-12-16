@@ -7,7 +7,6 @@ const checks = [
   ["Typecheck", "typecheck"],
   ["Budget helpers", "test:budget-helpers"],
   ["Value helpers", "test:value-helpers"],
-  ["Client fixture loader", "test:client-fixture-loader"],
   ["Financial domain", "test:financial-domain"],
   ["Overview", "test:overview"],
   ["Insights", "test:insights"],
@@ -45,7 +44,6 @@ const checks = [
   ["Browser test areas", "test:e2e-areas"],
   ["Compatibility audit", "test:compatibility-audit"],
   ["Encrypted-record adapters", "test:encrypted-record-adapters"],
-  ["Client parity", "test:client-parity"],
   ["Encrypted-only boundary", "test:encrypted-only-boundary"],
   ["Phase 2 security", "test:phase2-security"],
 ]

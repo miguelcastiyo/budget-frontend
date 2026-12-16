@@ -12,11 +12,6 @@ export function sourceBreakdown(entries: FundLedgerEntry[], fundId: string): Rec
   for (const entry of activeLedgerEntries(entries, fundId)) result[entry.sourceType in result ? entry.sourceType : "manual"] += entry.direction === "in" ? entry.amountCents : -entry.amountCents
   return Object.fromEntries(Object.entries(result).map(([key, value]) => [key, formatMoneyCents(value)])) as Record<FundEntrySource, string>
 }
-export function goalState(fund: Fund, entries: FundLedgerEntry[]) { const balance = ledgerBalance(entries, fund.id); const goal = fund.goalAmountCents; return { balance, balanceText: formatMoneyCents(balance), remaining: goal === null ? null : formatMoneyCents(Math.max(0, goal - balance)), percentFunded: goal === null || goal === 0 ? null : formatMoneyCents(Math.round((balance * 10000) / goal)), isGoalMet: goal !== null && balance >= goal, status: fund.status } }
-export function archiveFund(fund: Fund): Fund { return { ...fund, status: "archived" } }
-export function restoreFund(fund: Fund): Fund { return { ...fund, status: "active" } }
-export function canReceiveEntry(fund: Fund): boolean { return fund.status === "active" }
-export function orderedFunds(funds: Fund[]): Fund[] { return [...funds].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "en-US") || a.id.localeCompare(b.id)) }
 
 /**
  * Where a fund's money came from and went: everything put in (any source, a move from another fund

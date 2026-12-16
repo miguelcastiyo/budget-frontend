@@ -117,20 +117,6 @@ export function transactionSummary(records: TransactionRecord[], filter: Transac
   }
 }
 
-export function rankExpenseSuggestions(records: TransactionRecord[], query: string): string[] {
-  const normalizedQuery = query.trim().toLocaleLowerCase("en-US")
-  const aggregates = new Map<string, { label: string; frequency: number; newest: string; rank: number }>()
-  for (const record of visibleTransactions(records)) {
-    const label = record.expense.trim(); const normalized = label.toLocaleLowerCase("en-US")
-    const rank = normalized === normalizedQuery ? 0 : normalized.startsWith(normalizedQuery) ? 1 : normalized.includes(normalizedQuery) ? 2 : 99
-    if (rank === 99) continue
-    const current = aggregates.get(normalized)
-    if (!current) aggregates.set(normalized, { label, frequency: 1, newest: record.date, rank })
-    else { current.frequency += 1; current.newest = current.newest < record.date ? record.date : current.newest; current.rank = Math.min(current.rank, rank) }
-  }
-  return [...aggregates.values()].sort((a, b) => a.rank - b.rank || b.frequency - a.frequency || b.newest.localeCompare(a.newest) || a.label.localeCompare(b.label, "en-US")).map((item) => item.label)
-}
-
 export function duplicateFingerprint(input: { date: string; amount: string | number; expense: string; category: string; isSplit: boolean; tagId: string | null; cardId: string | null }): string {
   const normalizedExpense = input.expense.trim().replace(/\s+/g, " ").toLowerCase()
   return [input.date, formatMoneyCents(parseMoneyCents(input.amount)), normalizedExpense, input.category, input.isSplit ? "1" : "0", input.tagId ?? "", input.cardId ?? ""].join("|")

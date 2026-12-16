@@ -68,7 +68,7 @@ BUDGET_NODE_BIN=/path/to/node BUDGET_ALLOW_NODE_MISMATCH=1 scripts/dev-local.sh
 
 ## Validation commands
 
-`npm test` runs the deterministic frontend suite, including typecheck, domain, authority, encrypted-boundary, security, fixture, and helper checks. The checks run in parallel; each prints `ok` or `FAIL` as it finishes, and the full output of every failed check is printed at the end.
+`npm test` runs the deterministic frontend suite, including typecheck, domain, authority, encrypted-boundary, security and helper checks. The checks run in parallel; each prints `ok` or `FAIL` as it finishes, and the full output of every failed check is printed at the end.
 
 Use the following commands for broader validation:
 

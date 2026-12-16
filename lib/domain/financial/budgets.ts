@@ -1,15 +1,7 @@
 import { monthKey } from "./clock"
 import { FinancialDomainError } from "./errors"
-import { allocateByPercent, formatMoneyCents, roundHalfUp } from "./money"
+import { allocateByPercent, formatMoneyCents } from "./money"
 import type { BudgetSettingsRecord } from "./types"
-
-export function hourlyMonthlyIncome(rateCents: number, hoursHundredths: number): number { return roundHalfUp(rateCents * hoursHundredths * 52, 12 * 100) }
-
-export function composedMonthlyIncome(input: Pick<BudgetSettingsRecord, "incomeSourceType" | "primaryMonthlyIncomeCents" | "primaryHourlyRateCents" | "primaryWeeklyHoursHundredths" | "sideIncomeType" | "sideMonthlyIncomeCents" | "sideHourlyRateCents" | "sideWeeklyHoursHundredths">): number {
-  const primary = input.incomeSourceType === "monthly" ? input.primaryMonthlyIncomeCents ?? 0 : hourlyMonthlyIncome(input.primaryHourlyRateCents ?? 0, input.primaryWeeklyHoursHundredths ?? 0)
-  const side = input.sideIncomeType === "monthly" ? input.sideMonthlyIncomeCents ?? 0 : input.sideIncomeType === "hourly" ? hourlyMonthlyIncome(input.sideHourlyRateCents ?? 0, input.sideWeeklyHoursHundredths ?? 0) : 0
-  return primary + side
-}
 
 export function validateBudget(settings: BudgetSettingsRecord): void {
   if (settings.monthlyIncomeCents <= 0) throw new FinancialDomainError("VALIDATION_FAILED")

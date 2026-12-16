@@ -89,8 +89,6 @@ function csvTransaction(row: CsvRow, fields: { id: string; userId: string; date:
     throw new FinancialDomainError("VALIDATION_FAILED", "Request validation failed", [{ field: "split_paid_back", message }])
   }
 }
-
-export function rollbackImport(records: TransactionRecord[], batchPrefix: string): TransactionRecord[] { return records.map((record) => record.id.startsWith(`${batchPrefix}:`) ? { ...record, isDeleted: true } : record) }
 export function escapeCsvField(value: string | null | undefined): string {
   const text = value ?? ""
   const safeText = /^[=+\-@]/.test(text) ? `'${text}` : text

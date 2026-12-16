@@ -101,17 +101,6 @@ export function resolveRules(rules: RecurringRule[], month: string): RecurringRu
   return [...applicable.values()].sort((a, b) => a.id.localeCompare(b.id))
 }
 
-export function scheduleChange(rules: RecurringRule[], ruleId: string, effectiveMonth: string, changes: Partial<Pick<RecurringRule, "expense" | "amountCents" | "category" | "billingType" | "billingDay">>): RecurringRule[] {
-  const month = monthKey(effectiveMonth)
-  const current = rules.find((rule) => rule.id === ruleId)
-  if (!current) throw new Error("REFERENCE_NOT_FOUND")
-  if (current.endsMonth !== null && current.endsMonth >= month) throw new Error("BUDGET_VERSION_CONFLICT")
-  if (current.startsMonth >= month) throw new Error("BUDGET_VERSION_CONFLICT")
-  const prior = { ...current, endsMonth: previousMonth(month) }
-  const next = { ...current, ...changes, id: `${current.id}:v${month}`, startsMonth: month, endsMonth: null }
-  return rules.map((rule) => rule.id === ruleId ? prior : rule).concat(next)
-}
-
 export function previousMonth(month: string): string {
   const [year, number] = monthKey(month).split("-").map(Number)
   const date = new Date(Date.UTC(year, number - 2, 1))
