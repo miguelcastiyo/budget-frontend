@@ -41,6 +41,26 @@ test("Privacy & Vault: status, how you unlock, devices and how privacy works", a
   await expect(page.getByRole("dialog", { name: "Change passphrase" })).toBeVisible()
 })
 
+test("Privacy & Vault: the passphrase tray keeps its title while it closes and opens empty again", async ({ page }) => {
+  await openVault(page)
+  const open = page.getByRole("region", { name: "How you unlock" }).getByRole("button", { name: /Passphrase/ })
+  await open.click()
+  const sheet = page.getByRole("dialog", { name: "Change passphrase" })
+  await sheet.getByLabel("Current Vault passphrase").fill("typed before closing")
+  // Record every tray title shown from here until the tray is gone.
+  await page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as unknown as { trayTitles: string[] }).trayTitles = seen
+    new MutationObserver(() => document.querySelectorAll("[role=dialog] h2").forEach((h) => seen.push(h.textContent ?? ""))).observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+  expect(await page.evaluate(() => (window as unknown as { trayTitles: string[] }).trayTitles)).not.toContain("Unlock your Vault")
+
+  await open.click()
+  await expect(page.getByRole("dialog", { name: "Change passphrase" }).getByLabel("Current Vault passphrase")).toHaveValue("")
+})
+
 test("Privacy & Vault: Lock now, then Unlock from the status card", async ({ page }) => {
   await openVault(page)
   const status = page.getByTestId("vault-status")

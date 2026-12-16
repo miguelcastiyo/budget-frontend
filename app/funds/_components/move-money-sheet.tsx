@@ -12,6 +12,7 @@ import { parseMoneyCents } from "@/lib/domain/financial/money"
 import { cn } from "@/lib/utils"
 import { cents, money, moveButtonLabel, moveEffect } from "../_lib/fund-copy"
 import { Amount } from "@/components/privacy/amount"
+import { useResetOnOpen } from "@/hooks/use-reset-on-open"
 
 const typedCents = (value: string) => {
   const clean = value.replace(/[$,\s]/g, "")
@@ -29,12 +30,15 @@ export function MoveMoneySheet({ open, onOpenChange, fund, onMoved }: { open: bo
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!open) return
-    let cancelled = false
+  useResetOnOpen(open, fund.id, () => {
     setLoading(true)
     setError(null)
     setAmount(balanceCents > 0 ? (balanceCents / 100).toFixed(2) : "")
+  })
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
     financialAuthority.getFunds({ status: "active" }).then(
       (response) => {
         if (cancelled) return
@@ -46,9 +50,7 @@ export function MoveMoneySheet({ open, onOpenChange, fund, onMoved }: { open: bo
       () => { if (!cancelled) { setError("Couldn’t load your funds."); setLoading(false) } },
     )
     return () => { cancelled = true }
-    // Reset only when the sheet opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, fund.id])
+  }, [open, fund.id, financialAuthority])
 
   const to = funds.find((item) => item.id === toId) ?? null
   const amountCents = typedCents(amount)

@@ -69,10 +69,6 @@ export function columnValues(rows: Record<string, string>[], header: string | un
   return [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
 }
 
-export function blankCount(rows: Record<string, string>[], header: string | undefined): number {
-  return header ? rows.filter((row) => !row[header]?.trim()).length : 0
-}
-
 /** Dates like "11/28" that need a year to be read. */
 export function yearlessDates(rows: Record<string, string>[], header: string | undefined): { count: number; example: string | null } {
   if (!header) return { count: 0, example: null }

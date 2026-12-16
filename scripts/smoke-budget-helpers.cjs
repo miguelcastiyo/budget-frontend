@@ -78,15 +78,12 @@ assertEqual(savedRule.billingDay, 27, "commitment hydration preserves its stored
 const scheduledRule = { ...savedRule, id: "rule_27:v2026-08", startsMonth: "2026-08", endsMonth: null, amountCents: 130000 }
 assertEqual(recurringDomain.previousMonth("2026-01"), "2025-12", "recurring version boundary handles year rollover")
 assertEqual(recurringDomain.resolveRules([savedRule, scheduledRule], "2026-08")[0].id, scheduledRule.id, "scheduled recurring version wins at its effective month")
-assertEqual(recurringTimeline.recurringVersionForMonth([savedRule, scheduledRule], savedRule.seriesId, "2026-07").id, savedRule.id, "timeline selector keeps the historical version for its month")
-assertEqual(recurringTimeline.recurringVersionForMonth([savedRule, scheduledRule], savedRule.seriesId, "2026-09").id, scheduledRule.id, "timeline selector uses the effective scheduled version")
 assertEqual(recurringTimeline.recurringVersionOverlaps([savedRule, { ...scheduledRule, endsMonth: null }]).length, 1, "overlapping recurring versions are detectable")
 const futureCommitment = { ...savedRule, id: "future_rule", starts_month: "2026-09", ends_month: null }
 const endedCommitment = { ...savedRule, id: "ended_rule", starts_month: "2026-01", ends_month: "2026-06" }
 assertEqual(recurringSeries.getVersionForMonth([futureCommitment], "2026-08"), null, "future recurring commitment is hidden before its start month")
 assertEqual(recurringSeries.getVersionForMonth([endedCommitment], "2026-07"), null, "ended recurring commitment is hidden after its end month")
 assertEqual(recurringSeries.getVersionForMonth([endedCommitment], "2026-06")?.id, "ended_rule", "recurring commitment remains visible through its end month")
-assertEqual(recurringSeries.hasFutureScheduledChange([{ id: "rule_27", series_id: "rule_27", starts_month: "2026-01", is_active: true }, { id: "rule_27:v2026-08", series_id: "rule_27", starts_month: "2026-08", is_active: true }], "2026-07"), true, "recurring series detects an existing future scheduled change")
 const seedTransaction = { id: "seed_txn", date: "2026-07-27", expense: "Rent", amountCents: 120000, category: "needs", isSplit: false, notes: null, source: "manual", recurringExpenseId: null, importFingerprint: null, tagId: "tag_1", contextId: null, cardId: "card_1", isDeleted: false, createdSequence: 1 }
 const seedOccurrence = { id: "rule_27:2026-07", recurringExpenseId: "rule_27", occurrenceMonth: "2026-07-01", dueDate: "2026-07-27", transactionId: "seed_txn" }
 assertEqual(recurringDomain.existingTransactionForOccurrence([seedTransaction], seedOccurrence, savedRule)?.id, "seed_txn", "manual seed transaction is reused for its first occurrence")
@@ -329,17 +326,9 @@ assertEqual(
 assertEqual(formatters.formatCurrency("1234.5"), "$1,234.50", "currency formatter renders dollars")
 assertEqual(formatters.formatCategory("savings"), "Savings", "category formatter renders savings label")
 assertEqual(formatters.getCategoryColorClass("unknown"), "bg-muted", "category color falls back for unknown values")
-assertEqual(formatters.getCategoryTextClass("unknown"), "text-muted-foreground", "category text color falls back for unknown values")
 
 assertEqual(insights.formatShortCurrency(1500), "$1.5k", "short currency abbreviates thousands")
 assertEqual(insights.formatShortCurrency(Number.NaN), "$0", "short currency handles non-finite numbers")
-assertEqual(insights.formatTooltipCurrency(["42.5"]), "$42.50", "tooltip currency reads array payloads")
-assertEqual(insights.formatMonthAxisLabel("2026-05", false), "May", "month axis label renders month")
-assertEqual(insights.formatMonthAxisLabel("2026-05", true), "May 26", "month axis label includes short year")
-assertEqual(insights.formatMonthAxisLabel("not-a-month", true), "not-a-month", "month axis label falls back for invalid values")
-assertEqual(insights.formatMonthTooltipLabel("2026-05"), "May 2026", "month tooltip label renders full month")
-assertEqual(insights.tagColor(0), "var(--color-chart-1)", "tag color uses theme chart palette first")
-assertEqual(insights.tagColor(20), "color-mix(in srgb, var(--color-chart-1) 58%, var(--color-foreground))", "tag color generates deterministic overflow colors")
 assertEqual(insights.dayLabel("Monday"), "MON", "day label abbreviates day names")
 
 assertEqual(money.parseDisplayMoneyCents("12.34"), 1234, "display money parser converts to cents")

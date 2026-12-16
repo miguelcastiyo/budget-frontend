@@ -4,6 +4,7 @@ import { compareMonthKeys, formatMonthLabel, getNextMonthKey, getPreviousMonthKe
 import { formatSavingsCurrency } from "@/lib/formatters"
 import type { BudgetSettings, BudgetSettingsVersionItem } from "./app-types"
 import { budgetSummary } from "./settings-summary"
+import { parseDisplayMoneyCents } from "./money"
 
 export type BudgetVersionLike = Pick<
   BudgetSettingsVersionItem,
@@ -13,7 +14,7 @@ export type BudgetVersionLike = Pick<
 const month = (value: string) => value.slice(0, 7)
 const fromOf = (version: BudgetVersionLike) => month(version.applies_from_month)
 const untilOf = (version: BudgetVersionLike) => (version.applies_until_month ? month(version.applies_until_month) : null)
-const cents = (value: string | null | undefined) => Math.round(Number(String(value ?? "0").replace(/,/g, "")) * 100) || 0
+const cents = parseDisplayMoneyCents
 
 /** "December 2026". */
 export function longMonth(value: string): string {

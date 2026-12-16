@@ -3,6 +3,7 @@
 import { formatCurrency } from "@/lib/formatters"
 import type { Category, Transaction, UpdateTransactionRequest } from "./app-types"
 import type { FundDelete } from "./fund-paid"
+import { parseDisplayMoneyCents } from "./money"
 
 export type BulkAction =
   | { kind: "tag"; tagId: string }
@@ -14,7 +15,7 @@ export type BulkAction =
 
 export type BulkKind = BulkAction["kind"]
 
-const cents = (value: string) => Math.round(Number(String(value).replace(/,/g, "")) * 100) || 0
+const cents = parseDisplayMoneyCents
 const plural = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`
 
 /** The update one change sends; null for delete. */

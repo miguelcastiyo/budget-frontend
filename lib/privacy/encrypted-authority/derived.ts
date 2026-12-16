@@ -13,6 +13,7 @@ import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import { fundFlows, isFundSpent, ledgerBalance, type Fund, type FundLedgerEntry } from "@/lib/domain/financial/funds"
 import { planSummary, type SavingsPlan } from "@/lib/domain/financial/savings"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
+import { ordinal } from "@/lib/month-labels"
 import { dailyAllowanceCents } from "@/lib/domain/financial/pace"
 import { recurringTimeline } from "@/lib/domain/financial/recurring-timeline"
 import type { RehydratedFinancialState } from "./rehydrate"
@@ -128,8 +129,6 @@ function budgetFor(state: RehydratedFinancialState, month: string) {
   const budget = monthBudgetCents(state, month)
   return budget ? { incomeCents: budget.incomeCents, amounts: { needs: formatMoneyCents(budget.planned.needs), wants: formatMoneyCents(budget.planned.wants), savings: formatMoneyCents(budget.planned.savings) } } : null
 }
-
-const ordinal = (day: number) => `${day}${day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th"}`
 
 export function encryptedInsights(state: RehydratedFinancialState, from: string, to: string, today = getLocalDateKey()): InsightsMetricsResponse {
   // Bills are projected from the recurring rules for the range and for the

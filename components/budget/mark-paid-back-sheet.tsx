@@ -13,6 +13,7 @@ import type { FundChange } from "@/lib/domain/financial/fund-paid"
 import type { Transaction } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { Amount } from "@/components/privacy/amount"
+import { useResetOnOpen } from "@/hooks/use-reset-on-open"
 
 type When = "today" | "yesterday" | "pick"
 
@@ -40,24 +41,25 @@ export function MarkPaidBackSheet({ transaction, open, onOpenChange, today, onDo
   const fundPaid = transaction?.fund_paid ?? null
   const owed = transaction?.split?.status === "owed" ? transaction.split.owed : "0.00"
 
-  useEffect(() => {
-    if (!open || !transaction) return
+  useResetOnOpen(open && transaction !== null, transaction?.id, () => {
     setAmount(owed)
     setWhen("today")
     setPicked(today)
     setFundChange("fund")
     setError(null)
     setFundBalanceCents(null)
-    if (!fundPaid) return
+  })
+
+  const fundId = open ? fundPaid?.fund_id : undefined
+  useEffect(() => {
+    if (!fundId) return
     let cancelled = false
     authority.getFunds({ status: "all" }).then((funds) => {
-      const balance = funds.items.find((item) => item.id === fundPaid.fund_id)?.current_balance
+      const balance = funds.items.find((item) => item.id === fundId)?.current_balance
       if (!cancelled && balance != null) setFundBalanceCents(parseMoneyCents(balance))
     }).catch(() => {})
     return () => { cancelled = true }
-    // Reset only when the sheet opens for a purchase.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, transaction?.id])
+  }, [fundId, transaction?.id, authority])
 
   if (!transaction) return null
   const owedCents = parseMoneyCents(owed)

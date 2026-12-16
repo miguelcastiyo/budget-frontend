@@ -2,6 +2,7 @@ import { daysInMonth, monthDateRange, weekdayOfDate } from "./clock"
 import { sameRecurringReference } from "./recurring"
 import { filterTransactions } from "./transactions"
 import type { TransactionRecord } from "./types"
+import { addMonths } from "@/lib/month-labels"
 
 // Insights review: what was really spent in a window, and how it compares with
 // the same days of the months before. Definitions live in docs/insights.md.
@@ -37,11 +38,7 @@ export interface InsightsReview {
 const sum = (records: TransactionRecord[]) => records.reduce((total, item) => total + item.amountCents, 0)
 const tagKey = (tagId: string | null) => tagId == null || tagId === "" ? "" : String(tagId)
 
-export function addMonths(month: string, offset: number): string {
-  const [year, number] = month.split("-").map(Number)
-  const index = year * 12 + (number - 1) + offset
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`
-}
+export { addMonths } from "@/lib/month-labels"
 
 function dayCount(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1

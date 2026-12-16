@@ -1,7 +1,8 @@
 import { format } from "date-fns"
 import type { Category } from "@/lib/domain/financial/app-types"
 import { parseDateValue } from "@/lib/date-filters"
-import { formatMoneyCents, tryParseMoneyCents } from "@/lib/domain/financial/money"
+import { tryParseMoneyCents } from "@/lib/domain/financial/money"
+import { formatCurrencyCents as money } from "@/lib/formatters"
 
 export const CATEGORIES: Array<{ value: Category; label: string; dot: string; selected: string }> = [
   { value: "needs", label: "Needs", dot: "bg-needs", selected: "border-needs bg-needs/15" },
@@ -13,11 +14,8 @@ export function categoryLabel(category: Category | ""): string {
   return CATEGORIES.find((item) => item.value === category)?.label ?? ""
 }
 
-export function money(cents: number): string {
-  const sign = cents < 0 ? "-" : ""
-  const [whole, fraction] = formatMoneyCents(Math.abs(cents)).split(".")
-  return `${sign}$${Number(whole).toLocaleString("en-US")}.${fraction}`
-}
+/** "$1,234.50", "-$12.00" */
+export { formatCurrencyCents as money } from "@/lib/formatters"
 
 /** "Thu, Dec 10 · 8:42 AM" */
 export function capturedLabel(capturedAt: string): string {

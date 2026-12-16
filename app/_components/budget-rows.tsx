@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { Card } from "@/components/ui/card"
-import { formatCategory, formatSavingsCurrency, getCategoryColorClass } from "@/lib/formatters"
+import { formatCategory, formatSavingsCents as money, getCategoryColorClass } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
 import { formatMonthValue } from "@/lib/date-filters"
 import { Amount } from "@/components/privacy/amount"
@@ -10,7 +10,6 @@ import { useHideAmounts } from "@/components/privacy/hide-amounts-provider"
 import type { BudgetRowView } from "../_lib/overview-view"
 import { ProgressBar } from "./progress-bar"
 
-const money = (cents: number) => formatSavingsCurrency(cents / 100)
 
 const NOTE_DOT: Record<string, string> = {
   good: "bg-success",

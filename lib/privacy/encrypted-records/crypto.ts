@@ -23,7 +23,6 @@ async function deterministicToken(prefix: string, value: string): Promise<string
 }
 
 export function createDeterministicEncryptedRecordId(value: string): Promise<string> { return deterministicToken("rec_", value) }
-export function createDeterministicEncryptedRecordMutationId(value: string): Promise<string> { return deterministicToken("mut_", value) }
 
 export async function encryptRecord(runtimeKey: CryptoKey, vaultId: string, value: unknown, revision = 1, id = recordId()): Promise<{ envelope: EncryptedRecordEnvelope; idempotencyKey: string }> {
   if (!runtimeKey || runtimeKey.extractable) throw new EncryptedRecordClientError("VAULT_LOCKED", "An unlocked non-extractable Vault is required")

@@ -80,11 +80,6 @@ export interface RecurringExpensesResponse {
   income?: string | null
 }
 
-export interface RecurringExpenseSeriesResponse {
-  series_id: string
-  items: RecurringExpense[]
-}
-
 // Budget Settings
 export interface BudgetSettings {
   monthly_income: string
@@ -622,44 +617,6 @@ export interface UpdateFundEntryRequest {
   note?: string | null
 }
 
-export interface FundCloseoutSummaryFund {
-  id: string
-  name: string
-  fund_type: FundType
-  goal_amount: string | null
-  current_balance: string
-  percent_funded: string | null
-}
-
-export interface FundCloseoutSummaryFundRow {
-  fund: FundCloseoutSummaryFund
-  closeout_contributed: string
-  closeout_count: number
-}
-
-export interface FundCloseoutSummaryMonthAllocation {
-  fund_id: string
-  fund_name: string
-  amount: string
-}
-
-export interface FundCloseoutSummaryMonth {
-  month: string
-  result_type: MonthCloseoutResultType
-  surplus_amount: string
-  allocated_to_funds: string
-  unassigned_amount: string
-  fund_allocations: FundCloseoutSummaryMonthAllocation[]
-}
-
-export interface FundCloseoutSummaryResponse {
-  year: number
-  total_closeout_contributed: string
-  funds: FundCloseoutSummaryFundRow[]
-  unassigned_closeout_total: string
-  months: FundCloseoutSummaryMonth[]
-}
-
 export interface MonthOverviewResponse {
   month: string
   budget: MonthOverviewBudget
@@ -970,86 +927,13 @@ export interface DetectedSubscriptionItem {
   starts_month: string
 }
 
-// Import/Export
-export interface CsvImportErrorItem {
-  row: number
-  field: string
-  message: string
-}
-
 export type CsvImportField = "date" | "expense" | "amount" | "category" | "tag" | "card" | "context" | "is_split" | "notes" | "split_total" | "split_settle" | "split_paid_back" | "split_paid_back_on"
 
 export type CsvImportMapping = Partial<Record<CsvImportField, string>>
 
-export interface CsvImportColumnProfileValue {
-  value: string
-  count: number
-}
-
-export interface CsvImportColumnProfile {
-  header: string
-  blank_count: number
-  unique_values_truncated: boolean
-  unique_values: CsvImportColumnProfileValue[]
-}
-
-export interface CsvImportDateProfile {
-  header: string
-  full_date_count: number
-  yearless_date_count: number
-  yearless_examples: string[]
-  invalid_examples: string[]
-}
-
-export interface CsvImportAmountStrategy {
-  blank_mapped_amount: "error" | "skip"
-}
-
 export type CsvImportTagStrategyEntry =
   | { mode: "existing"; tag_id: string }
   | { mode: "new"; name: string }
-
-export interface CsvImportPreviewResponse {
-  mode: "preview"
-  headers: string[]
-  sample_rows: Record<string, string>[]
-  column_profiles: CsvImportColumnProfile[]
-  date_profiles: CsvImportDateProfile[]
-  suggested_mapping: CsvImportMapping
-  total_rows: number
-  limits: {
-    max_bytes: number
-    max_rows: number
-    max_returned_errors: number
-  }
-}
-
-export interface CsvImportNewTag {
-  name: string
-  icon_key: string
-}
-
-export interface CsvImportNewCard {
-  name: string
-}
-
-export interface CsvImportResponse {
-  status: "completed" | "partial" | "failed"
-  message: string
-  mode: "dry_run" | "commit"
-  total_rows: number
-  valid_rows: number
-  imported_rows: number
-  duplicate_rows: number
-  invalid_rows: number
-  skipped_rows: number
-  skipped_blank_amount_rows: number
-  errors_truncated: boolean
-  max_returned_errors: number
-  errors: CsvImportErrorItem[]
-  new_tags: CsvImportNewTag[]
-  new_cards: CsvImportNewCard[]
-}
 
 export type DataRunType = "import" | "export"
 export type DataRunStatus = "started" | "completed" | "partial" | "failed"

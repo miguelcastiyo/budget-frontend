@@ -100,10 +100,3 @@ export function serializeEncryptedRecord(record: Pick<TypedEncryptedRecord, "fam
     data: canonicalData(record.data),
   }
 }
-
-export function sameEncryptedReference(left: unknown, right: unknown): boolean {
-  if (left == null || right == null) return false
-  const first = String(left)
-  const second = String(right)
-  return first === second || (Number.isFinite(Number(first)) && Number.isFinite(Number(second)) && Number(first) === Number(second))
-}

@@ -32,10 +32,6 @@ export function splitAmounts(text: string): AmountPart[] {
   return parts
 }
 
-export function hasAmount(text: string): boolean {
-  return new RegExp(AMOUNT_PATTERN.source).test(text)
-}
-
 /** A label (aria-label, title) with each amount replaced by words a screen reader can say. */
 export function maskAmountsInLabel(text: string): string {
   return text.replace(AMOUNT_PATTERN, HIDDEN_AMOUNT_LABEL)

@@ -87,10 +87,6 @@ assert.equal(paid.payPickCents({ ...hotel() }, "fund_1"), 91240, "an owed split 
 assert.equal(paid.payPickCents({ ...hotel({ splitSettle: "settled" }) }, "fund_1"), 45620, "a settled split pays your share")
 
 // Words
-assert.deepEqual(split.splitChip(hotel()), { tone: "owed", text: "Owed $456.20" })
-assert.deepEqual(split.splitChip(rest), { tone: "done", text: "Paid back Oct 28" })
-assert.equal(split.splitChip(hotel({ splitSettle: "settled" })), null, "settled from the start has no chip")
-assert.equal(split.splitOfLine(hotel()), "of $912.40")
 assert.equal(split.waitingText("2026-10-14", "2026-10-28"), "Waiting · 14 days")
 assert.equal(split.waitingText("2026-10-27", "2026-10-28"), "Waiting · 1 day")
 assert.equal(split.waitingText("2026-10-28", "2026-10-28"), "Waiting · today")

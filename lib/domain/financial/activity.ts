@@ -3,6 +3,7 @@
 import { formatDateValue, formatMonthLabel, getMonthDateRange } from "@/lib/date-filters"
 import { formatCurrency } from "@/lib/formatters"
 import type { Category, SortOrder, TransactionFilters, TransactionGroupTotal, TransactionMark, TransactionSummary } from "./app-types"
+import { parseDisplayMoneyCents } from "./money"
 
 export type ActivityWhen = "month" | "last_30_days" | "this_year" | "all" | "custom"
 export type SearchScope = "month" | "all"
@@ -33,7 +34,7 @@ export interface ActivityReferences {
   contexts: Array<{ id: string; name: string }>
 }
 
-const cents = (value: string | null | undefined) => Math.round(Number(String(value ?? "0").replace(/,/g, "")) * 100) || 0
+const cents = parseDisplayMoneyCents
 const money = (value: string | number) => formatCurrency(value)
 
 function shiftDays(date: string, days: number): string {

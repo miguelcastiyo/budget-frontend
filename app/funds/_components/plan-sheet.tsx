@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { cents, money, monthName, monthShort } from "../_lib/fund-copy"
 import { GoalBar } from "./fund-parts"
 import { Amount } from "@/components/privacy/amount"
+import { useResetOnOpen } from "@/hooks/use-reset-on-open"
 
 const STEP = 2500
 /** The amount as typed: whole dollars, or with cents when there are any. */
@@ -50,13 +51,11 @@ export function PlanSheet({ open, onOpenChange, month, onSaved }: { open: boolea
     .sort((a, b) => (a.fund.target_month ?? "9999").localeCompare(b.fund.target_month ?? "9999"))
   const fundKey = funds.map((item) => `${item.fund.id}:${item.planned_amount}`).join("|")
 
-  useEffect(() => {
-    if (!open) return
+  // The saved plan can arrive after the sheet opens; it then replaces the draft too.
+  useResetOnOpen(open, fundKey, () => {
     setDraft(Object.fromEntries(funds.map((item) => [item.fund.id, cents(item.planned_amount)])))
     setTyped({})
-    // Reset only when the sheet opens or the saved plan changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, fundKey])
+  })
 
   const budget = data?.budget.savings_budget == null ? null : cents(data.budget.savings_budget)
   const assigned = Object.values(draft).reduce((sum, value) => sum + value, 0)

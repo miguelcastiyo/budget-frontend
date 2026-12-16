@@ -1,4 +1,3 @@
-import type { Preset } from "@/lib/domain/financial/app-types"
 
 export interface DateRangeFilter {
   date_from: string
@@ -52,19 +51,6 @@ export function compareMonthKeys(left: string, right: string): number {
 
   return leftDate.getTime() - rightDate.getTime()
 }
-
-export function isFutureMonth(month: string, now = new Date()): boolean {
-  return compareMonthKeys(month, getCurrentMonthKey(now)) > 0
-}
-
-export const transactionFilterPresets: { value: Preset | "all"; label: string }[] = [
-  { value: "all", label: "All Time" },
-  { value: "last_7_days", label: "Last 7 Days" },
-  { value: "last_30_days", label: "Last 30 Days" },
-  { value: "month_to_date", label: "This Month" },
-  { value: "last_month", label: "Last Month" },
-  { value: "quarter_to_date", label: "This Quarter" },
-]
 
 export function parseIsoDate(value: string): Date | null {
   if (!ISO_DATE_PATTERN.test(value)) {
@@ -175,63 +161,4 @@ export function formatDateTimeValue(
 ): string {
   const parsed = parseDateValue(value)
   return parsed ? parsed.toLocaleString(DEFAULT_LOCALE, options) : fallback
-}
-
-export function formatRelativeDateValue(value: string, now = new Date()): string {
-  const date = parseDateValue(value)
-  if (!date) return value
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const candidate = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  const dayDelta = Math.round((today.getTime() - candidate.getTime()) / 86400000)
-  if (dayDelta === 0) return "Today"
-  if (dayDelta === 1) return "Yesterday"
-  return formatDateValue(value, { weekday: "short", month: "short", day: "numeric" })
-}
-
-export function getPresetDateRange(preset: Preset | "all"): Partial<DateRangeFilter> {
-  if (preset === "all") {
-    return {}
-  }
-
-  const now = new Date()
-  let dateFrom: Date | null = null
-  let dateTo: Date | null = null
-
-  switch (preset) {
-    case "last_7_days":
-      dateFrom = new Date(now)
-      dateFrom.setDate(now.getDate() - 7)
-      break
-    case "last_30_days":
-      dateFrom = new Date(now)
-      dateFrom.setDate(now.getDate() - 30)
-      break
-    case "month_to_date":
-      dateFrom = new Date(now.getFullYear(), now.getMonth(), 1)
-      // Transactions uses this preset as the monthly planning view, so its
-      // range must include projected recurring items due later this month.
-      dateTo = new Date(now.getFullYear(), now.getMonth() + 1, 0)
-      break
-    case "last_month":
-      dateFrom = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-      dateTo = new Date(now.getFullYear(), now.getMonth(), 0)
-      break
-    case "quarter_to_date": {
-      const quarter = Math.floor(now.getMonth() / 3)
-      dateFrom = new Date(now.getFullYear(), quarter * 3, 1)
-      break
-    }
-  }
-
-  // Keep every finite preset as an explicit inclusive range. This is
-  // important for encrypted/local filtering, which cannot pass the legacy
-  // `preset` query parameter through to the API.
-  if (dateFrom && !dateTo) {
-    dateTo = new Date(now)
-  }
-
-  return {
-    date_from: dateFrom ? toIsoDate(dateFrom) : undefined,
-    date_to: dateTo ? toIsoDate(dateTo) : undefined,
-  }
 }

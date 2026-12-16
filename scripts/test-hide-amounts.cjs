@@ -32,9 +32,6 @@ assert.deepEqual(hide.splitAmounts(""), [])
 assert.equal(hide.splitAmounts("Owed $456.20 · Paid back").map((part) => part.text).join(""), "Owed $456.20 · Paid back", "the parts rebuild the text")
 
 // The pattern is global; using it twice gives the same answer
-assert.equal(hide.hasAmount("$5"), true)
-assert.equal(hide.hasAmount("$5"), true)
-assert.equal(hide.hasAmount("five"), false)
 
 // Labels
 assert.equal(hide.maskAmountsInLabel("Funds, $2,500 across 1 active"), "Funds, amount hidden across 1 active")

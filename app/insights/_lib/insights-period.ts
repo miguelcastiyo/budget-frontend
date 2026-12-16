@@ -2,6 +2,8 @@
 // calendar year) that ends at an anchor month, stepped back and forward by its
 // own length. It never steps past the period that holds today.
 
+import { monthAbbr, monthAndYear } from "@/lib/month-labels"
+
 export type InsightsPeriodKind = "month" | "3m" | "6m" | "year"
 
 export interface InsightsPeriod {
@@ -16,9 +18,6 @@ export const insightsPeriodKinds: { kind: InsightsPeriodKind; label: string }[] 
   { kind: "6m", label: "6M" },
   { kind: "year", label: "Year" },
 ]
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 function monthIndex(month: string): number {
   const [year, number] = month.split("-").map(Number)
@@ -70,10 +69,10 @@ export function canStepInsightsPeriodForward(period: InsightsPeriod, today: stri
 export function insightsPeriodLabel(period: InsightsPeriod): string {
   const { date_from: from } = insightsPeriodRange(period)
   const endYear = period.end.slice(0, 4)
-  const endMonth = Number(period.end.slice(5, 7)) - 1
   if (period.kind === "year") return endYear
-  if (period.kind === "month") return `${MONTH_NAMES[endMonth]} ${endYear}`
+  if (period.kind === "month") return monthAndYear(period.end)
   const startYear = from.slice(0, 4)
-  const startMonth = MONTHS[Number(from.slice(5, 7)) - 1]
-  return startYear === endYear ? `${startMonth} – ${MONTHS[endMonth]} ${endYear}` : `${startMonth} ${startYear} – ${MONTHS[endMonth]} ${endYear}`
+  const startMonth = monthAbbr(from)
+  const endMonth = monthAbbr(period.end)
+  return startYear === endYear ? `${startMonth} – ${endMonth} ${endYear}` : `${startMonth} ${startYear} – ${endMonth} ${endYear}`
 }

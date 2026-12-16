@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { AmountInput } from "@/components/budget/amount-input"
 import { RecurringSplitField } from "./recurring-split-field"
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,7 @@ import {
 import { CardPicker, CATEGORY_LABELS, CategoryChips, ChoiceCards, DayGrid, FieldRow, TagPicker } from "./recurring-fields"
 import { MonthPicker } from "./month-picker"
 import { Amount } from "@/components/privacy/amount"
+import { useResetOnOpen } from "@/hooks/use-reset-on-open"
 
 type Row = "name" | "repeats" | "category" | "tag" | "card"
 
@@ -63,17 +64,15 @@ export function RecurringEditSheet({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!open || !item) return
+  useResetOnOpen(open && item !== null, item?.id, () => {
+    if (!item) return
     setValues(editValuesFrom(item))
     setChoice(loggedThisMonth ? "next" : "this")
     setLaterMonth(addMonths(month, 2))
     setOpenRow(null)
     setScheduled(next)
     setError(null)
-    // Reset only when the sheet opens for an item.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, item?.id])
+  })
 
   if (!item || !values) return null
 

@@ -3,7 +3,7 @@
 import { Check, ChevronRight, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { formatSavingsCurrency } from "@/lib/formatters"
+import { formatSavingsCents as money, formatSavingsCurrency } from "@/lib/formatters"
 import { formatDateValue, formatMonthValue } from "@/lib/date-filters"
 import { getAllocationTypeLabel } from "@/lib/month-closeout"
 import { cn } from "@/lib/utils"
@@ -12,7 +12,6 @@ import type { MonthResult, SummaryView } from "../_lib/overview-view"
 import { ProgressBar } from "./progress-bar"
 import { Amount } from "@/components/privacy/amount"
 
-const money = (cents: number) => formatSavingsCurrency(cents / 100)
 
 interface MonthSummaryCardProps {
   month: string

@@ -3,26 +3,14 @@
 import type { FundEntry, FundListItem } from "@/lib/domain/financial/app-types"
 import { fundPace, type FundPace } from "@/lib/domain/financial/funds"
 import { parseMoneyCents } from "@/lib/domain/financial/money"
+import { formatSavingsCents as money } from "@/lib/formatters"
+import { monthAndYear as monthLong, monthAbbr, monthName, dayShort as dayLabel } from "@/lib/month-labels"
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-
-export function monthLong(month: string): string {
-  return `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`
-}
-export function monthName(month: string): string {
-  return MONTHS[Number(month.slice(5, 7)) - 1] ?? month
-}
+export { formatSavingsCents as money } from "@/lib/formatters"
+export { monthAndYear as monthLong, monthName, dayShort as dayLabel } from "@/lib/month-labels"
+/** "Dec 2026" */
 export function monthShort(month: string): string {
-  return `${monthName(month).slice(0, 3)} ${month.slice(0, 4)}`
-}
-export function dayLabel(date: string): string {
-  return `${monthName(date.slice(0, 7)).slice(0, 3)} ${Number(date.slice(8, 10))}`
-}
-
-/** Whole dollars, cents only when there are any: $1,500 or $12.50. */
-export function money(cents: number): string {
-  const value = cents / 100
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)
+  return `${monthAbbr(month)} ${month.slice(0, 4)}`
 }
 
 export const cents = (value: string | number | null | undefined) => (value == null || value === "" ? 0 : parseMoneyCents(String(value)))

@@ -11,8 +11,6 @@ const originalResolve = Module._resolveFilename
 Module._resolveFilename = function (request, parent, isMain, options) { return originalResolve(request.startsWith("@/") ? path.join(root, request.slice(2)) : request, parent, isMain, options) }
 require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, filename)
 const series = require("../app/recurring/_lib/recurring-series.ts")
-const status = require("../app/recurring/_lib/recurring-status.ts")
-const form = require("../app/recurring/_lib/recurring.ts")
 const view = require("../app/recurring/_lib/recurring-view.ts")
 const errors = require("../app/recurring/_lib/recurring-errors.ts")
 const { FinancialDomainError } = require("../lib/domain/financial/errors.ts")
@@ -38,8 +36,6 @@ const v3 = item("v3", { series_id: "rent", amount: "1800.00", starts_month: "202
   assert.equal(series.getVersionForMonth([v1, v2, v3], "2027-03").id, "v3")
   assert.equal(series.getVersionForMonth([v1, v2, v3], "2026-03"), null, "before the first version")
   assert.equal(series.getVersionForMonth([item("e", { ends_month: "2026-10" })], "2026-12"), null, "after the end month")
-  assert.equal(series.getNextScheduledVersion([v1, v2, v3], "2026-12").id, "v3")
-  assert.equal(series.getNextScheduledVersion([v1, v2, { ...v3, is_active: false }], "2026-12"), null, "a paused later version is not a scheduled change")
   assert.equal(series.isMonthWithinRecurringWindow(v1, "2026-09"), true)
   assert.equal(series.isMonthWithinRecurringWindow(v1, "2026-10"), false)
 }
@@ -52,15 +48,6 @@ const v3 = item("v3", { series_id: "rent", amount: "1800.00", starts_month: "202
   assert.equal(series.getRecurringOccurrenceStatus(item("a", { projected_date_for_month: "2026-12-27" }), "2026-12", DEC_11), "upcoming")
   assert.equal(series.getRecurringOccurrenceStatus(item("a", { projected_date_for_month: "2026-12-03" }), "2026-12", DEC_11), "due", "past its day and not logged yet")
 
-  const display = (extra, month = "2026-12") => status.getRecurringDisplayStatus(item("a", extra), month, DEC_11)
-  assert.equal(display({ ends_month: "2026-11" }), "ended")
-  assert.equal(display({ starts_month: "2027-02" }), "starts_later")
-  assert.equal(display({ is_active: false }), "paused")
-  assert.equal(display({ generated_for_month: true, projected_date_for_month: "2026-12-03" }), "generated")
-  assert.equal(display({ projected_date_for_month: "2026-12-27" }), "upcoming")
-  assert.equal(display({ projected_date_for_month: "2026-12-11" }), "due_today")
-  assert.equal(display({ projected_date_for_month: "2026-12-03" }), "overdue")
-  assert.equal(status.getRecurringDisplayStatusLabel("generated"), "Logged")
 }
 
 // --- The month view -------------------------------------------------------------------
@@ -132,8 +119,6 @@ const sample = [
   assert.equal(view.percentLabel(4), "+4%")
   assert.equal(view.percentLabel(-12), "−12%")
   assert.equal(view.suggestionLine({ amount: "38.00", billing_day: 9, months: 4 }), "$38 on the 9th · 4 months in a row")
-  assert.equal(form.formatRecurringAmount("0"), "0.00")
-  assert.equal(form.formatRecurringAmount("96"), "96.00")
 }
 
 // --- Detail ---------------------------------------------------------------------------

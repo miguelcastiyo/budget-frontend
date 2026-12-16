@@ -8,15 +8,7 @@ import type { RehydratedFinancialState } from "../../privacy/encrypted-authority
 import type { TransactionRecord } from "./types"
 import { dueDate, generatedTransaction, resolveRules, recurringRuleFromRaw, sameRecurringReference, type RecurringOccurrence } from "./recurring"
 
-export interface TransactionListItemVM { id: string; date: string; expense: string; amount: string; category: TransactionRecord["category"]; isSplit: boolean; notes: string | null; source: TransactionRecord["source"]; recurringExpenseId: string | null; tag: Tag; context: Context | null; card: Card | null }
-export interface TransactionSummaryVM { totalSpent: string; count: number; average: string; splitCount: number }
-export interface TransactionsVM { items: TransactionListItemVM[]; page: number; pageSize: number; totalItems: number; summary: TransactionSummaryVM }
-
 export interface FundVM { id: string; name: string; fundType: string; goalAmount: string | null; status: "active" | "archived"; sortOrder: number; balance: string; remaining: string | null; isGoalMet: boolean }
-export interface RecurringItemVM { id: string; seriesId: string; expense: string; amount: string; category: TransactionRecord["category"]; billingType: "day_of_month" | "last_day"; billingDay: number | null; projectedDate: string; startsMonth: string; endsMonth: string | null; isActive: boolean; generatedForMonth: boolean }
-export interface SavingsPlanVM { month: string; status: string; hasPlan: boolean; savedAmount: string; remainingToSave: string; funds: Array<{ fundId: string; fundName: string; plannedAmount: string; progressAmount: string; goalMet: boolean }> }
-export interface CloseoutVM { month: string; status: string; resultType: string | null; surplusAmount: string; deficitAmount: string; allocations: Array<{ id: string; fundId: string | null; label: string | null; amount: string; allocationType: string }> }
-export interface CsvImportVM { status: string; totalRows: number; validRows: number; importedRows: number; duplicateRows: number; invalidRows: number; skippedRows: number; errors: Array<{ row: number; field: string | null; message: string }> }
 
 const emptyTag = (id: string | null): Tag => ({ id: id ?? "", name: "", icon_key: null })
 const emptyCard = (id: string | null): Card | null => id ? { id, name: "", is_favorite: false } : null
@@ -123,11 +115,6 @@ export function tagCategoriesFromState(state: RehydratedFinancialState): Record<
   }
   return result
 }
-
-export function transactionVM(transaction: Transaction): TransactionListItemVM { return { id: transaction.id, date: transaction.date, expense: transaction.expense, amount: transaction.amount, category: transaction.category, isSplit: transaction.is_split, notes: transaction.notes, source: transaction.source, recurringExpenseId: transaction.recurring_expense_id, tag: transaction.tag, context: transaction.context, card: transaction.card } }
-
-function internalTransactionVM(state: RehydratedFinancialState, record: TransactionRecord): TransactionListItemVM { return { id: record.id, date: record.date, expense: record.expense, amount: formatMoneyCents(record.amountCents), category: record.category, isSplit: record.isSplit, notes: record.notes, source: record.source, recurringExpenseId: record.recurringExpenseId, tag: tagFromState(state, record.tagId), context: contextFromState(state, record.contextId), card: cardFromState(state, record.cardId) } }
-export function transactionsVMFromState(state: RehydratedFinancialState, filter: TransactionFilter = {}): TransactionsVM { const page = paginateTransactions(state.transactions, filter); const summary = transactionSummary(state.transactions, filter); return { items: page.items.map((record) => internalTransactionVM(state, record)), page: page.page, pageSize: page.pageSize, totalItems: page.totalItems, summary: { totalSpent: summary.totalSpent, count: summary.count, average: summary.avgTransaction, splitCount: summary.splitCount } } }
 /**
  * One page of transactions. With `includeProjectedRecurring` and a one-month range, recurring bills not logged yet
  * join the list as projected items; "only" returns just those, for Activity's Coming up row.

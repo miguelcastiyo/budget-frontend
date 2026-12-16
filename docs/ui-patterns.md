@@ -183,6 +183,7 @@ Use page-specific `DialogContent` or `SheetContent` directly only when the layou
 - Prefer passing existing footer actions into the shell instead of duplicating sticky footer classes.
 - Prefer `mobileSize="compact"` for short create/edit/detail flows where the content would otherwise leave large empty vertical space.
 - If a future iOS tray issue appears, fix it in `ResponsiveDialogFrame`; every tray picks it up.
+- A tray form starts clean each time it opens. Reset it with `useResetOnOpen(open, subject, reset)` from `hooks/use-reset-on-open.ts`, not with an effect: it resets during render, so the first frame already shows the fresh form, and closing leaves the content in place while the tray slides away. `subject` (the fund, rule or purchase shown) resets it again if it changes while open.
 
 ## Date Helpers
 
@@ -192,6 +193,7 @@ Use shared helpers from `lib/date-filters.ts` for UI-facing date parsing and dis
 - Use `parseDateValue` when the backend can return either date-only or timestamp values.
 - Use `parseMonthKey` and `formatMonthValue` for `YYYY-MM` month keys.
 - Use `formatDateValue` and `formatDateTimeValue` for display strings so date-only values stay local-calendar-safe.
+- Use `lib/month-labels.ts` for short words from month keys and date strings: `monthName` ("December"), `monthAbbr` ("Dec"), `monthAndYear` ("December 2026"), `dayShort` ("Dec 3"), plus `addMonths` and `ordinal`. Feature modules re-export these under their own names; don't add another month-name array.
 
 This keeps month keys, transaction dates, import/export timestamps, and settings screens on one parsing path and avoids timezone drift from ad hoc browser parsing.
 

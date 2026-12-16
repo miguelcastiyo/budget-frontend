@@ -98,7 +98,7 @@ Under Funds: "Recurring", with "$3,096 a month · 2 coming up this week" (or "no
 - `app/recurring/_lib/`:
   - `recurring-view.ts`: the month view, row and change lines, detail, price history, next charge, edit preview, first charge, labels, the Overview line.
   - `recurring-series.ts`: versions for a month, this month's charge status.
-  - `recurring-status.ts`, `recurring-errors.ts` (command error messages), `recurring.ts` (amount formatting, month picker helpers).
+  - `recurring-status.ts`, `recurring-errors.ts` (command error messages), `recurring.ts` (month picker helpers).
 - `app/recurring/_hooks/use-recurring-data.ts` posts the month's due charges, then loads items (with logged charges and the month's income), tags and cards.
 - `app/_components/recurring-row.tsx`: the Overview row.
 - Commands: `lib/privacy/encrypted-authority/recurring-commands.ts`:

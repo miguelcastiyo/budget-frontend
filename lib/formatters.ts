@@ -12,6 +12,11 @@ export function formatCurrencyCents(cents: number): string {
   return formatCurrency(cents / 100)
 }
 
+/** `formatSavingsCurrency` from cents: $1,500 or $12.50. */
+export function formatSavingsCents(cents: number): string {
+  return formatSavingsCurrency(cents / 100)
+}
+
 /** Compact money for glanceable planning copy; preserves cents when they matter. */
 export function formatSavingsCurrency(amount: string | number): string {
   const num = parseDisplayMoney(amount)
@@ -46,18 +51,5 @@ export function getCategoryColorClass(category: string): string {
       return "bg-savings"
     default:
       return "bg-muted"
-  }
-}
-
-export function getCategoryTextClass(category: string): string {
-  switch (category) {
-    case "needs":
-      return "text-needs"
-    case "wants":
-      return "text-wants"
-    case "savings":
-      return "text-savings"
-    default:
-      return "text-muted-foreground"
   }
 }

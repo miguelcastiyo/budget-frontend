@@ -4,7 +4,7 @@ import {
   hydrateBudgetAllocationForm,
   type BudgetAllocationFormState,
 } from "@/lib/budget-allocation"
-import { asNumber, calculateHourlyMonthlyIncome, hydrateIncomeForm, type IncomeFormState } from "@/lib/income-breakdown"
+import { asNumber, hydrateIncomeForm, type IncomeFormState } from "@/lib/income-breakdown"
 
 export type AllocationKey = "needs" | "wants" | "savings"
 
@@ -23,12 +23,6 @@ export function serializeBudgetFormState(
   allocationForm: BudgetAllocationFormState
 ): string {
   return JSON.stringify(budgetSettingsPayload(incomeForm, allocationForm))
-}
-
-export function getPrimaryIncomeAmount(incomeForm: IncomeFormState): number {
-  return incomeForm.incomeSourceType === "monthly"
-    ? asNumber(incomeForm.primaryMonthlyIncome)
-    : calculateHourlyMonthlyIncome(incomeForm.primaryHourlyRate, incomeForm.primaryWeeklyHours)
 }
 
 export function getAllocationTarget(
@@ -57,10 +51,6 @@ export function getAllocationPercent(
   }
 
   return (getAllocationTarget(income, allocationForm, key) / income) * 100
-}
-
-export function getPercentAllocationSummary(allocationForm: BudgetAllocationFormState): string {
-  return `${asNumber(allocationForm.needsPercent).toFixed(0)} / ${asNumber(allocationForm.wantsPercent).toFixed(0)} / ${asNumber(allocationForm.savingsPercent).toFixed(0)}`
 }
 
 function allocationValueForKey(

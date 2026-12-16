@@ -1,45 +1,23 @@
 import type { Category, DetectedSubscriptionItem, RecurringBillingType, RecurringCharge, RecurringExpense } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
-import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
+import { formatMoneyCents, parseMoneyCents, tryParseMoneyCents } from "@/lib/domain/financial/money"
+import { formatSavingsCents as money } from "@/lib/formatters"
+import { addMonths, dayShort as shortDate, monthAbbr, monthName, ordinal } from "@/lib/month-labels"
 import { EMPTY_SPLIT_DRAFT, halfShareCents, splitDraftShare, type SplitDraft } from "@/lib/domain/financial/split"
 import { getRecurringOccurrenceStatus, getVersionForMonth, groupRecurringRulesBySeries } from "./recurring-series"
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+export { formatSavingsCents as money } from "@/lib/formatters"
+export { addMonths, monthName, ordinal } from "@/lib/month-labels"
+/** "Dec 27" */
+export { dayShort as shortDate } from "@/lib/month-labels"
 
-/** Whole dollars, with cents only when there are any: $1,725, $11.99. */
-export function money(valueCents: number): string {
-  const value = valueCents / 100
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)
-}
-
-export function monthName(month: string): string {
-  return MONTHS[Number(month.slice(5, 7)) - 1] ?? month
-}
-
-export function ordinal(day: number): string {
-  const tens = day % 100
-  if (tens >= 11 && tens <= 13) return `${day}th`
-  return `${day}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[day % 10] ?? "th"}`
-}
-
-export const cents = (value: string | null | undefined) => { try { return parseMoneyCents(value ?? "0") } catch { return 0 } }
-
-export function addMonths(month: string, amount: number): string {
-  const [year, monthNumber] = month.split("-").map(Number)
-  const date = new Date(year, monthNumber - 1 + amount, 1)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
-}
+export const cents = (value: string | null | undefined) => tryParseMoneyCents(value ?? "0") ?? 0
 
 /** "January", or "January 2028" when it isn't this year or next January. */
 export function monthLabel(month: string, current: string): string {
   const sameYear = month.slice(0, 4) === current.slice(0, 4)
   const nextJanuary = month === addMonths(current, 1)
   return sameYear || nextJanuary ? monthName(month) : `${monthName(month)} ${month.slice(0, 4)}`
-}
-
-/** "Dec 27" */
-export function shortDate(date: string): string {
-  return `${monthName(date.slice(0, 7)).slice(0, 3)} ${Number(date.slice(8, 10))}`
 }
 
 /** The charge date in `month` for a billing rule: the day, or the month's last day when it is shorter. */
@@ -226,15 +204,14 @@ export interface SeriesDetail {
   notStarted: boolean
 }
 
-const monthShort = (month: string) => monthName(month).slice(0, 3)
 
 function stepLabel(start: string, end: string | null, month: string): string {
   if (start > month) return `From ${monthName(start)} ${start.slice(0, 4)}`
-  if (end === null || end >= month) return `${monthShort(start)} ${start.slice(0, 4)} – now`
-  if (start === end) return `${monthShort(start)} ${start.slice(0, 4)}`
+  if (end === null || end >= month) return `${monthAbbr(start)} ${start.slice(0, 4)} – now`
+  if (start === end) return `${monthAbbr(start)} ${start.slice(0, 4)}`
   return start.slice(0, 4) === end.slice(0, 4)
-    ? `${monthShort(start)} – ${monthShort(end)} ${end.slice(0, 4)}`
-    : `${monthShort(start)} ${start.slice(0, 4)} – ${monthShort(end)} ${end.slice(0, 4)}`
+    ? `${monthAbbr(start)} – ${monthAbbr(end)} ${end.slice(0, 4)}`
+    : `${monthAbbr(start)} ${start.slice(0, 4)} – ${monthAbbr(end)} ${end.slice(0, 4)}`
 }
 
 /** The prices a series has had: active versions in a row at the same amount count as one step. */

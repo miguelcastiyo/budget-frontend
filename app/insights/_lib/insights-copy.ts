@@ -2,25 +2,20 @@
 
 import type { InsightsTagReason } from "@/lib/domain/financial/app-types"
 import { formatSavingsCurrency } from "@/lib/formatters"
+import { dayShort, monthName } from "@/lib/month-labels"
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-
-export const monthShortLabel = (month: string) => MONTHS[Number(month.slice(5, 7)) - 1] ?? month
-export const monthLongLabel = (month: string) => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? month} ${month.slice(0, 4)}`
-
-const short = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`
+export { monthAbbr as monthShortLabel, monthAndYear as monthLongLabel } from "@/lib/month-labels"
 
 /** "Dec 1–11", "Oct 1 – Dec 11", or "Nov 28, 2025 – Jan 3, 2026". */
 export function dateWindowLabel(from: string, to: string): string {
-  if (from.slice(0, 7) === to.slice(0, 7)) return from === to ? short(from) : `${short(from)}–${Number(to.slice(8, 10))}`
-  if (from.slice(0, 4) === to.slice(0, 4)) return `${short(from)} – ${short(to)}`
-  return `${short(from)}, ${from.slice(0, 4)} – ${short(to)}, ${to.slice(0, 4)}`
+  if (from.slice(0, 7) === to.slice(0, 7)) return from === to ? dayShort(from) : `${dayShort(from)}–${Number(to.slice(8, 10))}`
+  if (from.slice(0, 4) === to.slice(0, 4)) return `${dayShort(from)} – ${dayShort(to)}`
+  return `${dayShort(from)}, ${from.slice(0, 4)} – ${dayShort(to)}, ${to.slice(0, 4)}`
 }
 
 export function headlineLabel(input: { from: string; to: string; through: string | null; status: "current" | "past" | "upcoming"; singleMonth: boolean }): string {
   if (input.status === "current" && input.through) return `Spent so far, ${dateWindowLabel(input.from, input.through)}`
-  if (input.singleMonth) return `Spent in ${MONTH_NAMES[Number(input.from.slice(5, 7)) - 1]}`
+  if (input.singleMonth) return `Spent in ${monthName(input.from)}`
   return `Spent, ${dateWindowLabel(input.from, input.to)}`
 }
 

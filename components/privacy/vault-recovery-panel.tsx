@@ -63,15 +63,18 @@ export function VaultFlowDialog({ flow, onOpenChange, onComplete, onFlowChange }
   const [status, setStatus] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [newRecoveryCode, setNewRecoveryCode] = useState<string | null>(null)
-  // A new flow starts clean.
-  const [shownFlow, setShownFlow] = useState(flow)
-  if (flow !== shownFlow) {
-    setShownFlow(flow)
+  // Every open, and every switch to another flow, starts clean. Closing keeps the last flow on screen
+  // while the tray slides away, instead of flipping to the unlock form.
+  const [shown, setShown] = useState<{ flow: VaultFlow | null; open: boolean }>({ flow, open: flow !== null })
+  if (flow !== null && (flow !== shown.flow || !shown.open)) {
+    setShown({ flow, open: true })
     setPassphrase(""); setCurrentPassphrase(""); setRecoverySecret(""); setNewPassphrase(""); setConfirmPassphrase("")
     setRecoveryStep("code"); setStatus(null); setNewRecoveryCode(null)
+  } else if (flow === null && shown.open) {
+    setShown({ flow: shown.flow, open: false })
   }
 
-  const current = flow ?? shownFlow ?? "unlock"
+  const current = flow ?? shown.flow ?? "unlock"
   const run = async (action: () => Promise<void>, complete = true) => {
     setBusy(true); setStatus(null)
     try { await action(); if (complete) onComplete(current) }

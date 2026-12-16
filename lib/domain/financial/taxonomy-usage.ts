@@ -1,6 +1,7 @@
 // How each tag, context and card is used, and the words the management pages show for it. Pure;
 // dates are "YYYY-MM-DD", months "YYYY-MM", money in cents.
 import { formatCurrencyCents } from "@/lib/formatters"
+import { dayShort } from "@/lib/month-labels"
 import type { TaxonomyKind } from "./taxonomy-merge"
 
 export type { TaxonomyKind } from "./taxonomy-merge"
@@ -71,11 +72,8 @@ export function isUsed(usage: TaxonomyUsage): boolean {
   return usage.count > 0 || usage.recurringCount > 0
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-
 function parts(date: string): { y: string; label: string } {
-  const [y, m, d] = date.split("-")
-  return { y, label: `${MONTHS[Number(m) - 1] ?? m} ${Number(d)}` }
+  return { y: date.slice(0, 4), label: dayShort(date) }
 }
 
 /** "Dec 9" in the year of `today`, else "Dec 9, 2025". */

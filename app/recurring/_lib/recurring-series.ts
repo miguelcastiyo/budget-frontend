@@ -74,17 +74,3 @@ export function getVersionForMonth(
 
   return current
 }
-
-export function getNextScheduledVersion(
-  seriesItems: RecurringExpense[],
-  selectedMonth: string
-): RecurringExpense | null {
-  return seriesItems.find((item) => item.is_active && item.starts_month > selectedMonth) ?? null
-}
-
-export function hasFutureScheduledChange(
-  seriesItems: RecurringExpense[],
-  selectedMonth: string
-): boolean {
-  return getNextScheduledVersion(seriesItems, selectedMonth) !== null
-}

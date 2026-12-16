@@ -15,6 +15,7 @@ import type { RecurringPrefill } from "@/lib/recurring-prefill"
 import { formatRecurringCommandError } from "../_lib/recurring-errors"
 import { addLabel, addMonths, billingDayLabel, cents, chargeDate, defaultFirstCharge, monthName, recurringAmountInput, shortDate } from "../_lib/recurring-view"
 import { CardPicker, CategoryChips, ChoiceCards, DayGrid, FieldRow, TagPicker } from "./recurring-fields"
+import { useResetOnOpen } from "@/hooks/use-reset-on-open"
 
 interface Values {
   amount: string
@@ -74,16 +75,14 @@ export function RecurringNewSheet({
   const month = getCurrentMonthKey()
   const next = addMonths(month, 1)
 
-  useEffect(() => {
-    if (!open) return
+  // Tags arrive after the sheet can open; only the opening resets the form.
+  useResetOnOpen(open, prefill, () => {
     setValues(initialValues(prefill, tags))
     setFirstTouched(Boolean(prefill?.starts_month))
     setOpenRow(null)
     setAttempted(false)
     setError(null)
-    // Tags arrive after the sheet can open; only the opening resets the form.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, prefill])
+  })
 
   useEffect(() => {
     if (!values.tag_id && tags[0]) setValues((current) => current.tag_id ? current : { ...current, tag_id: tags[0].id })

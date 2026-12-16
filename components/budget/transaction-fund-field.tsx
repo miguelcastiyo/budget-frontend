@@ -5,7 +5,7 @@ import { FormChipRail } from "@/components/budget/form-chip-rail"
 import { Label } from "@/components/ui/label"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import type { FundListItem } from "@/lib/domain/financial/app-types"
-import { parseMoneyCents } from "@/lib/domain/financial/money"
+import { tryParseMoneyCents } from "@/lib/domain/financial/money"
 import { formatSavingsCurrency } from "@/lib/formatters"
 
 /** The Add sheet remembers the last fund picked for Savings on this device. Only the fund's opaque id is stored. */
@@ -17,7 +17,7 @@ export function rememberLastFund(fundId: string) {
   try { window.localStorage.setItem(LAST_FUND_KEY, fundId) } catch { /* Private browsing: remembered for this page only. */ }
 }
 
-const cents = (value: string | null | undefined) => { try { return value ? parseMoneyCents(value) : 0 } catch { return 0 } }
+const cents = (value: string | null | undefined) => tryParseMoneyCents(value) ?? 0
 
 /**
  * Which fund a Savings transaction goes to. For a new transaction it starts on the last pick;

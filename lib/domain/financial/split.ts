@@ -84,26 +84,7 @@ export function daysBetween(from: string, to: string): number {
   return Number.isFinite(ms) ? Math.max(Math.round(ms / 86_400_000), 0) : 0
 }
 
-function shortDate(date: string): string {
-  const [year, month, day] = date.split("-").map(Number)
-  if (!year || !month || !day) return date
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
-}
-
 export type SplitChip = { tone: "owed" | "done"; text: string } | null
-
-/** The row's chip: "Owed $456.20" while waiting, "Paid back Oct 9" once it came back, none otherwise. */
-export function splitChip(record: SplitFields): SplitChip {
-  const state = splitState(record)
-  if (state === "owed") return { tone: "owed", text: `Owed ${formatCurrencyCents(owedCents(record))}` }
-  if (state === "settled" && record.splitPaidBackOn) return { tone: "done", text: `Paid back ${shortDate(record.splitPaidBackOn)}` }
-  return null
-}
-
-/** The line under a split row's amount: "of $912.40". */
-export function splitOfLine(record: SplitFields): string | null {
-  return record.splitTotalCents ? `of ${formatCurrencyCents(record.splitTotalCents)}` : null
-}
 
 /** "Waiting · 14 days" for the detail. */
 export function waitingText(date: string, today: string): string {
