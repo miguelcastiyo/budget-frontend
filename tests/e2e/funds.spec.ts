@@ -45,6 +45,7 @@ async function addSavingsTransaction(page: Page, description: string, amount: st
   const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
+  await editor.getByLabel("Description", { exact: true }).blur() // matches float over the tags while it has focus
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill(tag)
   await editor.getByRole("button", { name: "Add tag" }).click()
@@ -232,6 +233,7 @@ test("Logging Savings can put the money in a fund, and editing can take it out",
   let editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill("200.00")
   await editor.getByLabel("Description", { exact: true }).fill("Paycheck savings")
+  await editor.getByLabel("Description", { exact: true }).blur() // matches float over the tags while it has focus
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill("Rainy day")
   await editor.getByRole("button", { name: "Add tag" }).click()

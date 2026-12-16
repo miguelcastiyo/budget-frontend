@@ -126,6 +126,7 @@ test("logging again: one tap fills the setup, the category follows the tag, More
   await expect(editor.getByTestId("log-again")).toHaveCount(0)
   await editor.getByLabel("Amount", { exact: true }).fill("4.50")
   await editor.getByLabel("Description", { exact: true }).fill("Blue Bottle")
+  await editor.getByLabel("Description", { exact: true }).blur() // matches float over the tags while it has focus
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill("Coffee")
   await editor.getByRole("button", { name: "Add tag" }).click()
@@ -157,6 +158,7 @@ test("logging again: one tap fills the setup, the category follows the tag, More
   editor = await open()
   await editor.getByLabel("Amount", { exact: true }).fill("3.00")
   await editor.getByLabel("Description", { exact: true }).fill("Beans")
+  await editor.getByLabel("Description", { exact: true }).blur() // matches float over the tags while it has focus
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill("Groceries")
   await editor.getByRole("button", { name: "Add tag" }).click()
@@ -200,6 +202,7 @@ test("on a narrow phone, Log again and Tag each stay on one scrolling row inside
     const editor = await open()
     await editor.getByLabel("Amount", { exact: true }).fill("4.50")
     await editor.getByLabel("Description", { exact: true }).fill(expense)
+    await editor.getByLabel("Description", { exact: true }).blur() // matches float over the tags while it has focus
     await editor.getByRole("button", { name: "New tag" }).click()
     await editor.getByPlaceholder("Tag name").fill(tag)
     await editor.getByRole("button", { name: "Add tag" }).click()

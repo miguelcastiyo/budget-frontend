@@ -8,6 +8,7 @@ async function addTransaction(page: Page, description: string, amount: string, t
   const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(amount)
   await editor.getByLabel("Description", { exact: true }).fill(description)
+  await editor.getByLabel("Description", { exact: true }).blur() // matches float over the tags while it has focus
   const existing = editor.getByRole("radio", { name: tag, exact: true }).or(editor.getByRole("button", { name: tag, exact: true }))
   if (await existing.first().isVisible().catch(() => false)) {
     await existing.first().click()

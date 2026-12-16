@@ -48,6 +48,8 @@ export function useReviewQueue() {
   const accountId = profile?.id ?? ""
   const authority = api.authority
   const authorityVersion = authority?.getVersion()
+  // A new object each time the encrypted state changes, so memos can depend on it.
+  const state = authority?.getState()
   const session = useMemo(() => (authority ? new PendingReviewSession({ authority, isAuthenticated: true }) : null), [authority])
 
   const [references, setReferences] = useState<ReviewReferences>({ tags: [], quickPickTags: [], cards: [], contexts: [] })
@@ -76,9 +78,7 @@ export function useReviewQueue() {
 
   const enabled = api.pendingCaptureEnabled || api.pendingGlobalCount > 0 || canUndo || Boolean(prepared) || Boolean(recoveryId)
   const loading = !authority || api.isLoading
-  // `authorityVersion` changes whenever the encrypted state does.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const queue = useMemo(() => (authority ? sortQueue(authority.getState().pendingTransactions) : []), [authority, authorityVersion])
+  const queue = useMemo(() => (state ? sortQueue(state.pendingTransactions) : []), [state])
   const activeTagIds = useMemo(() => new Set(references.tags.map((tag) => tag.id)), [references.tags])
 
   // A new Vault session starts a new visit.
@@ -156,9 +156,7 @@ export function useReviewQueue() {
   const pinned = prepared ? queue.find((item) => item.id === prepared.pending.id) : undefined
   const current = pinned ?? (selectedId ? queue.find((item) => item.id === selectedId) : undefined) ?? visible[0] ?? null
   const currentDraft = current ? draftFor(current) : null
-  const closedMonths = useMemo(() => new Set((authority?.getState().closeouts ?? []).filter(isClosedCloseout).map((c) => String(c.month ?? "").slice(0, 7))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [authority, authorityVersion])
+  const closedMonths = useMemo(() => new Set((state?.closeouts ?? []).filter(isClosedCloseout).map((c) => String(c.month ?? "").slice(0, 7))), [state])
   const monthClosed = Boolean(currentDraft && closedMonths.has(currentDraft.date.slice(0, 7)))
   const reviewAvailable = api.pendingRecoveryEnabled || Boolean(prepared)
   const blocked = busy || Boolean(undoBatch) || Boolean(recoveryId) || !api.pendingRecoveryEnabled

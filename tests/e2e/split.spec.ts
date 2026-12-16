@@ -23,6 +23,7 @@ async function addSplit(page: Page, description: string, paid: string, tag: stri
   const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill(paid)
   await editor.getByLabel("Description", { exact: true }).fill(description)
+  await editor.getByLabel("Description", { exact: true }).blur() // matches float over the tags while it has focus
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill(tag)
   await editor.getByRole("button", { name: "Add tag" }).click()

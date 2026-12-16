@@ -11,6 +11,7 @@ test("Classic keeps a transaction draft when an inline card is created", async (
   const editor = page.getByRole("dialog", { name: "New transaction" })
   await editor.getByLabel("Amount", { exact: true }).fill("42.75")
   await editor.getByLabel("Description", { exact: true }).fill("Train pass")
+  await editor.getByLabel("Description", { exact: true }).blur() // matches float over the tags while it has focus
   await editor.getByRole("button", { name: "New tag" }).click()
   await editor.getByPlaceholder("Tag name").fill("Travel")
   await editor.getByRole("button", { name: "Add tag" }).click()
