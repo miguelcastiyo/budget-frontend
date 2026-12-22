@@ -55,7 +55,15 @@ export function parseCsvText(text: string): ParsedCsv {
     .map((value, index) => ({ header: value.replace(/^﻿/, "").trim(), index }))
     .filter(({ header }) => header.length > 0)
   const headers = namedColumns.map(({ header }) => header)
-  return { headers, rows: rows.map((values) => Object.fromEntries(namedColumns.map(({ header, index }) => [header, values[index] ?? ""]))) }
+  return { headers, rows: rows.map((values) => Object.fromEntries(namedColumns.map(({ header, index }) => [header, unescapeCsvCell(values[index] ?? "")]))) }
+}
+
+/**
+ * Undoes `escapeCsvField`: the export puts a ' before a leading = + - or @ so a spreadsheet doesn't run the cell
+ * as a formula. Taking it off again lets your own export (or a CSV an assistant wrote from it) import as itself.
+ */
+export function unescapeCsvCell(value: string): string {
+  return /^'[=+\-@]/.test(value) ? value.slice(1) : value
 }
 
 /** The distinct non-blank values of a column with how often each appears, most common first. */

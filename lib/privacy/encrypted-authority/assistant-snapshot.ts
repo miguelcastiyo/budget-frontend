@@ -356,7 +356,7 @@ export function renderAssistantSnapshotMarkdown(snapshot: AssistantSnapshot): st
     const usual = summary.usual ? ` My usual for this point is ${summary.usual.amount} (average of ${summary.usual.months} earlier months${summary.usual.throughDay ? `, days 1–${summary.usual.throughDay}` : ""}).` : ""
     section(
       "Summary",
-      `Spending: **${summary.spending}** across ${summary.transactions} transactions${summary.through ? `, counted through ${summary.through}` : ""}. Savings: ${summary.savings}. Upcoming, not counted yet: ${summary.upcoming}.${usual}`,
+      `Spending: **${summary.spending}** across ${summary.transactions} charges, counting recurring bills that are due${summary.through ? `, counted through ${summary.through}` : ""}. Savings: ${summary.savings}. Upcoming, not counted yet: ${summary.upcoming}.${usual}`,
       `Flexible spending (not recurring bills): ${summary.flexible.amount} over ${summary.flexible.days} days, ${summary.flexible.perDay} a day; ${summary.flexible.weekendAmount} of it on ${summary.flexible.weekendDays} weekend days.`,
     )
     if (summary.byTag.length) section("Spending by tag", table(["Tag", "Spent", "Count", "% of spending", "Usual"], summary.byTag.map((item) => [item.tag, item.spend, item.count, item.percent, item.usual])))

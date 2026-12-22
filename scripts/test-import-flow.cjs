@@ -11,6 +11,8 @@ assert.deepEqual(parsed.headers, ["Posting Date", "Description", "Amount", "Cate
 assert.equal(parsed.rows.length, 2)
 assert.equal(parsed.rows[0].Description, "Trader Joe's, #552")
 assert.equal(parsed.rows[0].Memo, "two\nlines")
+// The export's formula guard comes off again: ' before a leading = + - or @, and nothing else.
+assert.deepEqual(flow.parseCsvText("expense,notes\n'=SUM(A1),'-note\n'quoted,it's\n").rows, [{ expense: "=SUM(A1)", notes: "-note" }, { expense: "'quoted", notes: "it's" }])
 
 // Matching: bank names, and a Category column read by what it holds.
 const bank = flow.suggestMapping(parsed)

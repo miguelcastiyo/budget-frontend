@@ -99,7 +99,7 @@ const csvBlock = (markdown) => { const match = /^(`{3,})csv\n([\s\S]*?)\n\1$/m.e
 
     const markdown = snapshots.renderAssistantSnapshotMarkdown(snapshot)
     assert.ok(markdown.startsWith("# Budget snapshot\n\nFormat v1 · as of 2026-12-15 · All spending, 2026-07-01 to 2026-12-31."))
-    assert.ok(markdown.includes(`Spending: **${insights.total_spend}**`))
+    assert.ok(markdown.includes(`Spending: **${insights.total_spend}** across ${insights.total_transactions} charges, counting recurring bills that are due`), "the count includes bills not logged yet, unlike the transaction list")
     assert.ok(markdown.includes("| 2026-11 | 5000.00 |"), "November's row")
     assert.ok(markdown.includes("2030.00 of 1500.00 (over)"), "a group over its budget says so")
     assert.ok(markdown.includes("| Month | Income | Spent (needs + wants) |"), "money kept says what its spending covers")
@@ -128,9 +128,8 @@ const csvBlock = (markdown) => { const match = /^(`{3,})csv\n([\s\S]*?)\n\1$/m.e
     const tags = state.tags.map((item) => ({ id: item.id, name: item.name, icon_key: null }))
     const plan = planEncryptedCsvImport(authority, rows, { year: 2026, tagValueMap: flow.defaultTagValueMap(parsed.rows, mapping.tag, tags) })
     assert.deepEqual(plan.errors, [], "every row reads back")
-    // The CSV export escapes a leading = with ', so that one description can't match itself.
-    assert.deepEqual(plan.accepted.map((item) => item.expense), ["'=SUM(`x`) ``` odd"], "everything else is already here")
-    assert.equal(plan.duplicates.length, snapshot.transactions.count - 1)
+    assert.deepEqual(plan.accepted, [], "everything is already here, including a description the export escaped")
+    assert.equal(plan.duplicates.length, snapshot.transactions.count)
     assert.ok(plan.duplicates.some((row) => row.expense === "Ramen"), "a tagged, carded purchase is a duplicate")
     assert.ok(plan.duplicates.some((row) => row.expense === "Dinner with friends"), "so is a split, by your share")
 
