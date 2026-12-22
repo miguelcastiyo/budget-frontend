@@ -18,7 +18,7 @@ const sources = Object.fromEntries(settingsFiles.map((file) => [file, read(file)
 const src = (file) => sources[file] ?? read(file)
 
 // Proper names, product words and field names keep their capital mid-sentence.
-const ALLOWED = new Set(["Vault", "Quick", "Unlock", "Google", "Budget", "User", "Needs", "Wants", "Savings", "CSV", "Settings", "Overview", "Activity", "Insights", "Review", "Undo", "New", "Recurring", "Funds", "Privacy", "People", "Tags", "Cards", "Contexts", "Import", "Export", "Appearance", "Passphrase", "Context", "Split", "Safari", "Chase", "Sapphire", "Alex", "Morgan", "January", "December"])
+const ALLOWED = new Set(["Vault", "Quick", "Unlock", "Google", "Budget", "User", "Needs", "Wants", "Savings", "CSV", "Settings", "Overview", "Activity", "Insights", "Review", "Undo", "New", "Recurring", "Funds", "Privacy", "People", "Tags", "Cards", "Contexts", "Import", "Export", "Appearance", "Passphrase", "Context", "Split", "Safari", "Claude", "ChatGPT", "Chase", "Sapphire", "Alex", "Morgan", "January", "December"])
 function sentenceCaseProblems(source) {
   const texts = [...source.matchAll(/>([^<>{}]+)</g), ...source.matchAll(/"([A-Z][^"]*\s[^"]*)"/g)].map((match) => match[1].trim())
   return texts.filter((text) => /^[A-Z]/.test(text) && !/[=/_[\]]/.test(text)).flatMap((text) => {

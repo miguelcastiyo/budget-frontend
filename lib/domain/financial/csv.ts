@@ -64,10 +64,13 @@ export function planCsvImport(rows: CsvRow[], existing: TransactionRecord[], opt
       if (name?.trim()) return name.trim().toLocaleLowerCase()
       return items?.find((item) => item.id === id)?.name.trim().toLocaleLowerCase() ?? id
     }
-    const fingerprintTagId = stableTaxonomyValue(tagId, tagName, options.tags)
+    // A label mapped to one of your tags fingerprints as that tag's name, the way a transaction already here does.
+    const fingerprintTagId = stableTaxonomyValue(tagId, tagMapping?.mode === "existing" && tagMapping.tag_id ? undefined : tagName, options.tags)
     const fingerprintCardId = stableTaxonomyValue(cardId, row.card, options.cards)
     const fingerprint = duplicateFingerprint({ date, amount: formatMoneyCents(amountCents), expense: row.expense, category, isSplit: candidate.isSplit, tagId: fingerprintTagId, cardId: fingerprintCardId })
-    if (existing.concat(accepted).some((item) => item.importFingerprint === fingerprint || duplicateFingerprint({ date: item.date, amount: formatMoneyCents(item.amountCents), expense: item.expense, category: item.category, isSplit: item.isSplit, tagId: item.tagId, cardId: item.cardId }) === fingerprint)) { duplicates.push(row); continue }
+    // Transactions already here hold tag and card IDs: compare them by name, like the file's rows.
+    const existingFingerprint = (item: TransactionRecord) => duplicateFingerprint({ date: item.date, amount: formatMoneyCents(item.amountCents), expense: item.expense, category: item.category, isSplit: item.isSplit, tagId: stableTaxonomyValue(item.tagId, undefined, options.tags), cardId: stableTaxonomyValue(item.cardId, undefined, options.cards) })
+    if (existing.concat(accepted).some((item) => item.importFingerprint === fingerprint || existingFingerprint(item) === fingerprint)) { duplicates.push(row); continue }
     accepted.push({ ...candidate, importFingerprint: fingerprint })
   }
   return { batchId: options.batchId, accepted, errors, skippedBlankAmountRows: rows.filter((row) => !row.amount.trim()).length, duplicates, newTags, newCards, newContexts, taxonomyCreates }

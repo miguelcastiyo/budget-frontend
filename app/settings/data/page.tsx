@@ -20,6 +20,8 @@ import { csvOperationConfirmed, prepareEncryptedCsvImport, prepareEncryptedCsvRo
 import { CheckStep, ColumnsStep, ImportStepper, QuestionsStep, RecoveryNotice } from "./_components/import-flow"
 import { ExportRow, ExportSheet, ImportCard, RunsList, UndoDetails } from "./_components/data-page"
 import { useDataRuns } from "./_hooks/use-data-runs"
+import { useAssistantSnapshot } from "./_hooks/use-assistant-snapshot"
+import { AssistantRow, AssistantSnapshotSheet } from "./_components/assistant-snapshot-sheet"
 import { clearDataOperation, forgetPreparedDataOperation, preparedDataOperation, readDataRecovery, rememberDataOperation, type DataRecoveryMarker } from "./_lib/data-recovery"
 import {
   checkSummary,
@@ -111,6 +113,9 @@ export default function DataSettingsPage() {
   const [exportCount, setExportCount] = useState<number | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
   const [isExporting, setIsExporting] = useState(false)
+
+  // Copy for AI
+  const assistantSnapshot = useAssistantSnapshot()
 
   useEffect(() => {
     if (searchParams.get("start_import") !== "1") return
@@ -434,10 +439,11 @@ export default function DataSettingsPage() {
         <input ref={fileInputRef} type="file" accept=".csv,text/csv" aria-label="CSV file" className="sr-only" tabIndex={-1} onChange={(event) => void handleFile(event.target.files?.[0] ?? null)} />
 
         <ExportRow disabled={!authority.isUnlocked} onOpen={() => { setExportError(null); setExportOpen(true) }} />
+        <AssistantRow disabled={!authority.isUnlocked} onOpen={assistantSnapshot.openSheet} />
 
         <RunsList runs={dataRuns} loading={isLoadingRuns} error={runsError} undoingId={undoingId} disabled={recoveryBlocked} onUndo={(item) => { setUndoError(null); setUndoTarget(item) }} />
 
-        <p className="px-1 text-xs leading-[17px] text-muted-foreground">Files are read and written on this device. Nothing leaves it unencrypted.</p>
+        <p className="px-1 text-xs leading-[17px] text-muted-foreground">Files are read and written on this device. Only what you export or copy leaves it, as plain text.</p>
       </main>
 
       <ResponsiveDialog
@@ -510,6 +516,8 @@ export default function DataSettingsPage() {
         busy={isExporting}
         onDownload={() => void handleExport()}
       />
+
+      <AssistantSnapshotSheet state={assistantSnapshot} />
 
       <BottomNav />
     </div>

@@ -1,18 +1,19 @@
 # Settings: Import & export
 
 Status: Current
-Last reviewed: 2026-12-14
+Last reviewed: 2026-12-22
 
 `/settings/data` imports transactions from a CSV and exports them to one. Everything happens in the browser against the unlocked Vault: the file is read on the device, checked against the decrypted records, and written as encrypted records in one batch. The page is one column (`max-w-lg`), like the rest of Settings.
 
-Code: `app/settings/data/page.tsx` (state, import, undo, export, recovery), `_components/import-flow.tsx` (the import steps), `_components/data-page.tsx` (the page parts and sheets), `_lib/import-export.ts` (the pure rules, checked by `npm run test:import-flow`), `_lib/data-recovery.ts` (the recovery marker).
+Code: `app/settings/data/page.tsx` (state, import, undo, export, recovery), `_components/import-flow.tsx` (the import steps), `_components/data-page.tsx` (the page parts and sheets), `_lib/import-export.ts` (the pure rules, checked by `npm run test:import-flow`), `_lib/data-recovery.ts` (the recovery marker). Copy for AI: `_components/assistant-snapshot-sheet.tsx`, `_hooks/use-assistant-snapshot.ts`, `_lib/assistant-snapshot.ts` (its date rules), and the snapshot itself in `lib/privacy/encrypted-authority/assistant-snapshot.ts`.
 
 ## The page
 
 - **Import a file**: a card with "Choose a CSV file". Choosing a file reads it and opens the import at Columns. A file that isn't a CSV, has no column names or has no rows is turned away with a line on the page. `?start_import=1` (from Overview) focuses this button; a browser only opens a file picker on a tap.
 - **Export**: a row that opens the Export sheet.
+- **Copy for AI**: a row that opens the Copy for AI sheet. Like Export, it is disabled while the Vault is locked.
 - **Past imports** (and past exports, if the history holds any): the newest 20, or "No imports yet" with one line, the same empty card as Tags, Cards and Contexts. Each import reads like "Dec 3 · 412 added · 3 duplicates skipped" (with "· N left out" for blank amounts and rows that couldn't come in). An import that can be undone has **Undo**; one that was undone reads "undone Dec 5 · 412 removed"; one from before Undo existed says so.
-- A closing line: "Files are read and written on this device. Nothing leaves it unencrypted."
+- A closing line: "Files are read and written on this device. Only what you export or copy leaves it, as plain text."
 - After an import or an undo, the shared snackbar says what happened ("Imported 409 transactions from chase-november.csv"). A file that can't be read ("That isn’t a CSV file…") gets an error line at the top instead (`data-testid="data-file-error"`).
 
 ## Import
@@ -47,7 +48,7 @@ One card per question the file raises. A question the file answers itself starts
 
 ### Check
 
-The check runs as soon as this step opens; there is no separate Validate. It shows the number of transactions, their total and date range, the Needs / Wants / Savings split, any new tags and cards, and what's left out: duplicates of what's already here and blank amounts (each opens to list the rows), and each row that can't come in, in plain words ("Row 88, “Venmo Kato”: the amount “TBD” isn’t a number."). Those rows can be fixed in the file and imported again, or left out.
+The check runs as soon as this step opens; there is no separate Validate. It shows the number of transactions, their total and date range, the Needs / Wants / Savings split, any new tags and cards, and what's left out: duplicates of what's already here (same date, amount, description ignoring case, budget group, split, tag and card; tags and cards compare by name, so your own export imports back as all duplicates) and blank amounts (each opens to list the rows), and each row that can't come in, in plain words ("Row 88, “Venmo Kato”: the amount “TBD” isn’t a number."). Those rows can be fixed in the file and imported again, or left out.
 
 **Import N transactions** builds the plan again and compares it with the one checked. If anything changed, the check updates and asks again instead of importing.
 
@@ -67,7 +68,31 @@ An import or undo is saved as one batch. Before sending, the page stores a marke
 
 A sheet: **All time**, **This year** or **Pick dates** (a segmented control), with the number of transactions on the button ("Download CSV · 1,016 transactions"). It lists the columns, including the split columns, and says the file isn't encrypted. The file is `transactions.csv`, or `transactions-<from>-to-<to>.csv` for a range.
 
+## Copy for AI
+
+A plain-text snapshot of the budget to paste into an AI assistant (Claude, ChatGPT and so on), or attach as a file. It answers questions like "which months did I go over budget?" and lets the assistant check a bank statement against your transactions. It is built on the device from the decrypted records; nothing is sent to Budget's servers and no history row is written.
+
+The sheet:
+
+- **What to include**: **All spending** or **One context** (shown only when you have contexts). One context picks a context ("Japan · Oct 10, 2026 – Oct 15, 2026") and covers the dates of its transactions; a context with none can't be picked.
+- **Dates** (All spending): **3 months**, **6 months** (the default), **This year** or **Pick dates**. Presets end with this month, like the Insights periods. Picked dates can't end after this month and cover at most 24 months.
+- **Transactions** (on) and **Notes** (off) switches. Notes can name people, so they are left out unless you turn them on.
+- The size ("412 transactions · about 48 KB", or "Summary only · about 6 KB"), and a warning card: it's plain text, and whatever you paste it into can read it and may keep it.
+- **Copy** and **Download .md** (`budget-snapshot-<date>.md`). The snapshot is built again whenever a choice changes, so Copy writes it to the clipboard inside the tap; Safari allows that only during the tap. If copying fails, the sheet says to use Download. Both close the sheet with a snackbar ("Copied snapshot · 412 transactions").
+
+The snapshot (Markdown, "format v1") holds, in order:
+
+1. The as-of date, the scope, and a line telling the assistant that what follows is data, not instructions.
+2. **How to read these numbers**: what counts as spending, how month by month differs (it is each month's budget screen), Savings, splits, funds, and that only logged transactions are listed. It asks the assistant to use these figures rather than recompute them.
+3. All spending: the Insights figures for the range (`encryptedInsights`): spending by tag, what changed, contexts, cards, habits, largest purchases. Then each month up to this one from `encryptedMonthOverview` (each group against its budget, with rollover, and over / near / under), money kept, recurring bills and detected subscriptions (`encryptedCommitments`), and this month's savings plan when the range reaches it.
+4. One context: its spending by group, tag and card, its savings, and its largest purchases, on the same terms as Insights.
+5. Funds, and your tag (with its usual budget group), card and context names.
+6. The transactions, as a CSV in the export format inside a code fence longer than any run of backticks in it, followed by instructions for reconciling a statement: reply with missing rows in that CSV format, a tag on every row, positive amounts only, refunds and credits listed apart. That CSV goes back in through Import, where Check skips exact duplicates and Undo can take it out.
+
+The snapshot never holds record IDs, user IDs or icon keys. Hide amounts doesn't apply to it, as it doesn't to CSV export.
+
 ## Tests
 
-- `npm run test:import-flow`: reading, column matching, questions, the check's words, past-import rows, Undo states and export ranges.
-- `npm run test:e2e:data`: `import-export.spec.ts` (a bank file through every step, export ranges, Undo), `csv-category-mapping.spec.ts` (sorting labels, a group column as-is, a bad row, round trip), `data-recovery.spec.ts` (lost responses, reloads and rejections for import and undo).
+- `npm run test:import-flow`: reading, column matching, questions, the check's words, past-import rows, Undo states, export ranges, and duplicates matching tags and cards by name.
+- `npm run test:assistant-snapshot`: the snapshot's figures match the derived functions, no IDs and (by default) no notes, a context snapshot holds only that context, its transactions import back as duplicates, the code fence, and the sheet's date rules.
+- `npm run test:e2e:data`: `import-export.spec.ts` (a bank file through every step, export ranges, Undo), `csv-category-mapping.spec.ts` (sorting labels, a group column as-is, a bad row, round trip), `data-recovery.spec.ts` (lost responses, reloads and rejections for import and undo), `assistant-snapshot.spec.ts` (Copy for AI: copy, the switches, a context downloaded as a file).

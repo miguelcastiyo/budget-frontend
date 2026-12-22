@@ -15,6 +15,7 @@ const checks = [
   ["Paid from a fund", "test:fund-paid"],
   ["Split purchases", "test:split"],
   ["Import & export", "test:import-flow"],
+  ["Copy for AI", "test:assistant-snapshot"],
   ["People", "test:people"],
   ["Privacy & Vault", "test:vault-view"],
   ["Hide amounts", "test:hide-amounts"],

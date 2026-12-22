@@ -115,4 +115,18 @@ assert.deepEqual(flow.exportFilters("custom", "2026-02-01", "2026-03-01", "2026-
 assert.equal(flow.exportFileName({}), "transactions.csv")
 assert.equal(flow.exportFileName({ date_from: "2026-01-01", date_to: "2026-12-14" }), "transactions-2026-01-01-to-2026-12-14.csv")
 
+// Duplicates: a transaction already here holds tag and card IDs, a file row their names. They still match,
+// so importing your own export (or a statement CSV with the same purchase) skips it.
+{
+  const here = { id: "t1", userId: "u", date: "2026-11-02", expense: "Ramen", amountCents: 1850, category: "wants", isSplit: false, notes: null, source: "manual", recurringExpenseId: null, importFingerprint: null, tagId: "tag_dining", contextId: null, cardId: "card_chase", isDeleted: false, createdSequence: 1 }
+  const taxonomy = { tags: [{ id: "tag_dining", name: "Dining" }], cards: [{ id: "card_chase", name: "Chase" }] }
+  const row = { row: 2, date: "2026-11-02", expense: "ramen ", amount: "18.50", externalCategory: "wants", tag: "dining", card: "CHASE", context: "", notes: "" }
+  const again = planCsvImport([row], [here], { year: 2026, userId: "u", batchId: "b", ...taxonomy })
+  assert.deepEqual([again.accepted.length, again.duplicates.length], [0, 1], "same purchase, tag and card by name: a duplicate")
+  const mapped = planCsvImport([{ ...row, tag: "Restaurants" }], [here], { year: 2026, userId: "u", batchId: "b", ...taxonomy, tagValueMap: { Restaurants: { mode: "existing", tag_id: "tag_dining" } } })
+  assert.equal(mapped.duplicates.length, 1, "a label mapped to the same tag is a duplicate too")
+  const otherCard = planCsvImport([{ ...row, card: "Amex" }], [here], { year: 2026, userId: "u", batchId: "b", ...taxonomy })
+  assert.equal(otherCard.accepted.length, 1, "a different card is a different purchase")
+}
+
 console.log("import flow ok")
