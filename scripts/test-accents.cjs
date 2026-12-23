@@ -1,6 +1,7 @@
-// Accent presets (lib/theme/accents.ts): every preset has light and dark blocks in globals.css that set
-// the whole primary family with readable contrast, the pre-paint boot script knows the same ids, and no
-// hard-coded Sage text colour is left behind to ignore the chosen accent.
+// Color themes (lib/theme/accents.ts): every theme has light and dark blocks in globals.css that set the
+// whole primary family with readable contrast and a Needs, Wants and Savings trio that stays readable on
+// the card, apart from each other (also for deuteranopia) and apart from the overspent red. The pre-paint
+// boot script knows the same ids, and no hard-coded Sage text colour is left to ignore the chosen theme.
 require("./ts-loader.cjs")
 const fs = require("node:fs")
 const path = require("node:path")
@@ -12,8 +13,9 @@ const css = fs.readFileSync(path.join(root, "app/globals.css"), "utf8")
 const boot = fs.readFileSync(path.join(root, "public/accent-boot.js"), "utf8")
 const layout = fs.readFileSync(path.join(root, "app/layout.tsx"), "utf8")
 
-const TOKENS = ["--primary", "--primary-foreground", "--primary-strong", "--primary-on-inverse", "--ring", "--sidebar-primary", "--sidebar-primary-foreground", "--sidebar-ring"]
-const SEMANTIC = ["--background", "--card", "--destructive", "--success", "--warning", "--needs", "--wants", "--savings", "--chart-"]
+const TOKENS = ["--primary", "--primary-foreground", "--primary-strong", "--primary-on-inverse", "--ring", "--sidebar-primary", "--sidebar-primary-foreground", "--sidebar-ring", "--needs", "--wants", "--savings"]
+const FIXED = ["--background", "--foreground", "--card", "--destructive", "--success", "--warning", "--chart-"]
+const CATEGORIES = ["needs", "wants", "savings"]
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const block = (selector) => {
@@ -32,12 +34,27 @@ const contrast = (a, b) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
 }
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+// CIE Lab distance (ΔE76) between two colours: about 2.3 is just noticeable; Sage's closest pair is 27.
+const lab = (linear) => {
+  const [r, g, b] = linear
+  const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116)
+  const [x, y, z] = [(r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047, r * 0.2126 + g * 0.7152 + b * 0.0722, (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883].map(f)
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
+}
+const distance = (a, b, see = (c) => c) => {
+  const [p, q] = [lab(see(channels(a))), lab(see(channels(b)))]
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+}
+// How the colours look with deuteranopia, the most common colour blindness (Machado et al. 2009, severity 1).
+const deuteranopia = (c) => [[0.367, 0.861, -0.228], [0.28, 0.673, 0.047], [-0.012, 0.043, 0.969]].map((row) => Math.min(1, Math.max(0, row[0] * c[0] + row[1] * c[1] + row[2] * c[2])))
 
 const lightRoot = block(":root")
 const darkRoot = block(".dark")
 const checks = []
 const check = (label, passed) => checks.push([label, Boolean(passed)])
 
+check("chart-1 to chart-3 follow the theme's categories", [lightRoot, darkRoot].every((body) => /--chart-1:\s*var\(--needs\)/.test(body) && /--chart-2:\s*var\(--wants\)/.test(body) && /--chart-3:\s*var\(--savings\)/.test(body)))
 check("the ids, the options and the default agree", ACCENTS.map((a) => a.id).join() === ACCENT_IDS.join() && isAccent(DEFAULT_ACCENT) && !isAccent("neon") && !isAccent(undefined))
 check("Sage is the plain :root and .dark values, with every token set", TOKENS.every((t) => value(lightRoot, t) && value(darkRoot, t)))
 
@@ -46,10 +63,20 @@ for (const accent of ACCENTS) {
   const dark = accent.id === DEFAULT_ACCENT ? darkRoot : block(`:root.dark[data-accent="${accent.id}"]`)
   check(`${accent.id}: light and dark blocks set every primary token`, TOKENS.every((t) => value(light, t) && value(dark, t)))
   if (accent.id !== DEFAULT_ACCENT) {
-    check(`${accent.id}: never changes a semantic colour`, !SEMANTIC.some((t) => light.includes(`${t}`) || dark.includes(`${t}`)))
+    check(`${accent.id}: never changes success, warning, destructive or the surfaces`, !FIXED.some((t) => light.includes(t) || dark.includes(t)))
   }
   if (!light || !dark) continue
-  check(`${accent.id}: the swatch matches --primary`, value(light, "--primary") === accent.swatch.light && value(dark, "--primary") === accent.swatch.dark)
+  for (const [mode, body, card, page, red] of [["light", light, value(lightRoot, "--card"), value(lightRoot, "--background"), value(lightRoot, "--destructive")], ["dark", dark, value(darkRoot, "--card"), value(darkRoot, "--background"), value(darkRoot, "--destructive")]]) {
+    const colors = accent[mode]
+    check(`${accent.id} ${mode}: the picker swatches match the CSS`, ["primary", ...CATEGORIES].every((key) => value(body, `--${key}`) === colors[key]))
+    check(`${accent.id} ${mode}: Needs, Wants and Savings stand out from the card at 3:1`, CATEGORIES.every((key) => contrast(colors[key], card) >= 3))
+    check(`${accent.id} ${mode}: Savings label text reads at least as well as Sage's (3.5:1 on the page)`, contrast(colors.savings, page) >= 3.5)
+    for (const [a, b] of [["needs", "wants"], ["wants", "savings"], ["needs", "savings"]]) {
+      check(`${accent.id} ${mode}: ${a} and ${b} are far apart`, distance(colors[a], colors[b]) >= 24)
+      check(`${accent.id} ${mode}: ${a} and ${b} are far apart with deuteranopia`, distance(colors[a], colors[b], deuteranopia) >= 20)
+    }
+    check(`${accent.id} ${mode}: no category looks like the overspent red`, CATEGORIES.every((key) => distance(colors[key], red) >= 30))
+  }
   check(`${accent.id}: light button text reads at 4.5:1`, contrast(value(light, "--primary"), value(light, "--primary-foreground")) >= 4.5)
   check(`${accent.id}: dark button text reads at 4.5:1`, contrast(value(dark, "--primary"), value(dark, "--primary-foreground")) >= 4.5)
   check(`${accent.id}: light primary stands out from the page at 3:1`, contrast(value(light, "--primary"), value(lightRoot, "--background")) >= 3)

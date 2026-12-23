@@ -34,9 +34,10 @@
   --wants: #B88A3D;
   --savings: #6F8191;
 
-  --chart-1: #6F7F61;
-  --chart-2: #B88A3D;
-  --chart-3: #6F8191;
+  /* The first three chart colours follow the theme's Needs, Wants and Savings. */
+  --chart-1: var(--needs);
+  --chart-2: var(--wants);
+  --chart-3: var(--savings);
   --chart-4: #8B8175;
   --chart-5: #A85B4D;
   
@@ -112,9 +113,10 @@
   --wants: #B88A3D;
   --savings: #6F8191;
 
-  --chart-1: #6F7F61;
-  --chart-2: #B88A3D;
-  --chart-3: #6F8191;
+  /* The first three chart colours follow the theme's Needs, Wants and Savings. */
+  --chart-1: var(--needs);
+  --chart-2: var(--wants);
+  --chart-3: var(--savings);
   --chart-4: #9B9287;
   --chart-5: #B56A5D;
 
@@ -129,10 +131,11 @@
 }
 
 /*
- * Accent presets (lib/theme/accents.ts). Sage is the plain :root / .dark values above, with no
- * data-accent. Each preset sets only the primary family; Needs, Wants, Savings, charts and the
- * success, warning and destructive colours never change. `:root.dark[…]` outranks `:root[…]`, so
- * the light values never leak into dark mode. `npm run test:accents` checks every block and its contrast.
+ * Color themes (lib/theme/accents.ts). Sage is the plain :root / .dark values above, with no
+ * data-accent. Each theme sets the primary family and a matching Needs, Wants and Savings trio
+ * (chart-1 to chart-3 follow them); success, warning and destructive never change. `:root.dark[…]`
+ * outranks `:root[…]`, so the light values never leak into dark mode. `npm run test:accents` checks
+ * every block against lib/theme/accents.ts, with its contrast and how far apart the categories are.
  */
 
 :root[data-accent="ocean"] {
@@ -144,6 +147,9 @@
   --sidebar-primary: #3F6E8C;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-ring: #3F6E8C;
+  --needs: #5A86A3;
+  --wants: #BE8640;
+  --savings: #4A7356;
 }
 
 :root.dark[data-accent="ocean"] {
@@ -155,6 +161,9 @@
   --sidebar-primary: #6F9AB8;
   --sidebar-primary-foreground: #0F1113;
   --sidebar-ring: #6F9AB8;
+  --needs: #6F9AB8;
+  --wants: #C99650;
+  --savings: #8DB596;
 }
 
 :root[data-accent="teal"] {
@@ -166,6 +175,9 @@
   --sidebar-primary: #3B7A72;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-ring: #3B7A72;
+  --needs: #4A847B;
+  --wants: #B4892F;
+  --savings: #55699C;
 }
 
 :root.dark[data-accent="teal"] {
@@ -177,6 +189,9 @@
   --sidebar-primary: #6FA89F;
   --sidebar-primary-foreground: #0F1113;
   --sidebar-ring: #6FA89F;
+  --needs: #6FA89F;
+  --wants: #CBA654;
+  --savings: #9AA8D6;
 }
 
 :root[data-accent="plum"] {
@@ -188,6 +203,9 @@
   --sidebar-primary: #7A5A80;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-ring: #7A5A80;
+  --needs: #9878A0;
+  --wants: #B08835;
+  --savings: #3E6A4A;
 }
 
 :root.dark[data-accent="plum"] {
@@ -199,6 +217,9 @@
   --sidebar-primary: #A98AAE;
   --sidebar-primary-foreground: #0F1113;
   --sidebar-ring: #A98AAE;
+  --needs: #B496B8;
+  --wants: #C59F4E;
+  --savings: #7FB08C;
 }
 
 :root[data-accent="ink"] {
@@ -210,6 +231,9 @@
   --sidebar-primary: #45505C;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-ring: #45505C;
+  --needs: #6E7B88;
+  --wants: #B8853F;
+  --savings: #3D6597;
 }
 
 :root.dark[data-accent="ink"] {
@@ -221,6 +245,9 @@
   --sidebar-primary: #A3AEBA;
   --sidebar-primary-foreground: #0F1113;
   --sidebar-ring: #A3AEBA;
+  --needs: #A3AEBA;
+  --wants: #C69552;
+  --savings: #6E9AD8;
 }
 
 @theme inline {

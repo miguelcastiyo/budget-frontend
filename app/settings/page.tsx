@@ -187,7 +187,7 @@ export default function SettingsPage() {
 
   const handleAccentChange = (nextAccent: AccentPreference) => {
     if (nextAccent === storedAccent) return
-    void saveAppearance({ accent: nextAccent }, "Couldn’t save your accent color")
+    void saveAppearance({ accent: nextAccent }, "Couldn’t save your color theme")
   }
 
   return (
@@ -261,7 +261,7 @@ export default function SettingsPage() {
           <div className="px-4 pb-2 pt-2">
             <div className="flex min-h-10 items-center gap-3">
               <SettingsIcon><Palette /></SettingsIcon>
-              <span id="settings-accent" className="flex-1 text-[15px] font-medium">Accent</span>
+              <span id="settings-accent" className="flex-1 text-[15px] font-medium">Color theme</span>
             </div>
             <AccentPicker
               labelledBy="settings-accent"

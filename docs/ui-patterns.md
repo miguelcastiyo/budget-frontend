@@ -185,14 +185,15 @@ Use page-specific `DialogContent` or `SheetContent` directly only when the layou
 - If a future iOS tray issue appears, fix it in `ResponsiveDialogFrame`; every tray picks it up.
 - A tray form starts clean each time it opens. Reset it with `useResetOnOpen(open, subject, reset)` from `hooks/use-reset-on-open.ts`, not with an effect: it resets during render, so the first frame already shows the fresh form, and closing leaves the content in place while the tray slides away. `subject` (the fund, rule or purchase shown) resets it again if it changes while open.
 
-## Accent Colours
+## Color Themes
 
-The primary colour follows the person's accent preset ([settings.md](settings.md#accent)). In `app/globals.css`, Sage is the plain `:root` and `.dark` values. Each other preset is a `:root[data-accent="…"]` block and a `:root.dark[data-accent="…"]` block; the extra `.dark` makes sure light values never win in dark mode. A preset sets only `--primary`, `--primary-foreground`, `--ring`, the `--sidebar-primary` trio and two accent text tokens:
+The primary colour and the Needs, Wants and Savings colours follow the person's color theme ([settings.md](settings.md#color-theme)). In `app/globals.css`, Sage is the plain `:root` and `.dark` values. Each other theme is a `:root[data-accent="…"]` block and a `:root.dark[data-accent="…"]` block; the extra `.dark` makes sure light values never win in dark mode. A theme sets `--primary`, `--primary-foreground`, `--ring`, the `--sidebar-primary` trio, two accent text tokens and `--needs`, `--wants` and `--savings`. `--chart-1` to `--chart-3` point at the three categories, so they follow too.
 
 - `text-primary-strong`: accent text on a pale accent tint (`bg-primary/10`, `bg-primary/15`). In dark mode it equals `--primary`.
 - `text-primary-on-inverse`: accent text on the dark snackbar (`bg-foreground`), such as Review's Undo.
+- `bg-needs`, `bg-wants`, `bg-savings` and their tints: always through these tokens, never a hex value, so bars, dots and chips match the theme.
 
-Use these tokens, never a hex value, for anything that should follow the accent; `npm run test:accents` fails on the old Sage hex values. Semantic colours (Needs, Wants, Savings, charts, success, warning, destructive) stay fixed under every accent. A new preset needs an id in `lib/theme/accents.ts` and `public/accent-boot.js`, both CSS blocks, and the same id accepted by the backend.
+Use these tokens, never a hex value, for anything that should follow the theme; `npm run test:accents` fails on the old Sage hex values. Success, warning, destructive and the surfaces stay fixed under every theme. A new theme needs an id in `lib/theme/accents.ts` (with its light and dark swatches) and `public/accent-boot.js`, both CSS blocks, and the same id accepted by the backend. `npm run test:accents` then checks its contrast and that its categories are far enough apart, including with deuteranopia.
 
 ## Date Helpers
 
