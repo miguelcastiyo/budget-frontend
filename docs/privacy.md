@@ -82,7 +82,7 @@ Two things on Settings > Import & export turn decrypted data into plain text, on
 - **Export** downloads transactions as a CSV.
 - **Copy for AI** copies, or downloads as Markdown, a snapshot of your budget to paste into an AI assistant (see `docs/settings-data.md`, "Copy for AI").
 
-Neither sends anything to Budget's servers, and both say plainly that the result isn't encrypted. What you then paste or upload goes to that service under its own terms, so the snapshot keeps what it shares small: no record or account IDs, notes off by default, and a scope you choose (up to 24 months, or one context).
+Neither sends anything to Budget's servers, and both say plainly that the result isn't encrypted. What you then paste or upload goes to that service under its own terms, so the snapshot keeps what it shares small: no record or account IDs, notes off by default, and a scope you choose (3 months to this calendar year, or one context).
 
 ## Encrypted sync
 

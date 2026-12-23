@@ -5,8 +5,10 @@ import { useSnackbar } from "@/components/common/snackbar"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { getLocalDateKey } from "@/lib/date-filters"
 import type { AssistantSnapshotContext, RenderedAssistantSnapshot } from "@/lib/privacy/encrypted-authority/assistant-snapshot"
-import { snapshotContextDates, snapshotFileName, snapshotRangeDates, type SnapshotRange, type SnapshotScope } from "../_lib/assistant-snapshot"
-import { pluralize } from "../_lib/import-export"
+import { useResetOnOpen } from "@/hooks/use-reset-on-open"
+import { snapshotContextDates, snapshotFileName, snapshotPeriodDates, type SnapshotCover } from "../_lib/assistant-snapshot"
+
+const COULDNT_COPY = "Couldn’t copy. Download it as a file instead."
 
 /**
  * Copy for AI. The snapshot is built again whenever a choice changes, so Copy can write it to the
@@ -16,41 +18,48 @@ export function useAssistantSnapshot() {
   const authority = useFinancialAuthority()
   const snackbar = useSnackbar()
   const [open, setOpen] = useState(false)
-  const [scope, setScope] = useState<SnapshotScope>("all")
-  const [range, setRange] = useState<SnapshotRange>("6m")
-  const [from, setFrom] = useState("")
-  const [to, setTo] = useState("")
+  const [cover, setCover] = useState<SnapshotCover>("6m")
   const [contextId, setContextId] = useState("")
   const [includeTransactions, setIncludeTransactions] = useState(true)
   const [includeNotes, setIncludeNotes] = useState(false)
-  const [contexts, setContexts] = useState<AssistantSnapshotContext[]>([])
+  const [contexts, setContexts] = useState<AssistantSnapshotContext[] | null>(null)
   // Each opening builds afresh, so nothing imported since the last one is missed.
   const [generation, setGeneration] = useState(0)
   // The last snapshot built, for the request it was built for: one built for other choices is never shown.
   const [built, setBuilt] = useState<{ key: string; value: RenderedAssistantSnapshot | null; error: string | null } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
+  // Every opening starts from the defaults: notes off above all, since they can name people.
+  useResetOnOpen(open, generation, () => {
+    setCover("6m")
+    setContextId("")
+    setIncludeTransactions(true)
+    setIncludeNotes(false)
+    setContexts(null)
+    setActionError(null)
+  })
+
   const today = getLocalDateKey()
-  const selectedContext = contexts.find((item) => item.id === contextId)
-  const dates = scope === "context" ? snapshotContextDates(selectedContext) : snapshotRangeDates(range, from, to, today)
-  const request = "error" in dates ? null : { from: dates.from, to: dates.to, contextId: scope === "context" ? contextId : null, includeTransactions, includeNotes }
+  const contextList = contexts ?? []
+  const usableContexts = contextList.filter((item) => item.count > 0)
+  const selectedContext = contextList.find((item) => item.id === contextId) ?? usableContexts[0]
+  const dates = cover === "context" ? snapshotContextDates(selectedContext) : snapshotPeriodDates(cover, today)
+  const request = "error" in dates ? null : { from: dates.from, to: dates.to, contextId: cover === "context" ? selectedContext?.id ?? null : null, includeTransactions, includeNotes }
   const requestJson = request ? JSON.stringify(request) : null
   const requestKey = requestJson ? `${generation}:${requestJson}` : null
   const current = built !== null && built.key === requestKey ? built : null
   const result = current?.value ?? null
-  const error = current?.error ?? null
   const { isUnlocked, getAssistantSnapshot, getAssistantSnapshotContexts } = authority
 
   useEffect(() => {
     if (!open || !isUnlocked) return
     let live = true
-    void getAssistantSnapshotContexts().then((items) => {
-      if (!live) return
-      setContexts(items)
-      setContextId((current) => current || (items.find((item) => item.count > 0)?.id ?? ""))
-    }, () => { if (live) setContexts([]) })
+    void getAssistantSnapshotContexts().then(
+      (items) => { if (live) setContexts(items) },
+      () => { if (live) setContexts([]) },
+    )
     return () => { live = false }
-  }, [open, isUnlocked, getAssistantSnapshotContexts])
+  }, [open, isUnlocked, generation, getAssistantSnapshotContexts])
 
   useEffect(() => {
     if (!open || !isUnlocked || !requestJson) return
@@ -63,17 +72,17 @@ export function useAssistantSnapshot() {
     return () => { live = false }
   }, [open, isUnlocked, generation, requestJson, getAssistantSnapshot])
 
-  const openSheet = useCallback(() => { setActionError(null); setGeneration((value) => value + 1); setOpen(true) }, [])
+  const openSheet = useCallback(() => { setGeneration((value) => value + 1); setOpen(true) }, [])
 
   const copy = () => {
     if (!result) return
     setActionError(null)
-    if (typeof navigator === "undefined" || !navigator.clipboard) { setActionError("Couldn’t copy. Use Download instead."); return }
+    if (typeof navigator === "undefined" || !navigator.clipboard) { setActionError(COULDNT_COPY); return }
     // Called synchronously in the tap; see the note above.
     navigator.clipboard.writeText(result.markdown).then(() => {
       setOpen(false)
-      snackbar.show({ text: includeTransactions ? `Copied snapshot · ${pluralize(result.transactionCount, "transaction")}` : "Copied snapshot" })
-    }, () => setActionError("Couldn’t copy. Use Download instead."))
+      snackbar.show({ text: "Copied. Paste it into your assistant" })
+    }, () => setActionError(COULDNT_COPY))
   }
 
   const download = () => {
@@ -89,28 +98,28 @@ export function useAssistantSnapshot() {
     snackbar.show({ text: "Downloaded snapshot" })
   }
 
+  const choose = <T,>(set: (value: T) => void) => (value: T) => { set(value); setActionError(null) }
+
   return {
     open,
     setOpen,
     openSheet,
-    scope,
-    setScope: (value: SnapshotScope) => { setScope(value); setActionError(null) },
-    range,
-    setRange: (value: SnapshotRange) => { setRange(value); setActionError(null) },
-    from,
-    setFrom,
-    to,
-    setTo,
-    contexts,
-    contextId,
-    setContextId,
+    cover,
+    setCover: choose(setCover),
+    // Context is offered once there's a context with something in it.
+    hasContexts: usableContexts.length > 0,
+    contexts: contextList,
+    contextId: selectedContext?.id ?? "",
+    setContextId: choose(setContextId),
+    dates: "error" in dates ? null : dates,
     includeTransactions,
-    setIncludeTransactions,
+    setIncludeTransactions: choose(setIncludeTransactions),
     includeNotes,
-    setIncludeNotes,
+    setIncludeNotes: choose(setIncludeNotes),
     result,
-    // Dates are only worth complaining about once both are picked.
-    error: error ?? actionError ?? ("error" in dates && (scope === "context" ? contexts.length > 0 : range !== "custom" || (from && to)) ? dates.error : null),
+    // Building only while there's something valid to build; otherwise the spinner would never stop.
+    building: requestJson !== null && current === null,
+    error: current?.error ?? actionError ?? ("error" in dates && contexts !== null ? dates.error : null),
     copy,
     download,
   }

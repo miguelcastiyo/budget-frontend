@@ -5,7 +5,7 @@ Last reviewed: 2026-12-22
 
 `/settings/data` imports transactions from a CSV and exports them to one. Everything happens in the browser against the unlocked Vault: the file is read on the device, checked against the decrypted records, and written as encrypted records in one batch. The page is one column (`max-w-lg`), like the rest of Settings.
 
-Code: `app/settings/data/page.tsx` (state, import, undo, export, recovery), `_components/import-flow.tsx` (the import steps), `_components/data-page.tsx` (the page parts and sheets), `_lib/import-export.ts` (the pure rules, checked by `npm run test:import-flow`), `_lib/data-recovery.ts` (the recovery marker). Copy for AI: `_components/assistant-snapshot-sheet.tsx`, `_hooks/use-assistant-snapshot.ts`, `_lib/assistant-snapshot.ts` (its date rules), and the snapshot itself in `lib/privacy/encrypted-authority/assistant-snapshot.ts`.
+Code: `app/settings/data/page.tsx` (state, import, undo, export, recovery), `_components/import-flow.tsx` (the import steps), `_components/data-page.tsx` (the page parts and sheets), `_lib/import-export.ts` (the pure rules, checked by `npm run test:import-flow`), `_lib/data-recovery.ts` (the recovery marker). Copy for AI: `_components/assistant-snapshot-sheet.tsx`, `_hooks/use-assistant-snapshot.ts`, `_lib/assistant-snapshot.ts` (the periods and the sheet's wording), and the snapshot itself in `lib/privacy/encrypted-authority/assistant-snapshot.ts`.
 
 ## The page
 
@@ -72,13 +72,13 @@ A sheet: **All time**, **This year** or **Pick dates** (a segmented control), wi
 
 A plain-text snapshot of the budget to paste into an AI assistant (Claude, ChatGPT and so on), or attach as a file. It answers questions like "which months did I go over budget?" and lets the assistant check a bank statement against your transactions. It is built on the device from the decrypted records; nothing is sent to Budget's servers and no history row is written.
 
-The sheet:
+The sheet (a compact tray on phones, so the warning and the button show without scrolling) starts from the defaults each time it opens:
 
-- **What to include**: **All spending** or **One context** (shown only when you have contexts). One context picks a context ("Japan · Oct 10, 2026 – Oct 15, 2026") and covers the dates of its transactions; a context with none can't be picked.
-- **Dates** (All spending): **3 months**, **6 months** (the default), **This year** or **Pick dates**. Presets end with this month, like the Insights periods. Picked dates can't end after this month and cover at most 24 months.
+- **Covers**: **3M**, **6M** (the default), **Year** or **Context**, the Insights periods. 3M and 6M end with this month; Year is this calendar year. Context appears only when a context has transactions; it adds a context picker (names only) and covers the dates of that context's transactions. Under the control, the exact dates ("Jul 1 – Dec 31, 2026", or "Oct 10 – Oct 15, 2026 · 3 transactions" for a context).
 - **Transactions** (on) and **Notes** (off) switches. Notes can name people, so they are left out unless you turn them on.
-- The size ("412 transactions · about 48 KB", or "Summary only · about 6 KB"), and a warning card: it's plain text, and whatever you paste it into can read it and may keep it.
-- **Copy** and **Download .md** (`budget-snapshot-<date>.md`). The snapshot is built again whenever a choice changes, so Copy writes it to the clipboard inside the tap; Safari allows that only during the tap. If copying fails, the sheet says to use Download. Both close the sheet with a snackbar ("Copied snapshot · 412 transactions").
+- A warning card: it’s plain text, and any app you paste it into can read all of it and may keep it.
+- What the assistant gets and the size ("Includes monthly budgets, spending by tag, bills, funds and 412 transactions · about 48 KB"; the snapshot itself also breaks spending down by context and card), with a **Download** button beside it (`budget-snapshot-<date>.md`).
+- One pill: **Copy snapshot**. The snapshot is built again whenever a choice changes, so Copy writes it to the clipboard inside the tap; Safari allows that only during the tap. While it's being built the pill says Preparing. If copying fails, the sheet says to download it as a file instead. Copy and Download close the sheet with a snackbar ("Copied. Paste it into your assistant", "Downloaded snapshot").
 
 The snapshot (Markdown, "format v1") holds, in order:
 
@@ -95,4 +95,4 @@ The snapshot never holds record IDs, user IDs or icon keys. Hide amounts doesn't
 
 - `npm run test:import-flow`: reading, column matching, questions, the check's words, past-import rows, Undo states, export ranges, and duplicates matching tags and cards by name.
 - `npm run test:assistant-snapshot`: the snapshot's figures match the derived functions, no IDs and (by default) no notes, a context snapshot holds only that context, its transactions import back as duplicates, the code fence, and the sheet's date rules.
-- `npm run test:e2e:data`: `import-export.spec.ts` (a bank file through every step, export ranges, Undo), `csv-category-mapping.spec.ts` (sorting labels, a group column as-is, a bad row, round trip), `data-recovery.spec.ts` (lost responses, reloads and rejections for import and undo), `assistant-snapshot.spec.ts` (Copy for AI: copy, the switches, a context downloaded as a file).
+- `npm run test:e2e:data`: `import-export.spec.ts` (a bank file through every step, export ranges, Undo), `csv-category-mapping.spec.ts` (sorting labels, a group column as-is, a bad row, round trip), `data-recovery.spec.ts` (lost responses, reloads and rejections for import and undo), `assistant-snapshot.spec.ts` (Copy for AI: copy, the switches, a fresh start on each opening, a context downloaded as a file).
