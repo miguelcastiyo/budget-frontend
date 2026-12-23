@@ -1,7 +1,7 @@
 # UI Patterns
 
 Status: Current  
-Last reviewed: 2026-12-14
+Last reviewed: 2026-12-22
 
 This document tracks shared frontend patterns that should be reused before adding page-specific UI plumbing.
 
@@ -184,6 +184,15 @@ Use page-specific `DialogContent` or `SheetContent` directly only when the layou
 - Prefer `mobileSize="compact"` for short create/edit/detail flows where the content would otherwise leave large empty vertical space.
 - If a future iOS tray issue appears, fix it in `ResponsiveDialogFrame`; every tray picks it up.
 - A tray form starts clean each time it opens. Reset it with `useResetOnOpen(open, subject, reset)` from `hooks/use-reset-on-open.ts`, not with an effect: it resets during render, so the first frame already shows the fresh form, and closing leaves the content in place while the tray slides away. `subject` (the fund, rule or purchase shown) resets it again if it changes while open.
+
+## Accent Colours
+
+The primary colour follows the person's accent preset ([settings.md](settings.md#accent)). In `app/globals.css`, Sage is the plain `:root` and `.dark` values. Each other preset is a `:root[data-accent="…"]` block and a `:root.dark[data-accent="…"]` block; the extra `.dark` makes sure light values never win in dark mode. A preset sets only `--primary`, `--primary-foreground`, `--ring`, the `--sidebar-primary` trio and two accent text tokens:
+
+- `text-primary-strong`: accent text on a pale accent tint (`bg-primary/10`, `bg-primary/15`). In dark mode it equals `--primary`.
+- `text-primary-on-inverse`: accent text on the dark snackbar (`bg-foreground`), such as Review's Undo.
+
+Use these tokens, never a hex value, for anything that should follow the accent; `npm run test:accents` fails on the old Sage hex values. Semantic colours (Needs, Wants, Savings, charts, success, warning, destructive) stay fixed under every accent. A new preset needs an id in `lib/theme/accents.ts` and `public/accent-boot.js`, both CSS blocks, and the same id accepted by the backend.
 
 ## Date Helpers
 

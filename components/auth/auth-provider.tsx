@@ -5,6 +5,7 @@ import { useTheme } from "next-themes"
 import { ApiError, apiClient, GLOBAL_AUTH_ERROR_EVENT } from "@/lib/api/client"
 import { clearTransactionViewStates } from "@/lib/transaction-view-state"
 import { clearStoredUnlockGrace } from "@/lib/privacy/unlock-grace"
+import { applyAccent, clearAccent, DEFAULT_ACCENT, isAccent } from "@/lib/theme/accents"
 import type { AuthMethod, AuthUser, Profile, SetupStatus, ThemePreference } from "@/lib/api/types"
 
 interface AuthContextValue {
@@ -156,11 +157,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [profile?.user_preferences?.appearance?.theme, setTheme])
 
+  const accent = profile?.user_preferences?.appearance?.accent
+  useEffect(() => {
+    // Only a loaded profile decides; before that the cached accent from accent-boot.js stays.
+    if (profile) applyAccent(isAccent(accent) ? accent : DEFAULT_ACCENT)
+  }, [profile, accent])
+
   useEffect(() => {
     const handleGlobalAuthError = () => {
       // The session is gone, so its unlock grace is too; drop the device half.
       void clearStoredUnlockGrace()
       clearTransactionViewStates()
+      clearAccent()
       setProfile(null)
       setSetupStatus(null)
       setAuthMethods([])
@@ -181,6 +189,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       void clearStoredUnlockGrace()
       clearTransactionViewStates()
+      clearAccent()
       setProfile(null)
       setSetupStatus(null)
       setAuthMethods([])

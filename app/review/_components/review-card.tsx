@@ -140,7 +140,7 @@ export function ReviewCard({ review, item, draft, behind }: Props) {
               className="mt-0.5 w-full min-w-0 rounded-md bg-transparent text-lg font-medium outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring/40"
             />
             {draft.suggestedFrom !== null && (
-              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary/10 py-1 pl-2 pr-2.5 text-xs font-semibold text-[#4F5E46] dark:text-primary">
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary/10 py-1 pl-2 pr-2.5 text-xs font-semibold text-primary-strong">
                 <Sparkles className="size-3.5" aria-hidden="true" />{suggestionLabel(draft.suggestedFrom)}
               </p>
             )}

@@ -59,6 +59,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Applies the cached accent before first paint (lib/theme/accents.ts). */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/accent-boot.js" />
+      </head>
       <body className="font-sans antialiased">
         <ClientUpdateNotice />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>

@@ -26,7 +26,7 @@ export function ReviewDone({ origin, filed, skipped, onReviewSkipped }: Props) {
   return (
     <section aria-label="Review finished" className="space-y-4">
       <div className="mt-6 flex flex-col items-center text-center">
-        <span className={cn("flex size-[76px] items-center justify-center rounded-full", empty ? "bg-accent text-muted-foreground" : "bg-primary/15 text-[#4F5E46] dark:text-primary")}>
+        <span className={cn("flex size-[76px] items-center justify-center rounded-full", empty ? "bg-accent text-muted-foreground" : "bg-primary/15 text-primary-strong")}>
           {empty ? <Inbox className="size-9" aria-hidden="true" /> : <Check className="size-[38px]" strokeWidth={2.4} aria-hidden="true" />}
         </span>
         <h2 className="mt-4 text-[26px] font-bold tracking-tight">{empty ? "Nothing to review yet." : skipped.length && !summary.count ? "You’ve reached the end of this pass." : "All caught up"}</h2>
@@ -56,7 +56,7 @@ export function ReviewDone({ origin, filed, skipped, onReviewSkipped }: Props) {
       {skipped.length > 0 && (
         <button type="button" onClick={onReviewSkipped} aria-label={`Review skipped items: ${skipped.length} skipped · ${skipped.map((item) => item.description || "No description").join(", ")}`} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-border/70 bg-secondary px-4 text-left text-sm">
           <span className="min-w-0 truncate"><span className="font-semibold">{skipped.length} skipped</span><span className="text-muted-foreground"> · {skipped.map((item) => item.description || "No description").join(", ")}</span></span>
-          <span className="flex shrink-0 items-center gap-0.5 font-semibold text-[#4F5E46] dark:text-primary">{skipped.length === 1 ? "Review it" : "Review them"}<ChevronRight className="size-4" aria-hidden="true" /></span>
+          <span className="flex shrink-0 items-center gap-0.5 font-semibold text-primary-strong">{skipped.length === 1 ? "Review it" : "Review them"}<ChevronRight className="size-4" aria-hidden="true" /></span>
         </button>
       )}
 

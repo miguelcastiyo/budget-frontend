@@ -26,7 +26,7 @@ export function ReviewToast({ toast, busy, undoDisabled, onUndo }: Props) {
         <span className="min-w-0 flex-1 truncate text-sm tabular-nums">
           <span className="font-semibold">{toast.kind === "filed" ? "Filed" : "Deleted"}</span> {toast.description}{amount}
         </span>
-        <button type="button" onClick={onUndo} disabled={busy || undoDisabled} className="h-11 shrink-0 rounded-xl px-3.5 text-sm font-semibold text-[#C9D8BE] disabled:opacity-50 dark:text-primary">Undo</button>
+        <button type="button" onClick={onUndo} disabled={busy || undoDisabled} className="h-11 shrink-0 rounded-xl px-3.5 text-sm font-semibold text-primary-on-inverse disabled:opacity-50">Undo</button>
       </div>
     </div>
   )

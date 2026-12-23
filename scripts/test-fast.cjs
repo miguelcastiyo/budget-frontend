@@ -39,6 +39,7 @@ const checks = [
   ["Transaction sheet helpers", "test:log-sheet"],
   ["Responsive trays", "test:responsive-trays"],
   ["Mobile nav", "test:mobile-nav"],
+  ["Accent colors", "test:accents"],
   ["Month stepper", "test:month-stepper"],
   ["Navigation", "test:navigation"],
   ["Settings consistency", "test:settings-consistency"],

@@ -13,6 +13,9 @@
   --popover-foreground: #1F2327;
   --primary: #687A5D;
   --primary-foreground: #FFFFFF;
+  /* Accent text on a pale accent tint, and on the dark snackbar. */
+  --primary-strong: #4F5E46;
+  --primary-on-inverse: #C9D8BE;
   --secondary: #FCFAF6;
   --secondary-foreground: #1F2327;
   --muted: #FCFAF6;
@@ -62,6 +65,8 @@
   --popover-foreground: #1F2327;
   --primary: #687A5D;
   --primary-foreground: #FFFFFF;
+  --primary-strong: #4F5E46;
+  --primary-on-inverse: #C9D8BE;
   --secondary: #FCFAF6;
   --secondary-foreground: #1F2327;
   --muted: #FCFAF6;
@@ -87,6 +92,8 @@
   --popover-foreground: #F4F1EA;
   --primary: #7A8C6F;
   --primary-foreground: #0F1113;
+  --primary-strong: #7A8C6F;
+  --primary-on-inverse: #7A8C6F;
   --secondary: #1E2226;
   --secondary-foreground: #F4F1EA;
   --muted: #1E2226;
@@ -121,6 +128,101 @@
   --sidebar-ring: #7A8C6F;
 }
 
+/*
+ * Accent presets (lib/theme/accents.ts). Sage is the plain :root / .dark values above, with no
+ * data-accent. Each preset sets only the primary family; Needs, Wants, Savings, charts and the
+ * success, warning and destructive colours never change. `:root.dark[…]` outranks `:root[…]`, so
+ * the light values never leak into dark mode. `npm run test:accents` checks every block and its contrast.
+ */
+
+:root[data-accent="ocean"] {
+  --primary: #3F6E8C;
+  --primary-foreground: #FFFFFF;
+  --primary-strong: #2F556E;
+  --primary-on-inverse: #BFD4E3;
+  --ring: #3F6E8C;
+  --sidebar-primary: #3F6E8C;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-ring: #3F6E8C;
+}
+
+:root.dark[data-accent="ocean"] {
+  --primary: #6F9AB8;
+  --primary-foreground: #0F1113;
+  --primary-strong: #6F9AB8;
+  --primary-on-inverse: #6F9AB8;
+  --ring: #6F9AB8;
+  --sidebar-primary: #6F9AB8;
+  --sidebar-primary-foreground: #0F1113;
+  --sidebar-ring: #6F9AB8;
+}
+
+:root[data-accent="teal"] {
+  --primary: #3B7A72;
+  --primary-foreground: #FFFFFF;
+  --primary-strong: #2C5E58;
+  --primary-on-inverse: #BCDCD7;
+  --ring: #3B7A72;
+  --sidebar-primary: #3B7A72;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-ring: #3B7A72;
+}
+
+:root.dark[data-accent="teal"] {
+  --primary: #6FA89F;
+  --primary-foreground: #0F1113;
+  --primary-strong: #6FA89F;
+  --primary-on-inverse: #6FA89F;
+  --ring: #6FA89F;
+  --sidebar-primary: #6FA89F;
+  --sidebar-primary-foreground: #0F1113;
+  --sidebar-ring: #6FA89F;
+}
+
+:root[data-accent="plum"] {
+  --primary: #7A5A80;
+  --primary-foreground: #FFFFFF;
+  --primary-strong: #5C4361;
+  --primary-on-inverse: #DCC9DF;
+  --ring: #7A5A80;
+  --sidebar-primary: #7A5A80;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-ring: #7A5A80;
+}
+
+:root.dark[data-accent="plum"] {
+  --primary: #A98AAE;
+  --primary-foreground: #0F1113;
+  --primary-strong: #A98AAE;
+  --primary-on-inverse: #A98AAE;
+  --ring: #A98AAE;
+  --sidebar-primary: #A98AAE;
+  --sidebar-primary-foreground: #0F1113;
+  --sidebar-ring: #A98AAE;
+}
+
+:root[data-accent="ink"] {
+  --primary: #45505C;
+  --primary-foreground: #FFFFFF;
+  --primary-strong: #333B44;
+  --primary-on-inverse: #CDD3DA;
+  --ring: #45505C;
+  --sidebar-primary: #45505C;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-ring: #45505C;
+}
+
+:root.dark[data-accent="ink"] {
+  --primary: #A3AEBA;
+  --primary-foreground: #0F1113;
+  --primary-strong: #A3AEBA;
+  --primary-on-inverse: #A3AEBA;
+  --ring: #A3AEBA;
+  --sidebar-primary: #A3AEBA;
+  --sidebar-primary-foreground: #0F1113;
+  --sidebar-ring: #A3AEBA;
+}
+
 @theme inline {
   --font-sans: 'Geist', 'Geist Fallback', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-mono: 'Geist Mono', 'Geist Mono Fallback', ui-monospace, monospace;
@@ -132,6 +234,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-on-inverse: var(--primary-on-inverse);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

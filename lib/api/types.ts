@@ -1,13 +1,19 @@
 // API Types matching openapi.yaml contract
+import type { AccentPreference } from "@/lib/theme/accents"
 
 export type AuthMethodType = "password" | "google"
+
 export type UserRole = "owner" | "admin" | "member"
 
 export type ThemePreference = "light" | "dark" | "system"
 
+export type { AccentPreference } from "@/lib/theme/accents"
+
 export interface UserPreferences {
   appearance: {
     theme: ThemePreference
+    /** Missing from a backend that predates accents: read it as the default (Sage). */
+    accent?: AccentPreference
   }
   onboarding: {
     dismissed: boolean
@@ -77,6 +83,7 @@ export interface AuthUser {
 export interface UpdateUserPreferencesRequest {
   appearance?: {
     theme?: ThemePreference
+    accent?: AccentPreference
   }
   onboarding?: {
     dismissed?: boolean

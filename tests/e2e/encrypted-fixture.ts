@@ -49,8 +49,9 @@ let preparedVault: Record<string, unknown> | null = null
 /**
  * `unlockGrace: true` mocks the unlock-grace endpoints. Without it they answer
  * 404 like a server with the feature disabled. `role` sets the signed-in account's role (member by default).
+ * `accent` is the stored accent preset; without it the profile has none, like a backend that predates accents.
  */
-export async function setupEncryptedFixture(page: Page, capture: boolean, options: { unlockGrace?: boolean; role?: "owner" | "admin" | "member" } = {}) {
+export async function setupEncryptedFixture(page: Page, capture: boolean, options: { unlockGrace?: boolean; role?: "owner" | "admin" | "member"; accent?: string } = {}) {
   const grace = { calls: [] as string[], current: null as { id: string; key: string } | null, lastKey: null as string | null, sequence: 0 }
   const graceUnavailable = { status: 404, json: { error: { code: "UNLOCK_GRACE_UNAVAILABLE", message: "Unlock grace is unavailable." } } }
   const graceBody = (current: { id: string; key: string }) => ({ grace_id: current.id, grace_key: current.key, idle_timeout_seconds: 600, expires_at: "2099-01-01T00:00:00Z" })
@@ -66,7 +67,7 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
   await page.route("**/api/v1/**", async route => {
     const req = route.request()
     const pathname = new URL(req.url()).pathname
-    if (pathname === "/api/v1/me") return route.fulfill({ json: { id: "test-v2", email: "test@example.test", display_name: "Tester", avatar_url: null, role: options.role ?? "member", onboarding_complete: true, email_verified: true, user_preferences: { appearance: { theme: "light" }, onboarding: { dismissed: true } } } })
+    if (pathname === "/api/v1/me") return route.fulfill({ json: { id: "test-v2", email: "test@example.test", display_name: "Tester", avatar_url: null, role: options.role ?? "member", onboarding_complete: true, email_verified: true, user_preferences: { appearance: { theme: "light", ...(options.accent ? { accent: options.accent } : {}) }, onboarding: { dismissed: true } } } })
     if (pathname === "/api/v1/me/auth-methods") return route.fulfill({ json: { methods: [] } })
     if (pathname === "/api/v1/me/setup-status") return route.fulfill({ json: { budget_profile_complete: false, onboarding_dismissed: true, setup_tasks: [] } })
     if (pathname === "/api/v1/me/privacy") return route.fulfill({ json: { financial_privacy_state: metadata ? "encrypted" : "vault_setup_required" } })

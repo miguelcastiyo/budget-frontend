@@ -1,7 +1,7 @@
 # Settings
 
 Status: Current
-Last reviewed: 2026-12-12
+Last reviewed: 2026-12-22
 
 `/settings` is the hub for everything that isn't a day-to-day screen. It is one column (`max-w-lg`) on every screen size. Each sub-page has its own doc: [settings-budget.md](settings-budget.md), [recurring.md](recurring.md), [settings-tags.md](settings-tags.md), [settings-contexts.md](settings-contexts.md), [settings-cards.md](settings-cards.md), [privacy.md](privacy.md), [settings-data.md](settings-data.md) and [settings-invites.md](settings-invites.md).
 
@@ -12,7 +12,7 @@ Last reviewed: 2026-12-12
 - **Planning**: Budget (`/settings/budget`), Recurring (`/recurring`).
 - **Organize**: Tags, Contexts ("Trips, events, and projects"), Cards.
 - **Privacy & data**: Privacy & Vault (`/settings/vault`), Import & export (`/settings/data`).
-- **Account**: People (`/settings/invites`, owners only, "Invite people to use Budget"), Appearance, Log out.
+- **Account**: People (`/settings/invites`, owners only, "Invite people to use Budget"), Appearance, Accent, Log out.
 - A closing line: "Your financial data is encrypted on this device before it's saved."
 
 Every link row uses `SettingsRow` from `app/settings/_components/settings-row.tsx`: a 52 px row (60 px with a second line) with an icon, label, optional value and a chevron. Groups use `SettingsGroup`, which puts the group's name above a bordered card.
@@ -52,7 +52,25 @@ Nothing shows while the Vault state is loading.
 
 A System / Light / Dark segmented control (`SegmentedControl`: `aria-pressed` buttons in a group named "Appearance"). With System selected, the row says "Matches this device (light)" or "(dark)". Choosing an option updates the profile right away, saves it with `PATCH /me/preferences`, and puts the previous choice back with an error message if the save fails. `AuthProvider` applies the stored theme through `next-themes`.
 
+### Accent
+
+Under Appearance, an Accent row (`components/settings/accent-picker.tsx`) offers five presets as `aria-pressed` buttons in a group named "Accent". Each button shows a swatch in the current light or dark colour, the name and a mood word, and its accessible name is "Ocean, Focused" and so on:
+
+| id | Name | Mood |
+|---|---|---|
+| `sage` (default) | Sage | Calm |
+| `ocean` | Ocean | Focused |
+| `teal` | Teal | Fresh |
+| `plum` | Plum | Cozy |
+| `ink` | Ink | Minimal |
+
+- **What an accent changes.** Only the primary family: buttons, focus rings, the active tab, the Add button and the accent text tokens. Needs, Wants, Savings, charts and the success, warning and destructive colours never change, which is why no preset is red, orange or amber. The presets live in `lib/theme/accents.ts`; their colours live in `app/globals.css` (see [ui-patterns.md](ui-patterns.md#accent-colours)).
+- **Where it is saved.** It is per person: it is stored on the profile as `appearance.accent` and saved with `PATCH /me/preferences`, like the theme, and set back with an error if the save fails. A response without `accent`, or with a different value, also counts as a failed save ("Couldn't save your accent color"): that is how a backend that predates accents answers. A profile without `accent` shows Sage.
+- **Applying it.** `AuthProvider` applies the profile's accent as `data-accent` on `<html>` (none for Sage) and caches it in `localStorage["budget.accent"]`. On a reload, `public/accent-boot.js`, loaded from `<head>`, applies the cached accent before first paint, so the page doesn't flash Sage. A new device shows Sage until the profile loads.
+- **Brand surfaces stay Sage.** Signing out, or a session that ends with a 401, clears the accent and its cache, so the sign-in screen on a shared device is Sage. Password reset (`.auth-light`), the app icon and the manifest are always Sage.
+
 ## Tests
 
 - `npm run test:settings-summary`: the row values.
-- `tests/e2e/settings.spec.ts` (in `test:e2e:ui`): links and values when unlocked, a new card counted, the locked banner and passphrase unlock, Appearance saving and rollback, People for owners only.
+- `tests/e2e/settings.spec.ts` (in `test:e2e:ui`): links and values when unlocked, a new card counted, the locked banner and passphrase unlock, Appearance saving and rollback, Accent saving, restoring on reload, rollback (a failed save and a dropped key) and clearing on sign-out, People for owners only.
+- `npm run test:accents`: every preset sets the whole primary family in light and dark with readable contrast and leaves the semantic colours alone, the boot script knows the same ids, and no hard-coded Sage text colour is left.

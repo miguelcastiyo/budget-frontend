@@ -45,6 +45,7 @@
     "test:budget-plan": "node scripts/test-budget-plan.cjs",
     "test:activity": "node scripts/test-activity.cjs",
     "test:mobile-nav": "node scripts/test-mobile-nav.cjs",
+    "test:accents": "node scripts/test-accents.cjs",
     "test:month-stepper": "node scripts/test-month-stepper.cjs",
     "test:navigation": "node scripts/test-navigation.cjs",
     "test:settings-consistency": "node scripts/test-settings-consistency.cjs",

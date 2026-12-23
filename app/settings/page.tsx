@@ -5,10 +5,11 @@ import Link from "next/link"
 import { withFrom } from "@/lib/navigation/origin"
 import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
-import { ArrowDownUp, ChevronRight, Contrast, CreditCard, Layers, LockKeyhole, LogOut, Repeat, Tag, Users, Wallet } from "lucide-react"
+import { ArrowDownUp, ChevronRight, Contrast, CreditCard, Layers, LockKeyhole, LogOut, Palette, Repeat, Tag, Users, Wallet } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { ProfileEditDialog } from "@/components/settings/profile-edit-dialog"
+import { AccentPicker } from "@/components/settings/accent-picker"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/components/auth/auth-provider"
@@ -16,7 +17,8 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { VaultFlowDialog } from "@/components/privacy/vault-recovery-panel"
 import { ApiError, apiClient } from "@/lib/api/client"
-import type { ThemePreference, UserRole } from "@/lib/api/types"
+import type { AccentPreference, ThemePreference, UpdateUserPreferencesRequest, UserRole } from "@/lib/api/types"
+import { DEFAULT_ACCENT, isAccent } from "@/lib/theme/accents"
 import { isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
 import { SettingsGroup, SettingsIcon, SettingsRow, StatusPill } from "./_components/settings-row"
 import { useSettingsSummary } from "./_hooks/use-settings-summary"
@@ -93,7 +95,7 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [themeReady, setThemeReady] = useState(false)
-  const [isUpdatingTheme, setIsUpdatingTheme] = useState(false)
+  const [isUpdatingAppearance, setIsUpdatingAppearance] = useState(false)
   const [showProfileEditor, setShowProfileEditor] = useState(false)
 
   useEffect(() => {
@@ -116,6 +118,8 @@ export default function SettingsPage() {
   const unlocked = authority.authority !== null
   const locked = vaultReady && !unlocked
   const storedTheme: ThemePreference = profile?.user_preferences.appearance.theme ?? "system"
+  const storedAccentValue = profile?.user_preferences.appearance.accent
+  const storedAccent: AccentPreference = isAccent(storedAccentValue) ? storedAccentValue : DEFAULT_ACCENT
 
   const vaultDescription = !vaultReady
     ? undefined
@@ -140,11 +144,11 @@ export default function SettingsPage() {
     }
   }
 
-  const handleThemeChange = async (nextTheme: ThemePreference) => {
-    if (nextTheme === storedTheme) return
+  // Theme and accent save the same way: shown at once, then rolled back with a message if the save fails.
+  const saveAppearance = async (patch: NonNullable<UpdateUserPreferencesRequest["appearance"]>, failureMessage: string) => {
     const previousProfile = profile
 
-    setIsUpdatingTheme(true)
+    setIsUpdatingAppearance(true)
     setError(null)
 
     if (profile) {
@@ -152,13 +156,17 @@ export default function SettingsPage() {
         ...profile,
         user_preferences: {
           ...profile.user_preferences,
-          appearance: { ...profile.user_preferences.appearance, theme: nextTheme },
+          appearance: { ...profile.user_preferences.appearance, ...patch },
         },
       })
     }
 
     try {
-      const preferences = await apiClient.updatePreferences({ appearance: { theme: nextTheme } })
+      const preferences = await apiClient.updatePreferences({ appearance: patch })
+      // A backend that predates accents answers 200 but drops the key: that is not a save.
+      if (patch.accent !== undefined && preferences.appearance.accent !== patch.accent) {
+        throw new Error("accent not saved")
+      }
       if (profile) {
         setProfile({ ...profile, user_preferences: preferences })
       }
@@ -166,10 +174,20 @@ export default function SettingsPage() {
       if (previousProfile) {
         setProfile(previousProfile)
       }
-      setError(err instanceof ApiError ? err.error.message : "Unable to update appearance preference")
+      setError(err instanceof ApiError ? err.error.message : failureMessage)
     } finally {
-      setIsUpdatingTheme(false)
+      setIsUpdatingAppearance(false)
     }
+  }
+
+  const handleThemeChange = (nextTheme: ThemePreference) => {
+    if (nextTheme === storedTheme) return
+    void saveAppearance({ theme: nextTheme }, "Unable to update appearance preference")
+  }
+
+  const handleAccentChange = (nextAccent: AccentPreference) => {
+    if (nextAccent === storedAccent) return
+    void saveAppearance({ accent: nextAccent }, "Couldn’t save your accent color")
   }
 
   return (
@@ -236,8 +254,22 @@ export default function SettingsPage() {
               className="mt-2"
               options={THEME_OPTIONS}
               value={themeReady ? storedTheme : null}
-              disabled={!themeReady || isUpdatingTheme}
-              onChange={(theme) => void handleThemeChange(theme)}
+              disabled={!themeReady || isUpdatingAppearance}
+              onChange={handleThemeChange}
+            />
+          </div>
+          <div className="px-4 pb-2 pt-2">
+            <div className="flex min-h-10 items-center gap-3">
+              <SettingsIcon><Palette /></SettingsIcon>
+              <span id="settings-accent" className="flex-1 text-[15px] font-medium">Accent</span>
+            </div>
+            <AccentPicker
+              labelledBy="settings-accent"
+              className="mt-1"
+              value={profile ? storedAccent : null}
+              dark={themeReady && resolvedTheme === "dark"}
+              disabled={!profile || isUpdatingAppearance}
+              onChange={handleAccentChange}
             />
           </div>
           <button

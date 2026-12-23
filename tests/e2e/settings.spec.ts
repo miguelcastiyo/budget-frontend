@@ -78,7 +78,7 @@ test("Settings: Appearance saves System, Light or Dark and rolls back when the s
     const body = route.request().postDataJSON() as { appearance: { theme: string } }
     themes.push(body.appearance.theme)
     if (fail) return route.fulfill({ status: 422, json: { error: { code: "VALIDATION_ERROR", message: "Could not save appearance" } } })
-    return route.fulfill({ json: { appearance: { theme: body.appearance.theme }, onboarding: { dismissed: true } } })
+    return route.fulfill({ json: { appearance: { theme: body.appearance.theme, accent: "sage" }, onboarding: { dismissed: true } } })
   })
 
   const appearance = page.getByRole("group", { name: "Appearance" })
@@ -108,4 +108,63 @@ test("Settings: People shows for the owner only", async ({ page }) => {
   await page.reload()
   await expect(row(page, /^People/)).toHaveAttribute("href", "/settings/invites")
   await expect(page.getByRole("button", { name: /Tester/ })).toContainText("Owner")
+})
+
+test("Settings: Accent saves a preset, restores it on reload, rolls back when the save fails and clears on sign-out", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-11T12:00:00"))
+  await setupEncryptedFixture(page, false, { accent: "plum" })
+  const html = page.locator("html")
+  // The stored accent is applied as soon as the profile loads.
+  await expect(html).toHaveAttribute("data-accent", "plum")
+  await openSettings(page)
+
+  const saved: unknown[] = []
+  let answer: "ok" | "fail" | "drop" = "ok"
+  await page.route("**/api/v1/me/preferences", async (route) => {
+    const body = route.request().postDataJSON() as { appearance: { accent?: string } }
+    saved.push(body)
+    if (answer === "fail") return route.fulfill({ status: 422, json: { error: { code: "VALIDATION_ERROR", message: "Could not save accent" } } })
+    // "drop" answers like a backend that predates accents: 200, with the accent left out.
+    const accent = answer === "drop" ? {} : { accent: body.appearance.accent }
+    return route.fulfill({ json: { appearance: { theme: "light", ...accent }, onboarding: { dismissed: true } } })
+  })
+
+  const group = page.getByRole("group", { name: "Accent" })
+  await expect(group.getByRole("button", { name: "Plum, Cozy", pressed: true })).toBeVisible()
+
+  await group.getByRole("button", { name: "Ocean, Focused" }).click()
+  await expect(group.getByRole("button", { name: "Ocean, Focused", pressed: true })).toBeVisible()
+  await expect(html).toHaveAttribute("data-accent", "ocean")
+  expect(saved).toEqual([{ appearance: { accent: "ocean" } }])
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toUpperCase())).toBe("#3F6E8C")
+  expect(await page.evaluate(() => localStorage.getItem("budget.accent"))).toBe("ocean")
+
+  // A reload paints the cached accent before the profile arrives.
+  await page.route("**/api/v1/me", async (route) => { await new Promise((resolve) => setTimeout(resolve, 1500)); await route.fallback() })
+  await page.reload({ waitUntil: "domcontentloaded" })
+  await expect(html).toHaveAttribute("data-accent", "ocean")
+  await page.unroute("**/api/v1/me")
+  // The stored profile still says Plum, so the account wins once it loads. Accent needs no unlocked Vault.
+  await expect(html).toHaveAttribute("data-accent", "plum")
+  await expect(group.getByRole("button", { name: "Plum, Cozy", pressed: true })).toBeVisible()
+
+  answer = "fail"
+  await group.getByRole("button", { name: "Teal, Fresh" }).click()
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Could not save accent")
+  await expect(group.getByRole("button", { name: "Plum, Cozy", pressed: true })).toBeVisible()
+  await expect(html).toHaveAttribute("data-accent", "plum")
+
+  answer = "drop"
+  await group.getByRole("button", { name: "Ink, Minimal" }).click()
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Couldn’t save your accent color")
+  await expect(group.getByRole("button", { name: "Plum, Cozy", pressed: true })).toBeVisible()
+  await expect(html).toHaveAttribute("data-accent", "plum")
+
+  await page.route("**/api/v1/auth/sessions/current", (route) => route.fulfill({ status: 204 }))
+  // Signed out from here on: the sign-in page must not find the old profile again.
+  await page.route("**/api/v1/me", (route) => route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED", message: "Sign in" } } }))
+  await page.getByRole("button", { name: "Log out" }).click()
+  await expect(page).toHaveURL(/\/sign-in/)
+  await expect(html).not.toHaveAttribute("data-accent", /.+/)
+  expect(await page.evaluate(() => localStorage.getItem("budget.accent"))).toBeNull()
 })
