@@ -14,6 +14,7 @@ import { VAULT_FLOW_DONE, VaultFlowDialog, type VaultFlow } from "@/components/p
 import { useSnackbar } from "@/components/common/snackbar"
 import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
+import { useQuickUnlockName } from "@/components/privacy/use-quick-unlock-name"
 import { useHideAmounts } from "@/components/privacy/hide-amounts-provider"
 import { ApiError, apiClient } from "@/lib/api/client"
 import { isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
@@ -36,13 +37,12 @@ function PageHeader() {
 }
 
 /** A row that opens a sheet, with a word at the right such as "Change". */
-function ActionRow({ icon, label, description, action, onClick }: { icon: React.ReactNode; label: string; description: string; action: string; onClick: () => void }) {
+function ActionRow({ icon, label, action, onClick }: { icon: React.ReactNode; label: string; action: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex min-h-[60px] w-full items-center gap-3 px-4 py-1.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50">
+    <button type="button" onClick={onClick} className="flex min-h-[52px] w-full items-center gap-3 px-4 py-1.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50">
       <SettingsIcon>{icon}</SettingsIcon>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-medium leading-tight">{label}</span>
-        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{description}</span>
       </span>
       <span className="shrink-0 text-sm text-muted-foreground">{action}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -65,6 +65,7 @@ export default function VaultSettingsPage() {
   const requestedReturnTo = safeReturnTo(searchParams.get("returnTo"))
   const vaultReturnTo = requestedReturnTo?.startsWith("/settings/vault") ? null : requestedReturnTo
   const snackbar = useSnackbar()
+  const quickName = useQuickUnlockName()
   const finishFlow = (done: VaultFlow) => {
     setFlow(null)
     const text = VAULT_FLOW_DONE[done]
@@ -116,9 +117,10 @@ export default function VaultSettingsPage() {
   const status = vaultStatus(unlocked, authority.unlockGraceMinutes)
   const supported = authority.quickUnlockCapability === "supported"
   const quickUnlockOn = authority.quickUnlockStatus === "enrolled"
-  const quickUnlockLine = !supported
-    ? "Not available on this device"
-    : !unlocked ? "Unlock your Vault to change this" : "Uses this device's built-in security"
+  // Only says something when the switch is busy or can't be used.
+  const quickUnlockLine = quickUnlockBusy
+    ? (quickUnlockOn ? "Turning off…" : "Setting up…")
+    : !supported ? "Not available on this device" : !unlocked ? "Unlock your Vault to change this" : null
 
   return (
     <div className="min-h-screen bg-background pb-mobile-nav">
@@ -142,11 +144,11 @@ export default function VaultSettingsPage() {
         </section>
 
         <SettingsGroup title="How you unlock">
-          <div className="flex min-h-[60px] w-full items-center gap-3 px-4 py-1.5">
+          <div className={cn("flex w-full items-center gap-3 px-4 py-1.5", quickUnlockLine ? "min-h-[60px]" : "min-h-[52px]")}>
             <SettingsIcon><ScanFace /></SettingsIcon>
             <span className="min-w-0 flex-1">
-              <span id="quick-unlock-label" className="block truncate text-[15px] font-medium leading-tight">Quick Unlock</span>
-              <span className="mt-0.5 block truncate text-xs text-muted-foreground">{quickUnlockBusy ? (quickUnlockOn ? "Turning off…" : "Setting up…") : quickUnlockLine}</span>
+              <span id="quick-unlock-label" className="block truncate text-[15px] font-medium leading-tight">{quickName.title}</span>
+              {quickUnlockLine && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{quickUnlockLine}</span>}
             </span>
             <Switch
               aria-labelledby="quick-unlock-label"
@@ -159,18 +161,18 @@ export default function VaultSettingsPage() {
               }}
             />
           </div>
-          <ActionRow icon={<KeyRound />} label="Passphrase" description="Works on any device" action="Change" onClick={() => setFlow("change-passphrase")} />
-          <ActionRow icon={<LifeBuoy />} label="Recovery kit" description="If you forget the passphrase" action="Make a new kit" onClick={() => setFlow("new-kit")} />
+          <ActionRow icon={<KeyRound />} label="Passphrase" action="Change" onClick={() => setFlow("change-passphrase")} />
+          <ActionRow icon={<LifeBuoy />} label="Recovery kit" action="Make a new kit" onClick={() => setFlow("new-kit")} />
         </SettingsGroup>
         {quickUnlockMessage && <p role="status" className="-mt-3 px-1 text-sm text-destructive">{quickUnlockMessage}</p>}
 
         <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
-          <SettingsRow icon={<Monitor />} label="Devices" description="Where you're signed in" href="/settings/vault/devices" value={deviceCount === null ? null : String(deviceCount)} />
+          <SettingsRow icon={<Monitor />} label="Devices" href="/settings/vault/devices" value={deviceCount === null ? null : String(deviceCount)} />
         </div>
 
         <SettingsGroup title="On this device">
-          <SwitchRow id="hide-amounts" icon={<EyeOff />} label="Hide amounts" description="Shows •••• instead of amounts" checked={hideAmounts.settings.hide} onChange={(hide) => hideAmounts.updateSettings({ hide })} />
-          <SwitchRow id="start-hidden" icon={<Eye />} label="Start with amounts hidden" description="Every time you open Budget" checked={hideAmounts.settings.startHidden} onChange={(startHidden) => hideAmounts.updateSettings({ startHidden })} />
+          <SwitchRow id="hide-amounts" icon={<EyeOff />} label="Hide amounts" checked={hideAmounts.settings.hide} onChange={(hide) => hideAmounts.updateSettings({ hide })} />
+          <SwitchRow id="start-hidden" icon={<Eye />} label="Start with amounts hidden" checked={hideAmounts.settings.startHidden} onChange={(startHidden) => hideAmounts.updateSettings({ startHidden })} />
           <SwitchRow id="hide-on-leave" icon={<LogOut />} label="Hide when you leave Budget" description="Switching apps or tabs hides them again" checked={hideAmounts.settings.hideOnLeave} onChange={(hideOnLeave) => hideAmounts.updateSettings({ hideOnLeave })} />
         </SettingsGroup>
         <p className="-mt-3 px-1 text-xs leading-[17px] text-muted-foreground">Hiding amounts only changes what&apos;s on the screen, and only on this device. Lock now is what protects your data.</p>
@@ -193,7 +195,7 @@ export default function VaultSettingsPage() {
       <ResponsiveConfirmDialog
         open={confirmingOff}
         onOpenChange={(open) => { if (!open && !quickUnlockBusy) setConfirmingOff(false) }}
-        title="Turn off Quick Unlock?"
+        title={`Turn off ${quickName.inline}?`}
         description="You'll need your Vault passphrase the next time this device unlocks your Vault. Your Vault and recovery kit don't change."
         confirmLabel={quickUnlockBusy ? "Turning off…" : "Turn off"}
         confirmVariant="destructive"
@@ -207,20 +209,20 @@ export default function VaultSettingsPage() {
         onOpenChange={(open) => { setRecentAuthOpen(open); if (!open) setPendingAction(null) }}
         onSuccess={retryAfterRecentAuth}
         title="Confirm your account"
-        description="Confirm your recent account sign-in to change Quick Unlock on this device."
+        description={`Confirm your recent account sign-in to change ${quickName.inline} on this device.`}
       />
       <BottomNav />
     </div>
   )
 }
 
-function SwitchRow({ id, icon, label, description, checked, onChange }: { id: string; icon: React.ReactNode; label: string; description: string; checked: boolean; onChange: (checked: boolean) => void }) {
+function SwitchRow({ id, icon, label, description, checked, onChange }: { id: string; icon: React.ReactNode; label: string; description?: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
-    <div className="flex min-h-[60px] w-full items-center gap-3 px-4 py-1.5">
+    <div className={cn("flex w-full items-center gap-3 px-4 py-1.5", description ? "min-h-[60px]" : "min-h-[52px]")}>
       <SettingsIcon>{icon}</SettingsIcon>
       <span className="min-w-0 flex-1">
         <span id={`${id}-label`} className="block truncate text-[15px] font-medium leading-tight">{label}</span>
-        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{description}</span>
+        {description && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{description}</span>}
       </span>
       <Switch aria-labelledby={`${id}-label`} checked={checked} onCheckedChange={onChange} />
     </div>

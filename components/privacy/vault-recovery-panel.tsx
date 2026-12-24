@@ -1,13 +1,13 @@
 "use client"
 
-import { useState, useSyncExternalStore, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { useAuth } from "@/components/auth/auth-provider"
 import { PrintableRecoveryKit, RecoveryKitCard, RecoveryKitSaveButtons, RecoveryKitSaved, useRecoveryKit } from "./recovery-kit-panel"
 import { useFinancialAuthority } from "./financial-authority-provider"
-import { quickUnlockName } from "@/lib/onboarding/flow"
+import { useQuickUnlockName } from "./use-quick-unlock-name"
 import { isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
 import { recoveryKeyFromSecret } from "@/lib/privacy/recovery-key"
 import { generateRecoverySecret, validateNewPassphrase } from "@/lib/privacy/vault-crypto"
@@ -32,7 +32,6 @@ export const VAULT_FLOW_DONE: Record<VaultFlow, string | null> = {
 const FORM_ID = "vault-flow-form"
 const FOOTER_BUTTON = "h-12 w-full rounded-full text-base font-semibold"
 const LINK = "block text-sm text-muted-foreground underline underline-offset-4"
-const noSubscription = () => () => {}
 
 function friendlyUnlockError(error: unknown) {
   const code = error instanceof Error ? error.message.split(":")[0] : ""
@@ -61,8 +60,7 @@ export function VaultFlowDialog({ flow, onOpenChange, onComplete, onFlowChange }
   const authority = useFinancialAuthority()
   const { profile } = useAuth()
   const email = profile?.email ?? ""
-  const userAgent = useSyncExternalStore(noSubscription, () => navigator.userAgent, () => "")
-  const quickName = quickUnlockName({ userAgent, maxTouchPoints: typeof navigator === "undefined" ? 0 : navigator.maxTouchPoints })
+  const quickName = useQuickUnlockName()
   const quickAvailable = authority.quickUnlockCapability === "supported" && authority.quickUnlockStatus === "enrolled"
   const [passphrase, setPassphrase] = useState("")
   const [currentPassphrase, setCurrentPassphrase] = useState("")

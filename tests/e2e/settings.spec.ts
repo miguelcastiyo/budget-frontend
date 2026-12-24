@@ -90,7 +90,6 @@ test("Settings: Appearance saves System, Light or Dark and rolls back when the s
 
   await appearance.getByRole("button", { name: "System" }).click()
   await expect(appearance.getByRole("button", { name: "System", pressed: true })).toBeVisible()
-  await expect(page.getByText(/^Matches this device/)).toBeVisible()
   expect(themes).toEqual(["dark", "system"])
 
   fail = true
@@ -115,12 +114,14 @@ test("Settings: an account on System follows the device into dark mode and back"
 test("Settings: People shows for the owner only", async ({ page }) => {
   await start(page)
   await expect(row(page, /^People/)).toHaveCount(0)
-  await expect(page.getByRole("button", { name: /Tester/ })).toContainText("test@example.test · Member")
+  // The profile card shows the email only; People is where roles show.
+  await expect(page.getByRole("button", { name: /Tester/ })).toContainText("test@example.test")
+  await expect(page.getByRole("button", { name: /Tester/ })).not.toContainText("Member")
 
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: { id: "test-v2", email: "test@example.test", display_name: "Tester", avatar_url: null, role: "owner", onboarding_complete: true, email_verified: true, user_preferences: { appearance: { theme: "light" }, onboarding: { dismissed: true } } } }))
   await page.reload()
   await expect(row(page, /^People/)).toHaveAttribute("href", "/settings/invites")
-  await expect(page.getByRole("button", { name: /Tester/ })).toContainText("Owner")
+  await expect(page.getByRole("button", { name: /Tester/ })).not.toContainText("Owner")
 })
 
 test("Settings: Color theme saves a preset, restores it on reload, rolls back when the save fails and clears on sign-out", async ({ page }) => {

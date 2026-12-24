@@ -34,7 +34,7 @@ const checks = [
   ["a tap on a transaction opens the detail tray on Overview, as on Activity", sources["app/page.tsx"].includes("onTransactionClick={setSelectedTransaction}") && sources["app/_components/overview-transaction-tray.tsx"].includes("<TransactionDetailSheet") && !sources["app/page.tsx"].includes("openEdit")],
   ["spending shows without a minus sign in transaction lists", ["components/budget/transaction-row.tsx", "components/budget/transaction-list.tsx", "app/transactions/_components/activity-list.tsx", "app/insights/_components/notable-spending.tsx"].every((file) => !/[-−]<Amount>|`-\$\{/.test(sources[file]))],
   ["no native confirm or alert popups", filesMatching(/window\.(confirm|alert)\(/).length === 0],
-  ["turning off Quick Unlock asks for confirmation in a sheet", vault.includes('title="Turn off Quick Unlock?"') && vault.includes("else setConfirmingOff(true)") && vault.includes("<ResponsiveConfirmDialog")],
+  ["turning off Quick Unlock asks for confirmation in a sheet", vault.includes("title={`Turn off ${quickName.inline}?`}") && vault.includes("else setConfirmingOff(true)") && vault.includes("<ResponsiveConfirmDialog")],
   ["removing a sign-in method asks for confirmation inline", profile.includes("setConfirmingRemoval(method.type)") && profile.includes("Your Budget account and data will not be deleted.")],
 ]
 

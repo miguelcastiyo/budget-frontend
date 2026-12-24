@@ -7,12 +7,12 @@ Last reviewed: 2026-12-22
 
 ## Layout
 
-- **Profile card**: avatar, name, then email and role ("Owner", "Admin" or "Member"). It opens the Edit profile tray (`components/settings/profile-edit-dialog.tsx`). A finished change there (Save changes, a verified email, a password or sign-in method added, changed or removed) closes the tray and says so in the snackbar. The line about the email coming from Google shows only on an account that signs in with Google and has no password.
+- **Profile card**: avatar, name, then email. Roles show in People, not here. It opens the Edit profile tray (`components/settings/profile-edit-dialog.tsx`). A finished change there (Save changes, a verified email, a password or sign-in method added, changed or removed) closes the tray and says so in the snackbar. The line about the email coming from Google shows only on an account that signs in with Google and has no password.
 - **Vault banner**: shown only when the Vault is locked or not set up (see below).
 - **Planning**: Budget (`/settings/budget`), Recurring (`/recurring`).
 - **Organize**: Tags, Contexts ("Trips, events, and projects"), Cards.
 - **Privacy & data**: Privacy & Vault (`/settings/vault`), Import & export (`/settings/data`).
-- **Account**: People (`/settings/invites`, owners only, "Invite people to use Budget"), Appearance, Color theme, Log out.
+- **Account**: People (`/settings/invites`, owners only), Appearance, Color theme, Log out.
 - A closing line: "Your financial data is encrypted on this device before it's saved."
 
 Every link row uses `SettingsRow` from `app/settings/_components/settings-row.tsx`: a 52 px row (60 px with a second line) with an icon, label, optional value and a chevron. Groups use `SettingsGroup`, which puts the group's name above a bordered card.
@@ -32,11 +32,7 @@ All reads go to the unlocked Vault in the browser; the hub makes no backend call
 
 ## Privacy & Vault row
 
-The row shows a pill and a second line from `useFinancialAuthority()`:
-
-- Unlocked: "Unlocked" pill; "Quick Unlock on", "Quick Unlock off", or "Passphrase on this device" when the device can't use Quick Unlock.
-- Locked: "Locked" pill, same second line.
-- Not set up: "Set up" pill; "Not set up yet".
+The row shows a pill from `useFinancialAuthority()`, with no second line: "Unlocked", "Locked", or "Set up" when there's no Vault yet. How the Vault unlocks is one tap away.
 
 Nothing shows while the Vault state is loading.
 
@@ -50,7 +46,7 @@ Nothing shows while the Vault state is loading.
 
 ## Appearance
 
-A System / Light / Dark segmented control (`SegmentedControl`: `aria-pressed` buttons in a group named "Appearance"). With System selected, the row says "Matches this device (light)" or "(dark)". Choosing an option updates the profile right away, saves it with `PATCH /me/preferences`, and puts the previous choice back with an error message if the save fails. `AuthProvider` applies the stored theme through `next-themes`.
+A System / Light / Dark segmented control (`SegmentedControl`: `aria-pressed` buttons in a group named "Appearance"). Choosing an option updates the profile right away, saves it with `PATCH /me/preferences`, and puts the previous choice back with an error message if the save fails. `AuthProvider` applies the stored theme through `next-themes`.
 
 ### Color theme
 

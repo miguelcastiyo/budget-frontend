@@ -104,6 +104,7 @@ The pages under Settings (and Funds and Recurring, which Settings also opens) sh
 - **Pick-one choices** use `SegmentedControl` (`components/ui/segmented-control.tsx`): Appearance, an export's range, how long an invite link works, and the Import questions. Pressed buttons in a named group; the one that's on is the raised white segment.
 - **Empty lists** use `EmptyCard` (`app/settings/_components/settings-row.tsx`): "No tags yet" and one line on how to add one.
 - **Footnotes** under a page are left-aligned, small and muted.
+- **Second lines** under a row title earn their place: a status or an explanation the label can't give ("Trips, events, and projects" under Contexts, "Not available on this device" on a disabled switch). A line that repeats the label, a pill or the page behind the row is left out, and so is one that only describes what the page does. Things people typed may cut off with "…"; app copy should fit without it.
 - **Words** are in sentence case ("Save changes", "Display name", "recovery kit"), and waiting labels end in a real ellipsis ("Saving…").
 
 `npm run test:settings-consistency` checks all of this, including a sentence-case scan of the Settings and privacy screens with an allowlist of names.

@@ -113,7 +113,7 @@ test("Change passphrase: with Quick Unlock on, it confirms with Quick Unlock ins
   // Reload so the app reads Quick Unlock as on; the unlock grace reopens the Vault.
   await page.reload()
   await openPrivacyAndVault(page)
-  await expect(page.getByRole("switch", { name: "Quick Unlock" })).toBeChecked()
+  await expect(page.getByRole("region", { name: "How you unlock" }).getByRole("switch")).toBeChecked()
 
   await page.getByRole("region", { name: "How you unlock" }).getByRole("button", { name: /Passphrase/ }).click()
   const sheet = page.getByRole("dialog", { name: "Change passphrase" })

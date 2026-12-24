@@ -30,8 +30,9 @@ test("Privacy & Vault: status, how you unlock, devices and how privacy works", a
   await expect(status).toContainText("Stays unlocked if you're back within 10 minutes")
 
   const unlockGroup = page.getByRole("region", { name: "How you unlock" })
-  await expect(unlockGroup.getByRole("switch", { name: "Quick Unlock" })).toBeVisible()
-  await expect(unlockGroup.getByRole("button", { name: /Passphrase.*Works on any device.*Change/ })).toBeVisible()
+  // Named for the device: Windows Hello in Chromium's desktop profile, Touch ID in WebKit's.
+  await expect(unlockGroup.getByRole("switch", { name: /^(Windows Hello|Touch ID)$/ })).toBeVisible()
+  await expect(unlockGroup.getByRole("button", { name: /^Passphrase\s*Change$/ })).toBeVisible()
   await expect(unlockGroup.getByRole("button", { name: /Recovery kit.*Make a new kit/ })).toBeVisible()
   await expect(page.locator("main").getByRole("link", { name: /^Devices/ }).getByTestId("settings-row-value")).toHaveText("2")
 
@@ -68,10 +69,10 @@ test("Privacy & Vault: Turn off Quick Unlock uses the device-wide action", async
     await page.reload()
   })
   await expect(page.getByTestId("vault-status")).toContainText("Unlocked on this device")
-  const quickUnlock = page.getByRole("switch", { name: "Quick Unlock" })
+  const quickUnlock = page.getByRole("region", { name: "How you unlock" }).getByRole("switch")
   await expect(quickUnlock).toBeChecked()
   await quickUnlock.click()
-  const confirmation = page.getByRole("dialog", { name: "Turn off Quick Unlock?" })
+  const confirmation = page.getByRole("dialog", { name: /^Turn off (Windows Hello|Touch ID)\?$/ })
   await confirmation.getByRole("button", { name: "Turn off", exact: true }).click()
   await expect(confirmation).toBeHidden()
   await expect(quickUnlock).not.toBeChecked()
@@ -104,7 +105,9 @@ test("Privacy & Vault: Lock now, then Unlock from the status card", async ({ pag
   await status.getByRole("button", { name: "Lock now" }).click()
   await expect(status).toContainText("Locked")
   await expect(status).toContainText("Unlock to see and change your budget on this device.")
-  await expect(page.getByRole("switch", { name: "Quick Unlock" })).toBeDisabled()
+  await expect(page.getByRole("region", { name: "How you unlock" }).getByRole("switch")).toBeDisabled()
+  // This test browser has no Quick Unlock, which the row says rather than repeating the lock.
+  await expect(page.getByRole("region", { name: "How you unlock" })).toContainText("Not available on this device")
 
   await status.getByRole("button", { name: "Unlock", exact: true }).click()
   const sheet = page.getByRole("dialog", { name: "Unlock your Vault" })

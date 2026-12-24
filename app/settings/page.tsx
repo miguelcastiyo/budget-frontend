@@ -17,7 +17,7 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { VaultFlowDialog, type VaultFlow } from "@/components/privacy/vault-recovery-panel"
 import { ApiError, apiClient } from "@/lib/api/client"
-import type { AccentPreference, ThemePreference, UpdateUserPreferencesRequest, UserRole } from "@/lib/api/types"
+import type { AccentPreference, ThemePreference, UpdateUserPreferencesRequest } from "@/lib/api/types"
 import { DEFAULT_ACCENT, isAccent } from "@/lib/theme/accents"
 import { isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
 import { SettingsGroup, SettingsIcon, SettingsRow, StatusPill } from "./_components/settings-row"
@@ -28,8 +28,6 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ]
-
-const ROLE_LABELS: Record<UserRole, string> = { owner: "Owner", admin: "Admin", member: "Member" }
 
 function VaultLockedBanner() {
   const authority = useFinancialAuthority()
@@ -121,13 +119,6 @@ export default function SettingsPage() {
   const storedAccentValue = profile?.user_preferences.appearance.accent
   const storedAccent: AccentPreference = isAccent(storedAccentValue) ? storedAccentValue : DEFAULT_ACCENT
 
-  const vaultDescription = !vaultReady
-    ? undefined
-    : authority.isVaultSetupRequired
-      ? "Not set up yet"
-      : authority.quickUnlockCapability === "unsupported"
-        ? "Passphrase on this device"
-        : authority.quickUnlockStatus === "enrolled" ? "Quick Unlock on" : "Quick Unlock off"
   const vaultPill = !vaultReady
     ? null
     : authority.isVaultSetupRequired
@@ -211,7 +202,7 @@ export default function SettingsPage() {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[17px] font-semibold leading-tight">{displayName}</span>
             <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
-              {[email, role ? ROLE_LABELS[role] : null].filter(Boolean).join(" · ")}
+              {email}
             </span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -231,23 +222,18 @@ export default function SettingsPage() {
         </SettingsGroup>
 
         <SettingsGroup title="Privacy & data">
-          <SettingsRow icon={<LockKeyhole />} label="Privacy & Vault" description={vaultDescription} href="/settings/vault" trailing={vaultPill} />
+          <SettingsRow icon={<LockKeyhole />} label="Privacy & Vault" href="/settings/vault" trailing={vaultPill} />
           <SettingsRow icon={<ArrowDownUp />} label="Import & export" href="/settings/data" value={summary.lastImport} locked={locked} />
         </SettingsGroup>
 
         <SettingsGroup title="Account">
           {isOwner && (
-            <SettingsRow icon={<Users />} label="People" description="Invite people to use Budget" href="/settings/invites" />
+            <SettingsRow icon={<Users />} label="People" href="/settings/invites" />
           )}
           <div className="px-4 pb-3 pt-2">
             <div className="flex min-h-10 items-center gap-3">
               <SettingsIcon><Contrast /></SettingsIcon>
               <span id="settings-appearance" className="flex-1 text-[15px] font-medium">Appearance</span>
-              {themeReady && storedTheme === "system" && (
-                <span className="text-[13px] text-muted-foreground">
-                  Matches this device ({resolvedTheme === "dark" ? "dark" : "light"})
-                </span>
-              )}
             </div>
             <SegmentedControl
               labelledBy="settings-appearance"
