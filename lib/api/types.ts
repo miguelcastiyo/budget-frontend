@@ -12,8 +12,11 @@ export type { AccentPreference } from "@/lib/theme/accents"
 export interface UserPreferences {
   appearance: {
     theme: ThemePreference
-    /** Missing from a backend that predates accents: read it as the default (Sage). */
-    accent?: AccentPreference
+    /**
+     * Read it with `isAccent`: missing from a backend that predates accents, and the backend still
+     * accepts retired ids such as `teal`. Anything that isn't a current theme shows as Sage.
+     */
+    accent?: string
   }
   onboarding: {
     dismissed: boolean

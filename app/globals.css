@@ -13,7 +13,7 @@
   --popover-foreground: #1F2327;
   --primary: #687A5D;
   --primary-foreground: #FFFFFF;
-  /* Accent text on a pale accent tint, and on the dark snackbar. */
+  /* Accent text on a pale accent tint, and on the snackbar (bg-foreground: dark in light mode, light in dark mode). */
   --primary-strong: #4F5E46;
   --primary-on-inverse: #C9D8BE;
   --secondary: #FCFAF6;
@@ -94,7 +94,7 @@
   --primary: #7A8C6F;
   --primary-foreground: #0F1113;
   --primary-strong: #7A8C6F;
-  --primary-on-inverse: #7A8C6F;
+  --primary-on-inverse: #4F5E46;
   --secondary: #1E2226;
   --secondary-foreground: #F4F1EA;
   --muted: #1E2226;
@@ -183,7 +183,7 @@
   --primary: #77A8D8;
   --primary-foreground: #0A131D;
   --primary-strong: #77A8D8;
-  --primary-on-inverse: #77A8D8;
+  --primary-on-inverse: #21486B;
   --secondary: #162434;
   --secondary-foreground: #E8F0F7;
   --muted: #162434;
@@ -250,7 +250,7 @@
   --primary: #B794D6;
   --primary-foreground: #130F18;
   --primary-strong: #B794D6;
-  --primary-on-inverse: #B794D6;
+  --primary-on-inverse: #55386C;
   --secondary: #231C2B;
   --secondary-foreground: #F3EDF6;
   --muted: #231C2B;
@@ -317,7 +317,7 @@
   --primary: #F5F5F7;
   --primary-foreground: #000000;
   --primary-strong: #F5F5F7;
-  --primary-on-inverse: #F5F5F7;
+  --primary-on-inverse: #111113;
   --secondary: #2C2C2E;
   --secondary-foreground: #FFFFFF;
   --muted: #2C2C2E;

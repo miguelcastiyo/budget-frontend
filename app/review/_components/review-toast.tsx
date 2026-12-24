@@ -20,7 +20,7 @@ export function ReviewToast({ toast, busy, undoDisabled, onUndo }: Props) {
   return (
     <div className="flex justify-center pt-1">
       <div role="status" className="flex h-[52px] w-full max-w-md items-center gap-2.5 rounded-2xl bg-foreground pl-4 pr-1.5 text-background shadow-[0_10px_24px_rgb(31_35_39/0.25)] motion-safe:animate-[review-enter_180ms_ease-out]">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-on-inverse text-foreground">
           {toast.kind === "filed" ? <Check className="size-3.5" strokeWidth={2.8} aria-hidden="true" /> : <Trash2 className="size-3.5" aria-hidden="true" />}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm tabular-nums">

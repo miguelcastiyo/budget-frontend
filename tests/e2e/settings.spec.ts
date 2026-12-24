@@ -193,3 +193,18 @@ test("Settings: a retired color theme on the profile shows Sage", async ({ page 
   await expect(page.getByRole("group", { name: "Color theme" }).getByRole("button", { name: "Sage, Default", pressed: true })).toBeVisible()
   await expect(page.locator("html")).not.toHaveAttribute("data-accent", /.+/)
 })
+
+test("Settings: the color theme picker fits a narrow phone, two by two", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await setupEncryptedFixture(page, false, { accent: "ink" })
+  await openSettings(page)
+  const buttons = page.getByRole("group", { name: "Color theme" }).getByRole("button")
+  await expect(buttons).toHaveCount(4)
+  const tops = await buttons.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+  expect(tops[0]).toBe(tops[1])
+  expect(tops[2]).toBe(tops[3])
+  expect(tops[2]).toBeGreaterThan(tops[0])
+  // No theme name or mood is cut off.
+  expect(await buttons.locator(".truncate").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([])
+})
+

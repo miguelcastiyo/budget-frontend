@@ -9,7 +9,7 @@ const PREVIEW_BARS = [["needs", "86%"], ["wants", "58%"], ["savings", "38%"]] as
 
 /**
  * The color themes in Settings → Appearance: pressed buttons in a named group, like
- * `SegmentedControl`. Each is a small preview of the theme in the current light or dark mode (its
+ * `SegmentedControl`, four in a row (two by two on phones under 360px wide). Each is a small preview of the theme in the current light or dark mode (its
  * page colour, a card with its Needs, Wants and Savings bars, and its primary button), then its name
  * and its mood.
  */
@@ -29,7 +29,7 @@ export function AccentPicker({
   className?: string
 }) {
   return (
-    <div role="group" aria-labelledby={labelledBy} className={cn("grid grid-cols-4 gap-2", className)}>
+    <div role="group" aria-labelledby={labelledBy} className={cn("grid grid-cols-2 gap-2 min-[360px]:grid-cols-4", className)}>
       {ACCENTS.map((accent) => {
         const selected = accent.id === value
         const colors = dark ? accent.dark : accent.light

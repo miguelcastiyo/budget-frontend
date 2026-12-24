@@ -86,11 +86,11 @@ for (const accent of ACCENTS) {
     }
     check(`${accent.id} ${mode}: Needs doesn't look like the primary`, distance(colors.needs, colors.primary) >= 25)
     check(`${accent.id} ${mode}: no category looks like the overspent red`, CATEGORIES.every((key) => distance(colors[key], red) >= 30))
+    check(`${accent.id} ${mode}: accent text and the check circle on the snackbar read at 4.5:1`, contrast(value(body, "--primary-on-inverse"), text) >= 4.5)
     check(`${accent.id} ${mode}: button text reads at 4.5:1`, contrast(value(body, "--primary"), value(body, "--primary-foreground")) >= 4.5)
     check(`${accent.id} ${mode}: primary stands out from the page and the card at 3:1`, contrast(value(body, "--primary"), page) >= 3 && contrast(value(body, "--primary"), card) >= 3)
   }
   check(`${accent.id}: strong accent text reads at 4.5:1 on the page`, contrast(value(light, "--primary-strong"), value(light, "--background")) >= 4.5)
-  check(`${accent.id}: accent text on the dark snackbar reads at 4.5:1`, contrast(value(light, "--primary-on-inverse"), value(light, "--foreground")) >= 4.5)
 }
 
 // Each theme looks different: no two share a Wants colour or a page colour.
