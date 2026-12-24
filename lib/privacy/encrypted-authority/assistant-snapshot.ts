@@ -6,7 +6,7 @@
 // of it. Nothing here talks to the backend. See docs/settings-data.md, "Copy for AI".
 
 import type { Category } from "@/lib/domain/financial/app-types"
-import { exportTransactions } from "@/lib/domain/financial/csv"
+import { exportTransactions, TRANSACTIONS_CSV_HEADER } from "@/lib/domain/financial/csv"
 import { groupSpending, monthsFrom } from "@/lib/domain/financial/insights-history"
 import { insightRecords, spendingOf } from "@/lib/domain/financial/insights-review"
 import { formatMoneyCents } from "@/lib/domain/financial/money"
@@ -19,9 +19,6 @@ import { getEncryptedFunds } from "./fund-operations"
 import type { RehydratedFinancialState } from "./rehydrate"
 
 export const ASSISTANT_SNAPSHOT_FORMAT = 1
-
-/** The export header, which the Import flow matches column by column. */
-export const ASSISTANT_SNAPSHOT_CSV_HEADER = "date,expense,amount,category,is_split,tag,card,context,created_at,updated_at,notes,split_total,split_settle,split_paid_back,split_paid_back_on"
 
 type Money = string
 type Group = Category
@@ -424,7 +421,7 @@ export function renderAssistantSnapshotMarkdown(snapshot: AssistantSnapshot): st
     const csv = transactions.csv.trimEnd()
     const fence = fenceFor(csv)
     section(`Transactions (${transactions.count})`, `${fence}csv\n${csv}\n${fence}`)
-    const headerFence = fenceFor(ASSISTANT_SNAPSHOT_CSV_HEADER)
+    const headerFence = fenceFor(TRANSACTIONS_CSV_HEADER)
     section(
       "Reconciling a statement",
       "If I give you a bank or card statement, compare it with the transactions above and:",
@@ -432,7 +429,7 @@ export function renderAssistantSnapshotMarkdown(snapshot: AssistantSnapshot): st
         "1. List statement entries that look missing here, and entries here that look duplicated. Descriptions won't match exactly: bank names differ from mine.",
         "2. Put the missing ones in a CSV with exactly this header:",
         "",
-        `${headerFence}\n${ASSISTANT_SNAPSHOT_CSV_HEADER}\n${headerFence}`,
+        `${headerFence}\n${TRANSACTIONS_CSV_HEADER}\n${headerFence}`,
         "",
         "   - `date` as YYYY-MM-DD; `amount` positive, without a $ sign.",
         "   - `category` is needs, wants or savings.",

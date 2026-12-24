@@ -13,7 +13,8 @@ import type { Card as CardType, Category, RecurringBillingType, Tag } from "@/li
 import { getCurrentMonthKey } from "@/lib/date-filters"
 import type { RecurringPrefill } from "@/lib/recurring-prefill"
 import { formatRecurringCommandError } from "../_lib/recurring-errors"
-import { addLabel, addMonths, billingDayLabel, cents, chargeDate, defaultFirstCharge, monthName, recurringAmountInput, shortDate } from "../_lib/recurring-view"
+import { centsOrZero } from "@/lib/domain/financial/money"
+import { addLabel, addMonths, billingDayLabel, chargeDate, defaultFirstCharge, monthName, recurringAmountInput, shortDate } from "../_lib/recurring-view"
 import { CardPicker, CategoryChips, ChoiceCards, DayGrid, FieldRow, TagPicker } from "./recurring-fields"
 import { useResetOnOpen } from "@/hooks/use-reset-on-open"
 
@@ -92,7 +93,7 @@ export function RecurringNewSheet({
   const hasDay = values.billing_type === "last_day" || values.billing_day !== null
   const saved = recurringAmountInput(values.amount, values.split, false)
   const problems = {
-    amount: cents(values.amount) <= 0 ? "Add an amount." : saved.error ?? (saved.amountCents <= 0 ? "Enter your share." : null),
+    amount: centsOrZero(values.amount) <= 0 ? "Add an amount." : saved.error ?? (saved.amountCents <= 0 ? "Enter your share." : null),
     expense: !values.expense.trim() ? "Add a name." : null,
     day: !hasDay ? "Pick a day." : null,
     tag: !values.tag_id ? "Pick a tag." : null,
@@ -155,7 +156,7 @@ export function RecurringNewSheet({
           <div className="text-center">{problem(problems.amount)}</div>
         </div>
 
-        <RecurringSplitField draft={values.split} totalCents={cents(values.amount)} shareCents={values.split.on ? saved.amountCents || null : null} error={saved.error} onChange={(split) => set({ split })} />
+        <RecurringSplitField draft={values.split} totalCents={centsOrZero(values.amount)} shareCents={values.split.on ? saved.amountCents || null : null} error={saved.error} onChange={(split) => set({ split })} />
 
         <div className="space-y-2">
           <Label htmlFor="recurring-new-name">Name</Label>

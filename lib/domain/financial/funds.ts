@@ -1,3 +1,4 @@
+import { addMonths, monthsBetween } from "@/lib/month-labels"
 import { formatMoneyCents } from "./money"
 
 export type FundStatus = "active" | "archived"
@@ -64,8 +65,6 @@ export interface FundPace {
   finishMonth: string | null
 }
 
-const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1
-const monthFromIndex = (index: number) => `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`
 const dayNumber = (date: string) => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86400000
 const roundUpToDollar = (cents: number) => Math.ceil(cents / 100) * 100
 
@@ -76,13 +75,13 @@ export function fundPace(input: FundPaceInput): FundPace {
   if (input.spent) return { ...base, status: "spent" }
   const remaining = goalCents - balanceCents
   if (remaining <= 0) return { ...base, status: "reached" }
-  const thisMonth = monthIndex(today)
-  const finishMonth = monthlyCents > 0 ? monthFromIndex(thisMonth + Math.ceil(remaining / monthlyCents) - 1) : null
+  const thisMonth = today.slice(0, 7)
+  const finishMonth = monthlyCents > 0 ? addMonths(thisMonth, Math.ceil(remaining / monthlyCents) - 1) : null
   if (!targetMonth) return { ...base, status: "no_target", finishMonth }
-  const monthsLeft = Math.max(monthIndex(targetMonth) - thisMonth + 1, 0)
+  const monthsLeft = Math.max(monthsBetween(thisMonth, targetMonth) + 1, 0)
   const neededPerMonthCents = monthsLeft > 0 ? roundUpToDollar(remaining / monthsLeft) : null
   const start = dayNumber(`${(startDate ?? today).slice(0, 7)}-01`)
-  const end = dayNumber(`${monthFromIndex(monthIndex(targetMonth) + 1)}-01`)
+  const end = dayNumber(`${addMonths(targetMonth.slice(0, 7), 1)}-01`)
   const now = dayNumber(`${today.slice(0, 7)}-01`)
   const share = end <= start || now >= end ? 1 : Math.max(0, (now - start) / (end - start))
   const expectedCents = Math.round(goalCents * share)

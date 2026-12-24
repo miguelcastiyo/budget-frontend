@@ -185,10 +185,11 @@ Use page-specific `DialogContent` or `SheetContent` directly only when the layou
 - Prefer `mobileSize="compact"` for short create/edit/detail flows where the content would otherwise leave large empty vertical space.
 - If a future iOS tray issue appears, fix it in `ResponsiveDialogFrame`; every tray picks it up.
 - A tray form starts clean each time it opens. Reset it with `useResetOnOpen(open, subject, reset)` from `hooks/use-reset-on-open.ts`, not with an effect: it resets during render, so the first frame already shows the fresh form, and closing leaves the content in place while the tray slides away. `subject` (the fund, rule or purchase shown) resets it again if it changes while open.
+- A value only the browser has (`navigator`, `localStorage`, `sessionStorage`) is read with `useClientValue(read, serverValue)` from `hooks/use-client-value.ts`: the server render and hydration get `serverValue`, later renders read the browser. It doesn't re-render when the value changes.
 
 ## Typed Amounts
 
-Free-text money fields (Move money, the plan sheet's per-fund amount, Pay from a fund's statement total, the Review card's amount) read what is typed with `parseTypedMoneyCents` (`lib/domain/financial/money.ts`). It accepts `$`, commas and spaces, a leading or trailing point (`.5`, `12.`) and at most two decimals, and nothing negative. Anything else is not read as a number: the field gets `aria-invalid` and shows `TYPED_MONEY_HINT` ("Enter an amount like 25 or 25.50."), and the action it feeds stays off, instead of quietly using a different amount. Stored amounts still go through the strict `parseMoneyCents`. The Add sheet's `AmountInput` takes digits only and needs neither.
+Free-text money fields (Move money, the plan sheet's per-fund amount, Pay from a fund's statement total, the Review card's amount, onboarding's take-home pay) read what is typed with `parseTypedMoneyCents` (`lib/domain/financial/money.ts`). It accepts `$`, commas and spaces, a leading or trailing point (`.5`, `12.`) and at most two decimals, and nothing negative. Anything else is not read as a number: the field gets `aria-invalid` and shows `TYPED_MONEY_HINT` ("Enter an amount like 25 or 25.50."), and the action it feeds stays off, instead of quietly using a different amount. Stored amounts still go through the strict `parseMoneyCents`, or `centsOrZero` where a missing or unreadable one counts as $0 in a total. The Add sheet's `AmountInput` takes digits only and needs neither.
 
 ## Color Themes
 

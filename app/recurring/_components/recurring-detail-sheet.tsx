@@ -6,8 +6,17 @@ import { Button } from "@/components/ui/button"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { getCurrentMonthKey } from "@/lib/date-filters"
 import { cn } from "@/lib/utils"
+import { centsOrZero } from "@/lib/domain/financial/money"
 import {
-  billingDayLabel, cents, changeLine, money, monthLabel, monthName, nextChargeLabel, percentLabel, shortDate, type SeriesDetail,
+  billingDayLabel,
+  changeLine,
+  money,
+  monthLabel,
+  monthName,
+  nextChargeLabel,
+  percentLabel,
+  shortDate,
+  type SeriesDetail,
 } from "../_lib/recurring-view"
 import { CATEGORY_LABELS } from "./recurring-fields"
 import { Amount } from "@/components/privacy/amount"
@@ -17,7 +26,7 @@ function scheduledNote(detail: SeriesDetail, month: string): string {
   if (!next) return ""
   if (current.is_active && !next.is_active) return "Nothing logs while it’s paused."
   if (!current.is_active && next.is_active) return `It logs again from ${shortDate(detail.nextCharge?.date ?? next.projected_date_for_month)}.`
-  return `${monthName(month)} stays ${money(cents(current.amount))}.`
+  return `${monthName(month)} stays ${money(centsOrZero(current.amount))}.`
 }
 
 /** The detail sheet (board 2): next charge, a scheduled change with Undo, details, price history and logged charges. */
@@ -47,7 +56,7 @@ export function RecurringDetailSheet({
   const month = getCurrentMonthKey()
   if (!detail) return null
   const { current, next, status } = detail
-  const amount = money(cents(current.amount))
+  const amount = money(centsOrZero(current.amount))
   const canEdit = status !== "ended"
   const canPause = status === "upcoming" || status === "due" || status === "logged"
 
@@ -89,7 +98,7 @@ export function RecurringDetailSheet({
         </p>
         {current.split && (
           <p className="-mt-2 text-[13px] text-muted-foreground" data-testid="recurring-split">
-            Your share of <Amount>{money(cents(current.split.total))}</Amount>
+            Your share of <Amount>{money(centsOrZero(current.split.total))}</Amount>
             {current.split.settle === "settled" ? " · the rest is settled" : current.split.paid_back_each_month ? " · the rest counts as paid back each month" : " · the rest is owed to you each month"}
           </p>
         )}

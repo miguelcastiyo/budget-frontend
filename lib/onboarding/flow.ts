@@ -40,13 +40,8 @@ export function resolveOnboardingStep(state: OnboardingState, current: Onboardin
   return current === "passphrase" ? "passphrase" : "unlock"
 }
 
-/** The steps the progress bar counts. The intro screen comes before it. */
-const COUNTED: Record<OnboardingStep, number | null> = { intro: null, kit: 1, unlock: 2, passphrase: 2, income: 3 }
+/** How many steps the progress bar counts (kit, unlock, income). The intro screen comes before it. */
 export const ONBOARDING_STEP_COUNT = 3
-
-export function onboardingProgressStep(step: OnboardingStep): number | null {
-  return COUNTED[step]
-}
 
 const PROGRESS_KEY = "budget.onboarding.v1"
 

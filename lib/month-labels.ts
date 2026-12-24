@@ -40,6 +40,13 @@ export function addMonths(month: string, offset: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`
 }
 
+/** Whole months from `from` to `to`: 3 from "2026-11" to "2027-02", negative when `to` is earlier. Days are ignored. */
+export function monthsBetween(from: string, to: string): number {
+  const [fromYear, fromMonth] = from.split("-").map(Number)
+  const [toYear, toMonth] = to.split("-").map(Number)
+  return (toYear - fromYear) * 12 + (toMonth - fromMonth)
+}
+
 /** "1st", "2nd", "11th", "23rd". */
 export function ordinal(day: number): string {
   const tens = day % 100

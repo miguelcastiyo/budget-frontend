@@ -29,11 +29,6 @@ assert.equal(resolve(state({ setupRequired: false, unlocked: true, progress: atI
 assert.equal(resolve(state({ setupRequired: false, unlocked: false, progress: atIncome }), null), "done", "locked: the income step is skipped")
 
 // Progress bar.
-assert.equal(flow.onboardingProgressStep("intro"), null)
-assert.equal(flow.onboardingProgressStep("kit"), 1)
-assert.equal(flow.onboardingProgressStep("unlock"), 2)
-assert.equal(flow.onboardingProgressStep("passphrase"), 2)
-assert.equal(flow.onboardingProgressStep("income"), 3)
 assert.equal(flow.ONBOARDING_STEP_COUNT, 3)
 
 // Saved progress: per account, and nothing else gets read back.

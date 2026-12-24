@@ -9,6 +9,7 @@ import { getAllocationPercent, getAllocationTarget, type AllocationKey } from "@
 import { budgetSettingsPayload, defaultBudgetAllocationFormState, isBudgetAllocationValid, type BudgetAllocationFormState } from "@/lib/budget-allocation"
 import { getCurrentMonthKey } from "@/lib/date-filters"
 import { formatCurrency } from "@/lib/formatters"
+import { formatMoneyCents, parseTypedMoneyCents, TYPED_MONEY_HINT } from "@/lib/domain/financial/money"
 import { calculateMonthlyIncome, defaultIncomeFormState, isIncomeFormValid, type IncomeFormState } from "@/lib/income-breakdown"
 import { OnboardingHeading, OnboardingProgressHeader, OnboardingScreen, PRIMARY_ACTION, SECONDARY_ACTION } from "./onboarding-shell"
 
@@ -38,8 +39,12 @@ export function IncomeStep({ onDone }: { onDone: () => void }) {
   const [changingSplit, setChangingSplit] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const income = calculateMonthlyIncome(incomeForm)
-  const valid = isIncomeFormValid(incomeForm) && isBudgetAllocationValid(allocationForm, income)
+  // The take-home field is free text: an amount that doesn't read cleanly ("4.5.0", "4.500,50") counts as
+  // nothing, rather than as the first number in it.
+  const takeHome = parseTypedMoneyCents(incomeForm.primaryMonthlyIncome)
+  const takeHomeInvalid = incomeForm.incomeSourceType === "monthly" && incomeForm.primaryMonthlyIncome.trim() !== "" && takeHome === null
+  const income = takeHomeInvalid ? 0 : calculateMonthlyIncome(incomeForm)
+  const valid = !takeHomeInvalid && isIncomeFormValid(incomeForm) && isBudgetAllocationValid(allocationForm, income)
   const splitSummary = SPLIT.map(({ key }) => Math.round(getAllocationPercent(income, allocationForm, key))).join(" / ")
 
   const finish = async (event: React.FormEvent) => {
@@ -69,20 +74,24 @@ export function IncomeStep({ onDone }: { onDone: () => void }) {
           : (
             <div className="flex flex-col gap-1.5">
               <label htmlFor="onboarding-take-home" className="text-[13px] font-semibold text-muted-foreground">Monthly take-home pay</label>
-              <span className="flex h-16 items-center gap-1.5 rounded-[14px] border-2 border-input bg-card px-4 text-[30px] font-bold tracking-tight tabular-nums focus-within:border-primary">
+              <span className={`flex h-16 items-center gap-1.5 rounded-[14px] border-2 bg-card px-4 text-[30px] font-bold tracking-tight tabular-nums ${takeHomeInvalid ? "border-destructive" : "border-input focus-within:border-primary"}`}>
                 <span aria-hidden="true" className="font-semibold text-muted-foreground">$</span>
                 <input
                   id="onboarding-take-home"
                   inputMode="decimal"
                   autoComplete="off"
                   value={incomeForm.primaryMonthlyIncome}
+                  aria-invalid={takeHomeInvalid}
+                  aria-describedby={takeHomeInvalid ? "onboarding-take-home-hint" : undefined}
                   onChange={(event) => setIncomeForm({ ...incomeForm, primaryMonthlyIncome: event.target.value.replace(/[^\d.,]/g, "") })}
                   disabled={busy}
                   className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/50"
                   placeholder="0"
                 />
               </span>
-              <button type="button" className={LINK} onClick={() => { setIncomeForm({ ...incomeForm, incomeSourceType: "hourly" }); setFullIncome(true) }}>Paid by the hour?</button>
+              {takeHomeInvalid && <p id="onboarding-take-home-hint" className="text-[13px] text-destructive">{TYPED_MONEY_HINT}</p>}
+              {/* The full form's number fields can't show unreadable text, so only a clean amount goes with it. */}
+              <button type="button" className={LINK} onClick={() => { setIncomeForm({ ...incomeForm, incomeSourceType: "hourly", primaryMonthlyIncome: takeHome === null ? "" : formatMoneyCents(takeHome) }); setFullIncome(true) }}>Paid by the hour?</button>
             </div>
           )}
 

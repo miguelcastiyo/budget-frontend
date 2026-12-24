@@ -5,7 +5,7 @@ import { FormChipRail } from "@/components/budget/form-chip-rail"
 import { Label } from "@/components/ui/label"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import type { FundListItem } from "@/lib/domain/financial/app-types"
-import { tryParseMoneyCents } from "@/lib/domain/financial/money"
+import { centsOrZero } from "@/lib/domain/financial/money"
 import { formatSavingsCurrency } from "@/lib/formatters"
 
 /** The Add sheet remembers the last fund picked for Savings on this device. Only the fund's opaque id is stored. */
@@ -17,7 +17,6 @@ export function rememberLastFund(fundId: string) {
   try { window.localStorage.setItem(LAST_FUND_KEY, fundId) } catch { /* Private browsing: remembered for this page only. */ }
 }
 
-const cents = (value: string | null | undefined) => tryParseMoneyCents(value) ?? 0
 
 /**
  * Which fund a Savings transaction goes to. For a new transaction it starts on the last pick;
@@ -69,8 +68,8 @@ export function TransactionFundField({ funds, fundId, onChange, amount, showEffe
   const active = funds.filter((fund) => fund.status === "active" || fund.id === fundId)
   if (active.length === 0) return null
   const fund = active.find((item) => item.id === fundId)
-  const added = cents(amount)
-  const balance = cents(fund?.current_balance)
+  const added = centsOrZero(amount)
+  const balance = centsOrZero(fund?.current_balance)
   return (
     <div className="min-w-0 max-w-full space-y-2 sm:col-span-2">
       <Label className="text-sm font-medium">Fund</Label>

@@ -2,7 +2,7 @@
 // calendar year) that ends at an anchor month, stepped back and forward by its
 // own length. It never steps past the period that holds today.
 
-import { monthAbbr, monthAndYear } from "@/lib/month-labels"
+import { addMonths, monthAbbr, monthAndYear } from "@/lib/month-labels"
 
 export type InsightsPeriodKind = "month" | "3m" | "6m" | "year"
 
@@ -18,15 +18,6 @@ export const insightsPeriodKinds: { kind: InsightsPeriodKind; label: string }[] 
   { kind: "6m", label: "6M" },
   { kind: "year", label: "Year" },
 ]
-
-function monthIndex(month: string): number {
-  const [year, number] = month.split("-").map(Number)
-  return year * 12 + number - 1
-}
-
-function monthFromIndex(index: number): string {
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`
-}
 
 function lastDay(month: string): string {
   const [year, number] = month.split("-").map(Number)
@@ -54,12 +45,12 @@ export function switchInsightsPeriod(period: InsightsPeriod, kind: InsightsPerio
 }
 
 export function insightsPeriodRange(period: InsightsPeriod): { date_from: string; date_to: string } {
-  const first = monthFromIndex(monthIndex(period.end) - length(period.kind) + 1)
+  const first = addMonths(period.end, 1 - length(period.kind))
   return { date_from: `${first}-01`, date_to: lastDay(period.end) }
 }
 
 export function stepInsightsPeriod(period: InsightsPeriod, direction: -1 | 1): InsightsPeriod {
-  return { kind: period.kind, end: monthFromIndex(monthIndex(period.end) + direction * length(period.kind)) }
+  return { kind: period.kind, end: addMonths(period.end, direction * length(period.kind)) }
 }
 
 export function canStepInsightsPeriodForward(period: InsightsPeriod, today: string): boolean {

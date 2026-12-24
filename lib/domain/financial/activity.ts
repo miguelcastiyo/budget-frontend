@@ -4,7 +4,7 @@ import { formatDateValue, getMonthDateRange } from "@/lib/date-filters"
 import { formatCurrency } from "@/lib/formatters"
 import type { Category, SortOrder, TransactionFilters, TransactionGroupTotal, TransactionMark, TransactionSummary } from "./app-types"
 import { parseDisplayMoneyCents } from "./money"
-import { monthAndYear, monthInYear } from "@/lib/month-labels"
+import { monthAndYear, monthInYear, monthsBetween } from "@/lib/month-labels"
 
 export type ActivityWhen = "month" | "last_30_days" | "this_year" | "all" | "custom"
 export type SearchScope = "month" | "all"
@@ -231,12 +231,6 @@ export function filteredLine(summary: Pick<TransactionSummary, "count" | "total_
     }
   }
   return parts.join(" · ")
-}
-
-function monthsBetween(fromMonth: string, toMonth: string): number {
-  const [fy, fm] = fromMonth.split("-").map(Number)
-  const [ty, tm] = toMonth.split("-").map(Number)
-  return (ty - fy) * 12 + (tm - fm)
 }
 
 /**

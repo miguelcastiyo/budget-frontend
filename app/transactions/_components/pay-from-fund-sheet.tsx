@@ -13,14 +13,10 @@ import { getTagIcon } from "@/lib/tag-icons"
 import { monthName } from "@/lib/month-labels"
 import { shortDate } from "@/lib/domain/financial/taxonomy-usage"
 import { fitPicks, leaveBudgetLine, payButtonLabel, payPickCents, pickStatusLine } from "@/lib/domain/financial/fund-paid"
-import { parseMoneyCents, parseTypedMoneyCents, TYPED_MONEY_HINT } from "@/lib/domain/financial/money"
+import { centsOrZero, parseTypedMoneyCents, TYPED_MONEY_HINT } from "@/lib/domain/financial/money"
 import type { FundListItem, Transaction } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { Amount } from "@/components/privacy/amount"
-
-const cents = (value: string | null | undefined) => {
-  try { return parseMoneyCents(String(value ?? "0").replace(/[$,\s]/g, "") || "0") } catch { return 0 }
-}
 
 interface PayFromFundSheetProps {
   open: boolean
@@ -73,14 +69,14 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
   const statementInvalid = statement.trim() !== "" && targetCents === null
   // A purchase this fund pays already keeps what it pays (a partial payment, or a payback), so Change only
   // adds and removes purchases.
-  const pickCents = (item: Transaction) => payPickCents({ amountCents: cents(item.amount), fundPaidCents: item.fund_paid ? cents(item.fund_paid.amount) : undefined, fundPaidFundId: item.fund_paid?.fund_id ?? null, splitTotalCents: item.split?.total ? cents(item.split.total) : null, splitSettle: item.split?.status === "owed" ? "owed" : null }, fundId)
+  const pickCents = (item: Transaction) => payPickCents({ amountCents: centsOrZero(item.amount), fundPaidCents: item.fund_paid ? centsOrZero(item.fund_paid.amount) : undefined, fundPaidFundId: item.fund_paid?.fund_id ?? null, splitTotalCents: item.split?.total ? centsOrZero(item.split.total) : null, splitSettle: item.split?.status === "owed" ? "owed" : null }, fundId)
   const result = fitPicks(eligible.filter((item) => picked.has(item.id)).map((item) => ({ id: item.id, date: item.date, amountCents: pickCents(item) })), targetCents)
   const names = Object.fromEntries(purchases.map((item) => [item.id, item.expense]))
   const status = pickStatusLine(result, names)
   const months = [...new Set(eligible.filter((item) => picked.has(item.id)).map((item) => item.date.slice(0, 7)))].sort().map((month) => monthName(month))
   // What the fund would hold in the app afterwards: its balance plus what it pays now, less the new total.
-  const alreadyPaid = eligible.reduce((sum, item) => sum + (item.fund_paid?.fund_id === fundId ? cents(item.fund_paid.amount) : 0), 0)
-  const after = fund ? cents(fund.current_balance) + alreadyPaid - result.totalCents : 0
+  const alreadyPaid = eligible.reduce((sum, item) => sum + (item.fund_paid?.fund_id === fundId ? centsOrZero(item.fund_paid.amount) : 0), 0)
+  const after = fund ? centsOrZero(fund.current_balance) + alreadyPaid - result.totalCents : 0
   const cards = [...new Map(eligible.filter((item) => item.card).map((item) => [item.card!.id, item.card!.name])).entries()].slice(0, 3)
 
   const pickAll = (ids: string[]) => setPicked(new Set(ids))
@@ -207,7 +203,7 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium">{item.expense}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      <Amount>{other ? `Paid from ${item.fund_paid!.fund_name}` : [shortDate(item.date, today), item.tag.name, item.card?.name, !other && item.fund_paid && pickCents(item) !== cents(item.amount) ? `fund pays ${formatCurrencyCents(pickCents(item))}` : null].filter(Boolean).join(" · ")}</Amount>
+                      <Amount>{other ? `Paid from ${item.fund_paid!.fund_name}` : [shortDate(item.date, today), item.tag.name, item.card?.name, !other && item.fund_paid && pickCents(item) !== centsOrZero(item.amount) ? `fund pays ${formatCurrencyCents(pickCents(item))}` : null].filter(Boolean).join(" · ")}</Amount>
                     </span>
                   </span>
                   <span className="text-[15px] font-semibold tabular-nums"><Amount>{formatCurrency(item.amount)}</Amount></span>

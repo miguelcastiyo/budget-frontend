@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict")
 const { webcrypto, randomBytes } = require("node:crypto")
 require("./ts-loader.cjs")
-const { recoveryKeyFromSecret, recoveryKeyEndsWith, recoverySecretCandidates, LEGACY_MAX_MISSING_DASHES } = require("../lib/privacy/recovery-key.ts")
+const { recoveryKeyFromSecret, recoverySecretCandidates, LEGACY_MAX_MISSING_DASHES } = require("../lib/privacy/recovery-key.ts")
 
 // vault-crypto needs a secure browser context; Node's Web Crypto stands in for it.
 globalThis.window = { isSecureContext: true, crypto: webcrypto }
@@ -34,12 +34,6 @@ for (const typed of [key, key.toLowerCase(), key.replace(/-/g, " "), key.replace
 assert.ok(sameBytes(first(secret), Buffer.from(secret, "base64url")), "the raw secret, as older versions copied it")
 assert.equal([...recoverySecretCandidates("not a recovery key")].length, 0)
 assert.equal([...recoverySecretCandidates("")].length, 0)
-
-// The last-4 check reads the same forgiving way.
-assert.equal(recoveryKeyEndsWith("ABCD-EF01", "f01"), true)
-assert.equal(recoveryKeyEndsWith("ABCD-EF01", "EFOl"), true, "O reads as 0 and l as 1")
-assert.equal(recoveryKeyEndsWith("ABCD-EF01", "EF02"), false)
-assert.equal(recoveryKeyEndsWith("ABCD-EF01", ""), false)
 
 // Old hand-copied codes: the true secret is among the readings, and the number of readings stays small.
 for (let dashes = 0; dashes <= LEGACY_MAX_MISSING_DASHES; dashes++) {

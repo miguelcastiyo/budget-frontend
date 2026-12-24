@@ -10,9 +10,23 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import type { Card as CardType, RecurringExpense, Tag } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey } from "@/lib/date-filters"
 import { formatRecurringCommandError } from "../_lib/recurring-errors"
+import { centsOrZero } from "@/lib/domain/financial/money"
 import {
-  addMonths, cents, chargeDate, editPreview, editValuesFrom, hasEditChanges, money, monthLabel, monthName, recurringAmountInput, repeatsLabel, saveLabel, shortDate, startMonthFor,
-  type EditValues, type StartChoice,
+  addMonths,
+  chargeDate,
+  editPreview,
+  editValuesFrom,
+  hasEditChanges,
+  money,
+  monthLabel,
+  monthName,
+  recurringAmountInput,
+  repeatsLabel,
+  saveLabel,
+  shortDate,
+  startMonthFor,
+  type EditValues,
+  type StartChoice,
 } from "../_lib/recurring-view"
 import { CardPicker, CATEGORY_LABELS, CategoryChips, ChoiceCards, DayGrid, FieldRow, TagPicker } from "./recurring-fields"
 import { MonthPicker } from "./month-picker"
@@ -84,7 +98,7 @@ export function RecurringEditSheet({
   const valid = saved.amountCents > 0 && !saved.error && values.expense.trim() !== "" && values.tag_id !== ""
   const blocked = scheduled !== null
   const startMonth = notStarted ? item.starts_month : startMonthFor(choice, month, laterMonth)
-  const amountChanged = saved.amountCents !== cents(item.amount)
+  const amountChanged = saved.amountCents !== centsOrZero(item.amount)
   const dayChanged = values.billing_type !== item.billing_type || (values.billing_type === "day_of_month" && values.billing_day !== item.billing_day)
   const tag = tags.find((candidate) => candidate.id === values.tag_id)
   const card = cards.find((candidate) => candidate.id === values.card_id)
@@ -137,10 +151,10 @@ export function RecurringEditSheet({
 
         <div className="space-y-1 text-center">
           <AmountInput id="recurring-edit-amount" name="recurring_amount" label={values.split.on ? "Amount you pay" : "Amount"} value={values.amount} onValueChange={(amount) => set({ amount })} />
-          {amountChanged && <p className="text-[13px] text-muted-foreground">{values.split.on ? "Your share was" : "Was"} <Amount>{money(cents(item.amount))}</Amount></p>}
+          {amountChanged && <p className="text-[13px] text-muted-foreground">{values.split.on ? "Your share was" : "Was"} <Amount>{money(centsOrZero(item.amount))}</Amount></p>}
         </div>
 
-        <RecurringSplitField draft={values.split} totalCents={cents(values.amount)} shareCents={values.split.on ? saved.amountCents || null : null} error={saved.error} onChange={(split) => set({ split })} />
+        <RecurringSplitField draft={values.split} totalCents={centsOrZero(values.amount)} shareCents={values.split.on ? saved.amountCents || null : null} error={saved.error} onChange={(split) => set({ split })} />
 
         <div>
           <FieldRow label="Name" value={values.expense || "Add a name"} open={openRow === "name"} onToggle={() => toggle("name")}>

@@ -19,9 +19,18 @@ import { cn } from "@/lib/utils"
 import { useRecurringData } from "../_hooks/use-recurring-data"
 import { formatRecurringCommandError } from "../_lib/recurring-errors"
 import { groupRecurringRulesBySeries } from "../_lib/recurring-series"
+import { centsOrZero } from "@/lib/domain/financial/money"
 import {
-  cents, money, monthLabel, monthName, namesLine, recurringMonthView, seriesDetail, soonLabel, suggestionLine,
-  type RecurringMonthView, type RecurringRowView,
+  money,
+  monthLabel,
+  monthName,
+  namesLine,
+  recurringMonthView,
+  seriesDetail,
+  soonLabel,
+  suggestionLine,
+  type RecurringMonthView,
+  type RecurringRowView,
 } from "../_lib/recurring-view"
 import { DateTile, RecurringDetailSheet } from "./recurring-detail-sheet"
 import { RecurringEditSheet } from "./recurring-edit-sheet"
@@ -163,7 +172,7 @@ export function RecurringPage() {
             <RecurringEmpty suggestions={suggestions.slice(0, 3)} onNew={() => openNew()} onAdd={addSuggestion} />
           ) : (
             <>
-              <RecurringHero view={view} month={month} income={data.income ? cents(data.income) : null} />
+              <RecurringHero view={view} month={month} income={data.income ? centsOrZero(data.income) : null} />
               <ComingUp view={view} onOpen={openDetail} />
               <LoggedRow view={view} month={month} onOpen={openDetail} />
               <LaterSection view={view} month={month} onOpen={openDetail} />

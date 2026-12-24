@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useClientValue } from "@/hooks/use-client-value"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/layout/header"
 import { HideAmountsButton } from "@/components/privacy/amount"
@@ -41,15 +42,13 @@ import { monthName } from "@/lib/month-labels"
  * people who dismissed that one don't see this one; × sets it too, besides telling the server.
  */
 const FIRST_MONTH_PROGRESS_DISMISSED_KEY = "budget-first-month-progress-dismissed"
-const noSubscription = () => () => {}
-
 export default function OverviewPage() {
   const router = useRouter()
   const { setupStatus, setSetupStatus } = useAuth()
   const snackbar = useSnackbar()
   const authority = useFinancialAuthority()
   const [currentMonth, setCurrentMonth] = useState(getCurrentMonthKey())
-  const dismissedHere = useSyncExternalStore(noSubscription, () => window.localStorage.getItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY) === "1", () => false)
+  const dismissedHere = useClientValue(() => window.localStorage.getItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY) === "1", false)
   const [getStartedHidden, setGetStartedHidden] = useState(false)
   const [owed, setOwed] = useState<OwedSummary | null>(null)
   const [isCloseoutTrayOpen, setIsCloseoutTrayOpen] = useState(false)

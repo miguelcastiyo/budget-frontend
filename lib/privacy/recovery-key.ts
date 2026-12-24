@@ -70,12 +70,6 @@ function asKeyCharacters(input: string): string {
   return input.replace(/[\s-]+/g, "").toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1")
 }
 
-/** Whether `typed` is the last characters of `key`, read the same forgiving way as a whole key. */
-export function recoveryKeyEndsWith(key: string, typed: string): boolean {
-  const end = asKeyCharacters(typed)
-  return end.length > 0 && asKeyCharacters(key).endsWith(end)
-}
-
 /** Every way to put `count` `-` characters back into `text`, fewest moves first. */
 function* withDashesInserted(text: string, count: number, from = 0): Generator<string> {
   if (count === 0) { yield text; return }

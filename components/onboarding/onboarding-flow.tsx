@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { useClientValue } from "@/hooks/use-client-value"
 import { useRouter } from "next/navigation"
 import { EyeOff, Lock, ScanFace, ShoppingCart, Unlink } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -14,8 +15,6 @@ import { OnboardingHeading, OnboardingScreen, PRIMARY_ACTION } from "./onboardin
 import { IncomeStep } from "./income-step"
 import { RecoveryKitStep } from "./recovery-kit-step"
 import { ConfirmRecoveryKeyStep, CreatePassphraseStep, UnlockChoiceStep } from "./unlock-steps"
-
-const noSubscription = () => () => {}
 
 function storage(): Storage | null {
   try { return window.localStorage } catch { return null }
@@ -31,8 +30,8 @@ export function OnboardingFlow() {
   const [screen, setScreen] = useState<OnboardingStep | null>(null)
   const [keyConfirmed, setKeyConfirmed] = useState(false)
   // Read from this device after hydration: null until then.
-  const progressRaw = useSyncExternalStore(noSubscription, () => (accountId ? storage()?.getItem(onboardingProgressKey(accountId)) ?? "" : ""), () => null)
-  const userAgent = useSyncExternalStore(noSubscription, () => navigator.userAgent, () => null)
+  const progressRaw = useClientValue<string | null>(() => (accountId ? storage()?.getItem(onboardingProgressKey(accountId)) ?? "" : ""), null)
+  const userAgent = useClientValue<string | null>(() => navigator.userAgent, null)
   const progress = useMemo(() => parseOnboardingProgress(progressRaw), [progressRaw])
   const name = useMemo(() => (userAgent === null ? null : quickUnlockName({ userAgent, maxTouchPoints: navigator.maxTouchPoints })), [userAgent])
   const quickSupported = authority.quickUnlockCapability === "supported"

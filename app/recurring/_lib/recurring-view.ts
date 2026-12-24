@@ -1,6 +1,6 @@
 import type { Category, DetectedSubscriptionItem, RecurringBillingType, RecurringCharge, RecurringExpense } from "@/lib/domain/financial/app-types"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
-import { formatMoneyCents, parseMoneyCents, tryParseMoneyCents } from "@/lib/domain/financial/money"
+import { centsOrZero, formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
 import { formatSavingsCents as money } from "@/lib/formatters"
 import { addMonths, dayShort as shortDate, monthAbbr, monthInYear, monthName, ordinal } from "@/lib/month-labels"
 import { EMPTY_SPLIT_DRAFT, halfShareCents, splitDraftShare, type SplitDraft } from "@/lib/domain/financial/split"
@@ -11,7 +11,6 @@ export { addMonths, monthName, ordinal } from "@/lib/month-labels"
 /** "Dec 27" */
 export { dayShort as shortDate } from "@/lib/month-labels"
 
-export const cents = (value: string | null | undefined) => tryParseMoneyCents(value ?? "0") ?? 0
 
 /** "January", or "January 2028" when it isn't this year or next January. */
 export function monthLabel(month: string, current: string): string {
@@ -41,8 +40,8 @@ export function changeLine(current: RecurringExpense, next: RecurringExpense): s
   const when = `in ${monthName(next.starts_month)}`
   if (current.is_active && !next.is_active) return `Pauses ${when}`
   if (!current.is_active && next.is_active) return `Starts again ${when}`
-  const from = cents(current.amount)
-  const to = cents(next.amount)
+  const from = centsOrZero(current.amount)
+  const to = centsOrZero(next.amount)
   if (to > from) return `Goes up to ${money(to)} ${when}`
   if (to < from) return `Goes down to ${money(to)} ${when}`
   if (next.billing_type !== current.billing_type || next.billing_day !== current.billing_day) return `Moves to ${billingDayLabel(next).replace("on ", "")} ${when}`
@@ -94,7 +93,7 @@ function rowFor(seriesId: string, item: RecurringExpense, status: RowStatus, cha
     seriesId,
     item,
     name: item.expense,
-    amountCents: cents(item.amount),
+    amountCents: centsOrZero(item.amount),
     category: item.category,
     date,
     tileMonth: monthName(date.slice(0, 7)).slice(0, 3).toUpperCase(),
@@ -216,7 +215,7 @@ function stepLabel(start: string, end: string | null, month: string): string {
 export function priceHistory(versions: RecurringExpense[], month: string): PriceStep[] {
   const steps: { start: string; end: string | null; amountCents: number }[] = []
   for (const version of versions.filter((item) => item.is_active)) {
-    const amount = cents(version.amount)
+    const amount = centsOrZero(version.amount)
     const last = steps[steps.length - 1]
     if (last && last.amountCents === amount) last.end = version.ends_month
     else steps.push({ start: version.starts_month, end: version.ends_month, amountCents: amount })
@@ -243,13 +242,13 @@ export function seriesDetail(versions: RecurringExpense[], charges: RecurringCha
 
   let nextCharge: SeriesDetail["nextCharge"] = null
   if (status === "upcoming" || status === "due") {
-    nextCharge = { date: current.projected_date_for_month, amountCents: cents(current.amount) }
+    nextCharge = { date: current.projected_date_for_month, amountCents: centsOrZero(current.amount) }
   } else if (status === "later") {
-    nextCharge = { date: chargeDate(current, current.starts_month), amountCents: cents(current.amount) }
+    nextCharge = { date: chargeDate(current, current.starts_month), amountCents: centsOrZero(current.amount) }
   } else if (status === "logged" || status === "paused") {
     const following = addMonths(month, 1)
     const rule = getVersionForMonth(ordered, following)
-    if (rule?.is_active) nextCharge = { date: chargeDate(rule, following), amountCents: cents(rule.amount) }
+    if (rule?.is_active) nextCharge = { date: chargeDate(rule, following), amountCents: centsOrZero(rule.amount) }
   }
 
   return {
@@ -260,7 +259,7 @@ export function seriesDetail(versions: RecurringExpense[], charges: RecurringCha
     nextCharge,
     started: ordered[0].starts_month,
     priceHistory: priceHistory(ordered, month),
-    logged: charges.filter((charge) => ids.has(charge.recurring_expense_id)).slice(0, 3).map((charge) => ({ transactionId: charge.transaction_id, date: charge.date, amountCents: cents(charge.amount) })),
+    logged: charges.filter((charge) => ids.has(charge.recurring_expense_id)).slice(0, 3).map((charge) => ({ transactionId: charge.transaction_id, date: charge.date, amountCents: centsOrZero(charge.amount) })),
     notStarted: ordered[0].starts_month > month,
   }
 }
@@ -312,11 +311,11 @@ export function editValuesFrom(item: RecurringExpense): EditValues {
   return { expense: item.expense, amount: item.split ? item.split.total : item.amount, category: item.category, tag_id: item.tag.id, card_id: item.card?.id ?? "", billing_type: item.billing_type, billing_day: item.billing_type === "last_day" ? null : item.billing_day ?? 1, split: splitDraftFrom(item) }
 }
 
-const otherCents = (value: string) => { const amount = cents(value); return amount > 0 ? amount : null }
+const otherCents = (value: string) => { const amount = centsOrZero(value); return amount > 0 ? amount : null }
 
 /** What a sheet saves for an amount and split: the share as `amount`, and `split` (null to clear it). */
 export function recurringAmountInput(amount: string, split: SplitDraft, wasSplit: boolean): { amountCents: number; error: string | null; input: { amount: string; split?: { total: string; settle: "owed" | "settled"; paid_back_each_month: boolean } | null } } {
-  const totalCents = cents(amount)
+  const totalCents = centsOrZero(amount)
   const share = splitDraftShare(split, totalCents, otherCents)
   if (!share.active || share.shareCents == null) return { amountCents: share.active ? 0 : totalCents, error: share.error, input: { amount: formatMoneyCents(Math.max(totalCents, 0)), ...(wasSplit && !split.on ? { split: null } : {}) } }
   return {
@@ -332,7 +331,7 @@ export function hasEditChanges(item: RecurringExpense, values: EditValues): bool
   const now = recurringAmountInput(values.amount, values.split, Boolean(item.split)).input
   const was = recurringAmountInput(before.amount, before.split, Boolean(item.split)).input
   return values.expense.trim() !== before.expense
-    || cents(values.amount) !== cents(before.amount)
+    || centsOrZero(values.amount) !== centsOrZero(before.amount)
     || JSON.stringify(now) !== JSON.stringify(was)
     || values.category !== before.category
     || values.tag_id !== before.tag_id
@@ -353,9 +352,9 @@ export function repeatsLabel(billing: { billing_type: RecurringBillingType; bill
 
 /** What the change does, month by month: "Dec 27 · $1,725", then "Jan 27 onward · $1,800". */
 export function editPreview(item: RecurringExpense, values: EditValues, startMonth: string, month: string): { label: string; amountCents: number }[] {
-  const next = { label: `${shortDate(chargeDate(values, startMonth))} onward`, amountCents: cents(values.amount) }
+  const next = { label: `${shortDate(chargeDate(values, startMonth))} onward`, amountCents: centsOrZero(values.amount) }
   if (startMonth <= month) return [next]
-  const lines = [{ label: shortDate(chargeDate(item, month)), amountCents: cents(item.amount) }]
+  const lines = [{ label: shortDate(chargeDate(item, month)), amountCents: centsOrZero(item.amount) }]
   if (startMonth > addMonths(month, 1)) lines[0].label = `${shortDate(chargeDate(item, month))} – ${shortDate(chargeDate(item, addMonths(startMonth, -1)))}`
   return [...lines, next]
 }
@@ -372,7 +371,7 @@ export function defaultFirstCharge(billing: { billing_type: RecurringBillingType
 
 /** "Add · $96 every month", or "Add" before there is an amount. */
 export function addLabel(amount: string): string {
-  const value = cents(amount)
+  const value = centsOrZero(amount)
   return value > 0 ? `Add · ${money(value)} every month` : "Add"
 }
 
@@ -385,5 +384,5 @@ export function overviewLine(view: RecurringMonthView, today = new Date()): stri
 
 /** A suggestion's line: "$38 on the 9th · 4 months in a row". */
 export function suggestionLine(item: Pick<DetectedSubscriptionItem, "amount" | "billing_day" | "months">): string {
-  return `${money(cents(item.amount))} on the ${ordinal(item.billing_day)} · ${item.months} months in a row`
+  return `${money(centsOrZero(item.amount))} on the ${ordinal(item.billing_day)} · ${item.months} months in a row`
 }

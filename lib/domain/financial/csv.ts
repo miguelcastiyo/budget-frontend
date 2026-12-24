@@ -151,12 +151,14 @@ export function escapeCsvField(value: string | null | undefined): string {
   const safeText = /^[=+\-@]/.test(text) ? `'${text}` : text
   return /[",\r\n]/.test(safeText) ? `"${safeText.replace(/"/g, '""')}"` : safeText
 }
+/** The header of a transactions CSV export, which import reads back. The assistant snapshot asks for it too. */
+export const TRANSACTIONS_CSV_HEADER = "date,expense,amount,category,is_split,tag,card,context,created_at,updated_at,notes,split_total,split_settle,split_paid_back,split_paid_back_on"
+
 export function exportTransactions(records: TransactionRecord[], options: { tagName?: (id: string | null) => string | null; cardName?: (id: string | null) => string | null; contextName?: (id: string | null) => string | null; createdAt: string; updatedAt: string }): string {
-  const header = "date,expense,amount,category,is_split,tag,card,context,created_at,updated_at,notes,split_total,split_settle,split_paid_back,split_paid_back_on"
   const quote = (value: string) => `"${value.replace(/"/g, '""')}"`
   const exportExpense = (value: string) => /^[=+\-@]/.test(value) ? escapeCsvField(value) : quote(value)
   const rows = [...records].filter((record) => !record.isDeleted).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)).map((record) => [record.date, exportExpense(record.expense), formatMoneyCents(record.amountCents), record.category, String(record.isSplit), escapeCsvField(options.tagName?.(record.tagId) ?? null), escapeCsvField(options.cardName?.(record.cardId) ?? null), escapeCsvField(options.contextName?.(record.contextId) ?? null), quote(options.createdAt), quote(options.updatedAt), escapeCsvField(record.notes), ...splitColumns(record)].join(","))
-  return `${header}\n${rows.join("\n")}\n`
+  return `${TRANSACTIONS_CSV_HEADER}\n${rows.join("\n")}\n`
 }
 
 /** The split columns of an export row: what you paid, owed or settled, what came back and when. Blank when not split. */

@@ -115,7 +115,7 @@ const csvBlock = (markdown) => { const match = /^(`{3,})csv\n([\s\S]*?)\n\1$/m.e
 
     // --- A description with backticks stays inside the fence; formulas stay escaped --
     const csv = csvBlock(markdown)
-    assert.ok(csv.startsWith(snapshots.ASSISTANT_SNAPSHOT_CSV_HEADER))
+    assert.ok(csv.startsWith(`${require("../lib/domain/financial/csv.ts").TRANSACTIONS_CSV_HEADER}\n`))
     assert.equal(csv.split("\n").length - 1, snapshot.transactions.count)
     assert.ok(csv.includes("'=SUM(`x`) ``` odd"), "a leading = is escaped as in the CSV export")
     assert.equal(snapshots.fenceFor("a ``` b"), "````")

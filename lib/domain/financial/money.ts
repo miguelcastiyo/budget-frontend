@@ -19,6 +19,11 @@ export function tryParseMoneyCents(value: string | number | null | undefined): M
   try { return parseMoneyCents(value) } catch { return null }
 }
 
+/** A stored amount in cents, or 0 when it is missing or unreadable: for totals and comparisons, not for forms. */
+export function centsOrZero(value: string | number | null | undefined): MoneyCents {
+  return tryParseMoneyCents(value) ?? 0
+}
+
 /**
  * Money a person typed into a plain text field: "$1,250.50", " 12 ", "12.5", ".5", "12.". `$`, commas and
  * spaces are ignored; at most two decimals; no sign. Empty or anything else ("12.345", "1.2.3", "-5",
