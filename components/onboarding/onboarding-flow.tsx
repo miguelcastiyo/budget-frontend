@@ -13,7 +13,7 @@ import type { CreatedVault } from "@/lib/privacy/vault-crypto"
 import { OnboardingHeading, OnboardingScreen, PRIMARY_ACTION } from "./onboarding-shell"
 import { IncomeStep } from "./income-step"
 import { RecoveryKitStep } from "./recovery-kit-step"
-import { CreatePassphraseStep, UnlockChoiceStep } from "./unlock-steps"
+import { ConfirmRecoveryKeyStep, CreatePassphraseStep, UnlockChoiceStep } from "./unlock-steps"
 
 const noSubscription = () => () => {}
 
@@ -29,6 +29,7 @@ export function OnboardingFlow() {
   const accountId = profile?.id == null ? "" : String(profile.id)
   const email = profile?.email ?? ""
   const [screen, setScreen] = useState<OnboardingStep | null>(null)
+  const [keyConfirmed, setKeyConfirmed] = useState(false)
   // Read from this device after hydration: null until then.
   const progressRaw = useSyncExternalStore(noSubscription, () => (accountId ? storage()?.getItem(onboardingProgressKey(accountId)) ?? "" : ""), () => null)
   const userAgent = useSyncExternalStore(noSubscription, () => navigator.userAgent, () => null)
@@ -81,6 +82,8 @@ export function OnboardingFlow() {
   if (shown === null || !name) {
     return <main className="flex min-h-[100svh] items-center justify-center" aria-busy="true"><Spinner className="size-6" /></main>
   }
+  // Resumed after a reload: the Vault reopened from unlock grace and needs the recovery key once to change how it unlocks.
+  if ((shown === "unlock" || shown === "passphrase") && !keyConfirmed && !authority.canChangeVaultKeys()) return <ConfirmRecoveryKeyStep onDone={() => setKeyConfirmed(true)} />
   if (shown === "intro") return <IntroStep quickName={quickSupported ? name : null} onStart={() => setScreen("kit")} />
   if (shown === "kit") return <RecoveryKitStep email={email} onBack={() => setScreen("intro")} onStore={storeVault} onSignInAgain={() => void signInAgain()} />
   if (shown === "unlock") return <UnlockChoiceStep name={name} onDone={toIncome} onPassphrase={() => setScreen("passphrase")} onSignInAgain={() => void signInAgain()} />

@@ -72,6 +72,43 @@ export function UnlockChoiceStep({ name, onDone, onPassphrase, onSignInAgain }: 
   </>
 }
 
+/**
+ * Before screen 5, only after a reload: the Vault reopened from unlock grace, which can't change how it
+ * unlocks, so the recovery key from the kit just saved confirms it once. Nobody knows the placeholder passphrase.
+ */
+export function ConfirmRecoveryKeyStep({ onDone }: { onDone: () => void }) {
+  const authority = useFinancialAuthority()
+  const [key, setKey] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+
+  const confirm = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!key.trim() || busy) return
+    setBusy(true); setError("")
+    try {
+      await authority.confirmWithRecoveryKey(key)
+      onDone()
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message === "VAULT_RECOVERY_FAILED" ? "That key didn't match. Check it against your recovery kit." : "We couldn't check your key. Try again.")
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <form onSubmit={(event) => void confirm(event)} className="contents">
+      <OnboardingScreen testId="onboarding-confirm-key" actions={<Button type="submit" className={PRIMARY_ACTION} disabled={!key.trim() || busy}>{busy ? "Checking…" : "Continue"}</Button>}>
+        <OnboardingProgressHeader step={2} />
+        <OnboardingHeading title="Enter your recovery key">The page reloaded, so to finish setup we need the key from the kit you just saved. You’ll only do this once.</OnboardingHeading>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="onboarding-recovery-key" className="text-[13px] font-semibold text-muted-foreground">Recovery key</label>
+          <textarea id="onboarding-recovery-key" value={key} onChange={(event) => setKey(event.target.value)} rows={3} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} className="resize-none rounded-xl border-2 border-input bg-card px-3.5 py-3 font-mono text-[17px] leading-6 tracking-wider outline-none focus:border-primary" />
+        </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </OnboardingScreen>
+    </form>
+  )
+}
+
 const CHECKS: Array<{ label: string; key: keyof ReturnType<typeof newPassphraseChecks> }> = [
   { label: "12 or more characters", key: "longEnough" },
   { label: "Not a common word or pattern", key: "notCommon" },
@@ -95,7 +132,7 @@ export function CreatePassphraseStep({ email, quickUnlockName, onBack, onDone }:
       await authority.changePassphrase(passphrase)
       onDone()
     } catch {
-      setError("We couldn't save your passphrase. Check your connection and try again.")
+      setError("We couldn't save your passphrase. Try again.")
     } finally { setBusy(false) }
   }
 

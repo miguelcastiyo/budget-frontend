@@ -149,6 +149,7 @@ test.describe("on an iPhone", () => {
     await page.getByRole("button", { name: "Get started" }).click()
     const kit = page.getByTestId("onboarding-kit")
     await expect(kit.getByLabel("Recovery key", { exact: true })).toBeVisible({ timeout: 20000 })
+    const recoveryKey = await kit.locator("[data-recovery-key]").getAttribute("data-recovery-key")
     // On a phone, Download kit hands the PDF to the share sheet.
     await kit.getByRole("button", { name: "Download kit" }).click()
     await expect(kit.getByRole("status")).toContainText("Kit saved")
@@ -163,6 +164,13 @@ test.describe("on an iPhone", () => {
     await choice.getByText("A passphrase", { exact: true }).click()
     await choice.getByRole("button", { name: "Continue" }).click()
     await page.getByTestId("onboarding-passphrase").getByRole("button", { name: "Use Face ID instead" }).click()
+    await expect(choice.getByRole("radio", { name: /Face ID/ })).toBeChecked()
+
+    // A reload here (iOS discarding the app in the background, say) asks for the kit's key once, then comes back.
+    await page.reload()
+    const confirm = page.getByTestId("onboarding-confirm-key")
+    await confirm.getByLabel("Recovery key").fill(recoveryKey!)
+    await confirm.getByRole("button", { name: "Continue" }).click()
     await expect(choice.getByRole("radio", { name: /Face ID/ })).toBeChecked()
 
     await choice.getByRole("button", { name: "Turn on Face ID" }).click()
@@ -183,12 +191,13 @@ test.describe("on an iPhone", () => {
   })
 })
 
-test("a reload picks up at the unlock choice while unlocked, and the lock screen takes over once locked", async ({ page }) => {
+test("a reload partway asks for the recovery key once, then setup finishes, and the lock screen takes over once locked", async ({ page }) => {
   const { unlockGrace } = await setupEncryptedFixture(page, false, { skipSetup: true, unlockGrace: true })
   await page.goto("/onboarding")
   await page.getByRole("button", { name: "Get started" }).click()
   const kit = page.getByTestId("onboarding-kit")
   await expect(kit.getByLabel("Recovery key", { exact: true })).toBeVisible({ timeout: 20000 })
+  const recoveryKey = await kit.locator("[data-recovery-key]").getAttribute("data-recovery-key")
   const downloading = page.waitForEvent("download")
   await kit.getByRole("button", { name: "Download kit" }).click()
   await downloading
@@ -197,9 +206,22 @@ test("a reload picks up at the unlock choice while unlocked, and the lock screen
   await expect(page.getByRole("heading", { name: "Create a passphrase" })).toBeVisible({ timeout: 20000 })
   await graceStarted
 
+  // The Vault reopens from unlock grace, which can't change how it unlocks: the kit's key confirms it once.
   await page.reload()
   await expect(page).toHaveURL(/\/onboarding$/)
-  await expect(page.getByRole("heading", { name: "Create a passphrase" })).toBeVisible({ timeout: 20000 })
+  const confirm = page.getByTestId("onboarding-confirm-key")
+  await expect(confirm.getByRole("heading", { name: "Enter your recovery key" })).toBeVisible({ timeout: 20000 })
+  await confirm.getByLabel("Recovery key").fill("0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000")
+  await confirm.getByRole("button", { name: "Continue" }).click()
+  await expect(confirm.getByRole("alert")).toHaveText("That key didn't match. Check it against your recovery kit.")
+  await expect(confirm.getByRole("button", { name: "Continue" })).toBeEnabled()
+  await confirm.getByLabel("Recovery key").fill(recoveryKey!.toLowerCase().replace(/-/g, " "))
+  await confirm.getByRole("button", { name: "Continue" }).click()
+
+  const create = page.getByTestId("onboarding-passphrase")
+  await create.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE)
+  await create.getByRole("button", { name: "Save passphrase" }).click()
+  await expect(page.getByTestId("onboarding-income")).toBeVisible({ timeout: 20000 })
 
   unlockGrace.expire()
   await page.reload()

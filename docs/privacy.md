@@ -47,6 +47,8 @@ legacy financial mutations cannot bypass the privacy boundary.
    unlock keeps one in `VaultManager`. After a Quick Unlock or an unlock grace
    reopen there is none, so the change asks for Quick Unlock again and uses the
    one-time copy it unwraps; without Quick Unlock it asks for the passphrase.
+   Setup, where nobody knows the placeholder passphrase, asks for the recovery
+   key instead (`confirmWithRecoveryKey`, see [onboarding.md](onboarding.md)).
    Nothing keeps an extractable copy after a Quick Unlock.
 6. Locking clears the runtime key and removes the active encrypted authority.
    Privacy & Vault settings has **Lock now**, which also ends unlock grace on

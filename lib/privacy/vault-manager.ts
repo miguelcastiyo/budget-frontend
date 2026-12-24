@@ -40,6 +40,16 @@ export class VaultManager {
     catch (error) { this.lock(); this.state = "error"; throw error }
   }
 
+  /**
+   * With the Vault already open but no copyable key (reopened from unlock grace), gets that key back
+   * from the recovery key, for wrapper changes. A wrong recovery key throws and leaves the Vault as it was.
+   */
+  async restoreWrapKeyWithRecovery(secret: string, metadata: VaultInitializationPayload) {
+    if (this.state !== "unlocked" || !this.key) throw new Error("ENCRYPTED_AUTHORITY_LOCKED")
+    const keys = await unlockWithRecoverySecretKeys(secret, metadata)
+    this.quickUnlockWrapKey = keys.quickUnlockWrapKey
+  }
+
   async installRuntimeKey(runtimeKey: CryptoKey) {
     this.state = "unlocking"
     try { this.key = runtimeKey; this.quickUnlockWrapKey = null; this.state = "unlocked"; return runtimeKey }

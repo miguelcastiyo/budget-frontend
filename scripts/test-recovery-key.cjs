@@ -8,6 +8,7 @@ const { recoveryKeyFromSecret, recoveryKeyEndsWith, recoverySecretCandidates, LE
 // vault-crypto needs a secure browser context; Node's Web Crypto stands in for it.
 globalThis.window = { isSecureContext: true, crypto: webcrypto }
 const { unlockWithRecoverySecretKeys } = require("../lib/privacy/vault-crypto.ts")
+const { VaultManager } = require("../lib/privacy/vault-manager.ts")
 
 const toSecret = (bytes) => Buffer.from(bytes).toString("base64url")
 const sameBytes = (a, b) => Buffer.from(a).equals(Buffer.from(b))
@@ -79,5 +80,18 @@ async function opensWith(vault, input) {
 
   await assert.rejects(unlockWithRecoverySecretKeys(recoveryKeyFromSecret(toSecret(randomBytes(32))), vault.metadata), /VAULT_RECOVERY_FAILED/, "another key is refused")
   await assert.rejects(unlockWithRecoverySecretKeys("nonsense", vault.metadata), /VAULT_RECOVERY_FAILED/)
+
+  // A Vault reopened from unlock grace holds only its working key; the recovery key gets the copyable one back.
+  const manager = new VaultManager()
+  const { runtimeKey } = await unlockWithRecoverySecretKeys(secret, vault.metadata)
+  await manager.installRuntimeKey(runtimeKey)
+  assert.equal(manager.getQuickUnlockWrapKey(), null)
+  await assert.rejects(manager.restoreWrapKeyWithRecovery("nonsense", vault.metadata), /VAULT_RECOVERY_FAILED/)
+  assert.equal(manager.getState(), "unlocked", "a wrong key leaves the Vault open")
+  assert.equal(manager.getRuntimeKey(), runtimeKey)
+  await manager.restoreWrapKeyWithRecovery(recoveryKeyFromSecret(secret), vault.metadata)
+  assert.equal(Buffer.from(await webcrypto.subtle.exportKey("raw", manager.getQuickUnlockWrapKey())).toString("base64url"), vault.raw, "the copyable key is the Vault key")
+  manager.lock()
+  await assert.rejects(manager.restoreWrapKeyWithRecovery(secret, vault.metadata), /ENCRYPTED_AUTHORITY_LOCKED/, "a locked Vault can't skip unlocking")
   console.log("Recovery key checks passed")
 })().catch((error) => { console.error(error); process.exit(1) })

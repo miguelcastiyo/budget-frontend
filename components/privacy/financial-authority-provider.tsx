@@ -45,6 +45,10 @@ interface FinancialAuthorityContextValue {
   /** Opens a Vault this browser just created and the server just stored, without asking for the passphrase again. */
   adoptCreatedVault: (created: CreatedVault, vaultId: string) => Promise<void>
   unlockWithRecovery: (recoverySecret: string, newPassphrase: string) => Promise<void>
+  /** Whether this device holds the copyable Vault key that passphrase, recovery and Quick Unlock changes need. A reopen from unlock grace doesn't. */
+  canChangeVaultKeys: () => boolean
+  /** With the Vault open but no copyable key, gets it back from the recovery key. */
+  confirmWithRecoveryKey: (recoveryInput: string) => Promise<void>
   /** With `confirmWithQuickUnlock`, asks for Quick Unlock first instead of relying on an earlier passphrase unlock. */
   changePassphrase: (newPassphrase: string, options?: { confirmWithQuickUnlock?: boolean }) => Promise<void>
   /** Makes `recoverySecret` the Vault's recovery key; the old one stops working. */
@@ -378,6 +382,13 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     startUnlockGrace(wrappingKey, metadata.vault_id)
   }, [bootstrapAuthority, startUnlockGrace, vaultManager])
 
+  const canChangeVaultKeys = useCallback(() => vaultManager.getQuickUnlockWrapKey() !== null, [vaultManager])
+
+  const confirmWithRecoveryKey = useCallback(async (recoveryInput: string) => {
+    const metadata = await apiClient.getVault()
+    await vaultManager.restoreWrapKeyWithRecovery(recoveryInput.trim(), { crypto_profile_version: metadata.crypto_profile_version, passphrase_wrap: metadata.passphrase, recovery_wrap: metadata.recovery })
+  }, [vaultManager])
+
   const replaceRecoverySecret = useCallback(async (recoverySecret: string) => {
     const wrappingKey = await wrappingKeyForChange()
     await apiClient.replaceRecoveryWrapper(await createRecoveryWrapper(wrappingKey, recoverySecret))
@@ -513,6 +524,8 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     unlockWithRecovery,
     changePassphrase,
     replaceRecoverySecret,
+    canChangeVaultKeys,
+    confirmWithRecoveryKey,
     lock,
     quickUnlockCapability: quickUnlockSupported ? "supported" : "unsupported",
     unlockGraceMinutes: graceId && authority && graceIdleSeconds ? Math.max(1, Math.round(graceIdleSeconds / 60)) : null,
@@ -536,7 +549,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     resumeRecurringExpense: (id) => recurring ? recurring.resume(id) : unavailableFinancialOperation(),
     replaceSavingsPlan: (month, request) => runEncrypted((deps) => replaceEncryptedSavingsPlan(deps, month, request)),
     ...closeoutOperations,
-  }), [adoptCreatedVault, authority, financialState, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, graceId, graceIdleSeconds, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, replaceRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
+  }), [adoptCreatedVault, authority, financialState, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, graceId, graceIdleSeconds, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, replaceRecoverySecret, canChangeVaultKeys, confirmWithRecoveryKey, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
 
   // Keep the grace alive only while the page is visible. iOS suspends timers in
   // the background, which is what makes the server idle timeout measure time away.
