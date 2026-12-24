@@ -166,8 +166,9 @@ test("Quick Unlock on the lock screen asks for this device's authenticator and e
 
   // A reload locks the Vault.
   await page.reload()
-  await page.getByRole("button", { name: "Quick Unlock", exact: true }).click()
-  await expect(page.getByRole("status").filter({ hasText: "Quick Unlock may need to be turned on again for this device" })).toBeVisible()
+  // Named for the device: Windows Hello in Chromium's desktop profile, Touch ID in WebKit's (a Mac).
+  await page.getByRole("button", { name: /^Unlock with (Windows Hello|Touch ID)$/ }).click()
+  await expect(page.getByRole("status").filter({ hasText: /^No (Windows Hello|Touch ID) prompt\?/ })).toHaveText(/^No (Windows Hello|Touch ID) prompt\? It may need to be turned on again for this device\. Unlock with your passphrase or recovery kit, then go to Settings > Privacy & Vault > (Windows Hello|Touch ID)\.$/)
   const request = await page.evaluate(() => {
     const publicKey = (window as unknown as { quickUnlockRequest: { hints: string[]; allowCredentials: Array<{ transports: string[] }> } }).quickUnlockRequest
     return { hints: publicKey.hints, transports: publicKey.allowCredentials.map((item) => item.transports) }

@@ -50,6 +50,26 @@ export class VaultManager {
     this.quickUnlockWrapKey = keys.quickUnlockWrapKey
   }
 
+  /**
+   * The same with the Vault passphrase. Unlike `unlockWithPassphrase`, a wrong passphrase throws
+   * `VAULT_UNLOCK_FAILED` and leaves the open Vault as it was instead of locking it.
+   */
+  async restoreWrapKeyWithPassphrase(passphrase: string, metadata: VaultInitializationPayload) {
+    if (this.state !== "unlocked" || !this.key) throw new Error("ENCRYPTED_AUTHORITY_LOCKED")
+    const keys = await unlockWithPassphraseKeys(passphrase, metadata)
+    this.quickUnlockWrapKey = keys.quickUnlockWrapKey
+  }
+
+  /**
+   * Keeps a copyable Vault key that Quick Unlock just unwrapped, until the Vault locks, as a passphrase
+   * unlock does. Used only when Quick Unlock is turned off, so it can be turned on again without the passphrase.
+   */
+  keepWrapKey(extractableKey: CryptoKey) {
+    if (this.state !== "unlocked" || !this.key) throw new Error("ENCRYPTED_AUTHORITY_LOCKED")
+    if (!extractableKey.extractable) throw new Error("VAULT_WRAP_KEY_NOT_EXTRACTABLE")
+    this.quickUnlockWrapKey = extractableKey
+  }
+
   async installRuntimeKey(runtimeKey: CryptoKey) {
     this.state = "unlocking"
     try { this.key = runtimeKey; this.quickUnlockWrapKey = null; this.state = "unlocked"; return runtimeKey }

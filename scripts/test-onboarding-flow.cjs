@@ -61,6 +61,13 @@ assert.equal(name("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/6
 assert.equal(name("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"), "Windows Hello")
 assert.equal(name("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"), "Fingerprint or face unlock")
 assert.equal(flow.quickUnlockName({ userAgent: "Mozilla/5.0 (Linux; Android 15)" }).inline, "fingerprint or face unlock")
+
+// The lock screen's button and its hint after a missing passkey use the same name.
+const { quickUnlockButtonLabel, quickUnlockMissingHint } = require("../lib/privacy/quick-unlock-ui.ts")
+const iPhone = flow.quickUnlockName({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X)" })
+assert.equal(quickUnlockButtonLabel(iPhone), "Unlock with Face ID")
+assert.equal(quickUnlockButtonLabel(flow.quickUnlockName({ userAgent: "Mozilla/5.0 (X11; Linux x86_64)" })), "Quick Unlock", "no \"Unlock with Quick Unlock\"")
+assert.match(quickUnlockMissingHint(iPhone), /^No Face ID prompt\? .* Settings > Privacy & Vault > Face ID\.$/)
 assert.equal(name("Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0"), "Quick Unlock")
 
 // Recovery kit PDF.

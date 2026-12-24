@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { VaultFlowDialog, type VaultFlow } from "./vault-recovery-panel"
 import { useFinancialAuthority } from "./financial-authority-provider"
-import { QUICK_UNLOCK_MISSING_HINT, isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
+import { isQuickUnlockCancellation, quickUnlockButtonLabel, quickUnlockErrorMessage, quickUnlockMissingHint } from "@/lib/privacy/quick-unlock-ui"
+import { useQuickUnlockName } from "./use-quick-unlock-name"
 
 export function VaultLockedView() {
   const authority = useFinancialAuthority()
+  const quickName = useQuickUnlockName()
   const [flow, setFlow] = useState<VaultFlow | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
@@ -38,8 +40,8 @@ export function VaultLockedView() {
         <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-secondary text-muted-foreground"><LockKeyhole className="size-6" aria-hidden="true" /></div>
         <div><h1 className="text-lg font-semibold">{authority.isVaultSetupRequired ? "Vault setup required" : "Your Vault is locked"}</h1><p className="mt-2 text-sm text-muted-foreground">{authority.isVaultSetupRequired ? "Create your Vault to protect and use your financial data." : "Unlock to view and update your financial data."}</p></div>
         {message && <p role="status" className="text-sm text-destructive">{message}</p>}
-        {quickHint && <p role="status" className="text-sm text-muted-foreground">{QUICK_UNLOCK_MISSING_HINT}</p>}
-        {!authority.isVaultSetupRequired && quickAvailable && <Button ref={quickButtonRef} type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void quickUnlock()}>{busy ? "Unlocking…" : "Quick Unlock"}</Button>}
+        {quickHint && <p role="status" className="text-sm text-muted-foreground">{quickUnlockMissingHint(quickName)}</p>}
+        {!authority.isVaultSetupRequired && quickAvailable && <Button ref={quickButtonRef} type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void quickUnlock()}>{busy ? "Unlocking…" : quickUnlockButtonLabel(quickName)}</Button>}
         {authority.isVaultSetupRequired ? <Button asChild className="min-h-11 w-full"><Link href="/onboarding">Set up your Vault</Link></Button> : <button type="button" className="min-h-11 px-3 text-sm font-medium text-muted-foreground underline underline-offset-4" onClick={() => setFlow("unlock")}>Use Vault passphrase</button>}
       </Card>
     </main>

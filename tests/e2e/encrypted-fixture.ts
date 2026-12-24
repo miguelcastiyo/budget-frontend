@@ -39,7 +39,7 @@ export type UnlockGraceServer = {
   lastGraceKey: () => string | null
 }
 
-const VAULT_PASSPHRASE = "test v2 vault password 2026"
+export const VAULT_PASSPHRASE = "test v2 vault password 2026"
 // Vault setup is slow (key derivation and the setup flow's screens), so each worker runs it once: the first
 // test creates the Vault through the setup flow and later tests start from a copy of the
 // metadata it stored. Setup writes no records, so nothing else carries over. Every test still

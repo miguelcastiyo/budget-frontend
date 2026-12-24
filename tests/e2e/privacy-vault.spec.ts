@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import type { DeviceSession } from "../../lib/api/devices"
-import { openSettings, setupEncryptedFixture } from "./encrypted-fixture"
+import { VAULT_PASSPHRASE, openSettings, setupEncryptedFixture } from "./encrypted-fixture"
 
 test.use({ actionTimeout: 12000 })
 
@@ -8,9 +8,29 @@ function device(id: string, patch: Partial<DeviceSession> = {}): DeviceSession {
   return { id, device_id: id, client_type: "web", label: id, created_at: "2026-11-01T10:00:00Z", last_seen_at: "2026-12-12T10:00:00Z", expires_at: "2027-01-12T10:00:00Z", revoked_at: null, is_current: false, status: "active", quick_unlock: { status: "not_enabled" }, ...patch }
 }
 
-async function openVault(page: Page, setupRoutes?: () => Promise<void>) {
+/**
+ * A platform authenticator that is there but whose prompts are cancelled. `window.__webauthn` counts
+ * the Quick Unlock prompts (`get`) and setups (`create`) the page started.
+ */
+async function cancellingAuthenticator(page: Page) {
+  await page.addInitScript(() => {
+    const api = window.PublicKeyCredential as unknown as Record<string, unknown>
+    api.isUserVerifyingPlatformAuthenticatorAvailable = async () => true
+    api.getClientCapabilities = async () => ({ prf: true })
+    const calls = { get: 0, create: 0 }
+    Object.assign(window, { __webauthn: calls })
+    const cancel = () => Promise.reject(new DOMException("The operation was cancelled.", "NotAllowedError"))
+    // On the prototype: WebKit ignores plain assignment to navigator.credentials methods.
+    Object.defineProperty(CredentialsContainer.prototype, "get", { configurable: true, value: () => { calls.get++; return cancel() } })
+    Object.defineProperty(CredentialsContainer.prototype, "create", { configurable: true, value: () => { calls.create++; return cancel() } })
+  })
+}
+const webauthnCalls = (page: Page) => page.evaluate(() => (window as unknown as { __webauthn: { get: number; create: number } }).__webauthn)
+
+/** `freshVault` sets up a new Vault, so the fixture returns the recovery key its kit showed. */
+async function openVault(page: Page, setupRoutes?: () => Promise<void>, options: { freshVault?: boolean } = {}) {
   await page.clock.setFixedTime(new Date("2026-12-14T12:00:00"))
-  await setupEncryptedFixture(page, false, { unlockGrace: true })
+  const fixture = await setupEncryptedFixture(page, false, { unlockGrace: true, ...options })
   // Routes added later run first: anything not handled here falls through to the Vault fixture.
   await page.route("**/api/v1/me/devices", (route) => route.fulfill({ json: { items: [
     device("Safari on iPhone", { is_current: true }),
@@ -21,6 +41,7 @@ async function openVault(page: Page, setupRoutes?: () => Promise<void>) {
   await openSettings(page)
   await page.locator("main").getByRole("link", { name: /^Privacy & Vault/ }).click()
   await expect(page.getByRole("heading", { name: "Privacy & Vault", exact: true })).toBeVisible()
+  return fixture
 }
 
 test("Privacy & Vault: status, how you unlock, devices and how privacy works", async ({ page }) => {
@@ -44,14 +65,11 @@ test("Privacy & Vault: status, how you unlock, devices and how privacy works", a
 })
 
 test("Privacy & Vault: Turn off Quick Unlock uses the device-wide action", async ({ page }) => {
-  await page.addInitScript(() => {
-    const api = window.PublicKeyCredential as unknown as Record<string, unknown>
-    api.isUserVerifyingPlatformAuthenticatorAvailable = async () => true
-    api.getClientCapabilities = async () => ({ prf: true })
-  })
+  await cancellingAuthenticator(page)
   let enrolled = true
   let disableCalls = 0
   await openVault(page, async () => {
+    await page.route("**/api/v1/me/vault/quick-unlock/assertion/options", (route) => route.fulfill({ json: { challenge_id: "qa-1", challenge: "AAAA", allowCredentials: [] } }))
     await page.route("**/api/v1/me/vault/quick-unlock", async (route) => {
       if (route.request().method() === "DELETE") {
         disableCalls++
@@ -73,11 +91,66 @@ test("Privacy & Vault: Turn off Quick Unlock uses the device-wide action", async
   await expect(quickUnlock).toBeChecked()
   await quickUnlock.click()
   const confirmation = page.getByRole("dialog", { name: /^Turn off (Windows Hello|Touch ID)\?$/ })
+  // Reopened from unlock grace, so there's no copyable key: turning off asks Quick Unlock one last time.
+  await expect(confirmation).toContainText(/You'll confirm with (Windows Hello|Touch ID) one last time, so you can turn it back on without your passphrase\./)
   await confirmation.getByRole("button", { name: "Turn off", exact: true }).click()
   await expect(confirmation).toBeHidden()
   await expect(quickUnlock).not.toBeChecked()
+  // Cancelling that prompt still turns Quick Unlock off.
+  expect(await webauthnCalls(page)).toEqual({ get: 1, create: 0 })
   expect(disableCalls).toBe(1)
+  await expect(page.getByRole("status").filter({ hasText: /Quick Unlock|passphrase/ })).toHaveCount(0)
 })
+
+for (const method of ["passphrase", "recovery key"] as const) {
+  test(`Privacy & Vault: turning Quick Unlock on without a copyable key asks for the ${method} in place`, async ({ page }) => {
+    await cancellingAuthenticator(page)
+    let registrationOptions = 0
+    const { recoveryCode } = await openVault(page, async () => {
+      await page.route("**/api/v1/me/vault/quick-unlock/registration/options", async (route) => {
+        registrationOptions++
+        await route.fulfill({ json: { challenge_id: "qr-1", challenge: "AAAA", rp: { name: "Budget" }, user: { id: "AAAA", name: "Budget user", displayName: "Budget user" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }] } })
+      })
+      // Reopen from unlock grace: the Vault is open with only its working key.
+      await page.reload()
+    }, { freshVault: method === "recovery key" })
+    const status = page.getByTestId("vault-status")
+    await expect(status).toContainText("Unlocked on this device")
+    const quickUnlock = page.getByRole("region", { name: "How you unlock" }).getByRole("switch")
+    await expect(quickUnlock).not.toBeChecked()
+    await quickUnlock.click()
+
+    const sheet = page.getByRole("dialog", { name: /^Turn on (Windows Hello|Touch ID)$/ })
+    await expect(sheet).toContainText(/Enter your Vault passphrase to turn on (Windows Hello|Touch ID) on this device\./)
+    expect(registrationOptions).toBe(0)
+    let field = sheet.getByLabel("Vault passphrase", { exact: true })
+    let wrong = "not the vault passphrase"
+    let right = VAULT_PASSPHRASE
+    if (method === "recovery key") {
+      await sheet.getByRole("button", { name: "Use your recovery kit instead" }).click()
+      await expect(sheet).toContainText(/Enter the key from your recovery kit to turn on/)
+      field = sheet.getByLabel("Recovery key", { exact: true })
+      wrong = "0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000"
+      right = recoveryCode!.toLowerCase().replace(/-/g, " ")
+    }
+    await field.fill(wrong)
+    await sheet.getByRole("button", { name: "Continue" }).click()
+    await expect(sheet.getByRole("alert")).toHaveText(method === "passphrase" ? "That passphrase didn't match. Try again, or use your recovery kit." : "That recovery key didn't open your Vault. Check it, or use your newest kit.")
+    // A wrong entry leaves the Vault open.
+    await expect(status).toContainText("Unlocked on this device")
+
+    await field.fill(right)
+    await sheet.getByRole("button", { name: "Continue" }).click()
+    await expect(sheet).toBeHidden()
+    // Setup goes ahead with the copyable key; cancelling the device prompt leaves the switch off quietly.
+    await expect.poll(() => webauthnCalls(page)).toEqual({ get: 0, create: 1 })
+    expect(registrationOptions).toBe(1)
+    await expect(quickUnlock).not.toBeChecked()
+    await expect(quickUnlock).toBeEnabled()
+    await expect(page.getByText(/Unlock your Vault with your passphrase once|Enter your Vault passphrase or recovery key/)).toHaveCount(0)
+    await expect(status).toContainText("Unlocked on this device")
+  })
+}
 
 test("Privacy & Vault: the passphrase tray keeps its title while it closes and opens empty again", async ({ page }) => {
   await openVault(page)

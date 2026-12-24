@@ -61,6 +61,7 @@
     "test:quick-unlock-recent-auth": "node scripts/test-quick-unlock-recent-auth.cjs",
     "test:unlock-grace": "node scripts/test-unlock-grace.cjs",
     "test:recovery-key": "node scripts/test-recovery-key.cjs",
+    "test:vault-key-confirm": "node scripts/test-vault-key-confirm.cjs",
     "test:onboarding-flow": "node scripts/test-onboarding-flow.cjs",
     "test:backend-proxy": "node scripts/test-backend-proxy.cjs",
     "test:shared-transaction-sheet": "node scripts/test-shared-transaction-sheet.cjs",

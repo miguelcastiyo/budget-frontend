@@ -42,7 +42,7 @@ function friendlyUnlockError(error: unknown) {
   return "We couldn't unlock your Vault. Check your passphrase and try again."
 }
 
-function Field({ id, label, ...input }: { id: string; label: string } & React.ComponentProps<typeof Input>) {
+export function Field({ id, label, ...input }: { id: string; label: string } & React.ComponentProps<typeof Input>) {
   return <div className="space-y-1.5"><label htmlFor={id} className="text-sm font-medium">{label}</label><Input id={id} className="h-12 rounded-xl" {...input} /></div>
 }
 

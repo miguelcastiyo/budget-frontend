@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { ResponsiveConfirmDialog } from "@/components/ui/responsive-confirm-dialog"
 import { VAULT_FLOW_DONE, VaultFlowDialog, type VaultFlow } from "@/components/privacy/vault-recovery-panel"
+import { ConfirmVaultKeyDialog } from "@/components/privacy/confirm-vault-key-dialog"
 import { useSnackbar } from "@/components/common/snackbar"
 import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
@@ -60,6 +61,10 @@ export default function VaultSettingsPage() {
   const [quickUnlockMessage, setQuickUnlockMessage] = useState("")
   const [confirmingOff, setConfirmingOff] = useState(false)
   const [recentAuthOpen, setRecentAuthOpen] = useState(false)
+  // Turning on after a Quick Unlock or unlock grace reopen: the passphrase or recovery key confirms it first.
+  const [confirmKeyOpen, setConfirmKeyOpen] = useState(false)
+  // Read when the turn-off confirmation opens: without a copyable key, turning off asks Quick Unlock once more.
+  const [offAsksQuickUnlock, setOffAsksQuickUnlock] = useState(false)
   const [pendingAction, setPendingAction] = useState<QuickUnlockAction | null>(null)
   const [deviceCount, setDeviceCount] = useState<number | null>(null)
   const requestedReturnTo = safeReturnTo(searchParams.get("returnTo"))
@@ -81,6 +86,10 @@ export default function VaultSettingsPage() {
       setQuickUnlockMessage("")
       setConfirmingOff(false)
     } catch (error) {
+      if (action === "enroll" && error instanceof Error && error.message === "QUICK_UNLOCK_REQUIRES_PASSPHRASE_UNLOCK") {
+        setConfirmKeyOpen(true)
+        return
+      }
       if (allowRecentAuth && error instanceof ApiError && error.error.code === "RECENT_AUTH_REQUIRED") {
         setPendingAction(action)
         setRecentAuthOpen(true)
@@ -100,6 +109,10 @@ export default function VaultSettingsPage() {
     setPendingAction(null)
     // Do not reopen the sign-in check if the retry is still refused.
     if (action) await startQuickUnlock(action, false)
+  }
+  const enrollAfterKeyConfirmed = () => {
+    setConfirmKeyOpen(false)
+    void startQuickUnlock("enroll")
   }
 
   useEffect(() => {
@@ -157,7 +170,7 @@ export default function VaultSettingsPage() {
               onCheckedChange={(checked) => {
                 setQuickUnlockMessage("")
                 if (checked) void startQuickUnlock("enroll")
-                else setConfirmingOff(true)
+                else { setOffAsksQuickUnlock(!authority.canChangeVaultKeys()); setConfirmingOff(true) }
               }}
             />
           </div>
@@ -196,12 +209,20 @@ export default function VaultSettingsPage() {
         open={confirmingOff}
         onOpenChange={(open) => { if (!open && !quickUnlockBusy) setConfirmingOff(false) }}
         title={`Turn off ${quickName.inline}?`}
-        description="You'll need your Vault passphrase the next time this device unlocks your Vault. Your Vault and recovery kit don't change."
+        description={`${offAsksQuickUnlock ? `You'll confirm with ${quickName.inline} one last time, so you can turn it back on without your passphrase. ` : ""}This device will then unlock with your Vault passphrase or recovery kit. Your Vault and recovery kit don't change.`}
         confirmLabel={quickUnlockBusy ? "Turning off…" : "Turn off"}
         confirmVariant="destructive"
         confirmDisabled={quickUnlockBusy}
         closeDisabled={quickUnlockBusy}
         onConfirm={() => void startQuickUnlock("revoke")}
+      />
+
+      <ConfirmVaultKeyDialog
+        open={confirmKeyOpen}
+        onOpenChange={setConfirmKeyOpen}
+        onConfirmed={enrollAfterKeyConfirmed}
+        title={`Turn on ${quickName.inline}`}
+        purpose={`turn on ${quickName.inline} on this device`}
       />
 
       <RecentAuthDialog

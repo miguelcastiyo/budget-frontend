@@ -35,6 +35,7 @@ const checks = [
   ["Quick Unlock recent auth", "test:quick-unlock-recent-auth"],
   ["Unlock grace", "test:unlock-grace"],
   ["Recovery key", "test:recovery-key"],
+  ["Vault key confirmation", "test:vault-key-confirm"],
   ["Onboarding flow", "test:onboarding-flow"],
   ["Backend proxy", "test:backend-proxy"],
   ["Shared transaction sheet", "test:shared-transaction-sheet"],
