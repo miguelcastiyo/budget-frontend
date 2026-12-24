@@ -1,21 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
-import { openActivity, setupEncryptedFixture } from "./encrypted-fixture"
+import { openActivity, setupEncryptedFixture, storedUnlockGrace } from "./encrypted-fixture"
 
 test.use({ actionTimeout: 12000 })
-
-function storedGrace(page: Page) {
-  return page.evaluate(() => new Promise<Record<string, string> | null>((resolve) => {
-    const request = indexedDB.open("budget-vault", 1)
-    request.onupgradeneeded = () => { request.result.createObjectStore("unlock-grace") }
-    request.onerror = () => resolve(null)
-    request.onsuccess = () => {
-      const db = request.result
-      const get = db.transaction("unlock-grace", "readonly").objectStore("unlock-grace").get("current")
-      get.onsuccess = () => { db.close(); resolve((get.result as Record<string, string> | undefined) ?? null) }
-      get.onerror = () => { db.close(); resolve(null) }
-    }
-  }))
-}
 
 const lockScreen = (page: Page) => page.getByTestId("encrypted-vault-locked-boundary")
 const activityCalls = (calls: string[]) => calls.filter((call) => call.startsWith("activity:")).length
@@ -38,8 +24,8 @@ test("a reload within the grace window reopens and decrypts the Vault without un
   test.setTimeout(90000)
   const { unlockGrace } = await setupEncryptedFixture(page, false, { unlockGrace: true })
 
-  await expect.poll(() => storedGrace(page)).not.toBeNull()
-  const stored = await storedGrace(page)
+  await expect.poll(() => storedUnlockGrace(page)).not.toBeNull()
+  const stored = await storedUnlockGrace(page)
   expect(Object.keys(stored!).sort()).toEqual(["account_id", "grace_id", "vault_id", "wrapped_vault_key"])
   expect(stored).toMatchObject({ account_id: "test-v2", vault_id: "test-vault", grace_id: "grace-1" })
   // Only the wrapped Vault key is on the device, never the server's grace key.
@@ -58,25 +44,25 @@ test("a reload within the grace window reopens and decrypts the Vault without un
 test("a grace the server no longer honours shows the lock screen and is removed from the device", async ({ page }) => {
   test.setTimeout(90000)
   const { unlockGrace } = await setupEncryptedFixture(page, false, { unlockGrace: true })
-  await expect.poll(() => storedGrace(page)).not.toBeNull()
+  await expect.poll(() => storedUnlockGrace(page)).not.toBeNull()
 
   unlockGrace.expire()
   await page.reload()
   await expect(lockScreen(page)).toBeVisible({ timeout: 20000 })
   expect(unlockGrace.calls).toContain("redeem:grace-1")
-  await expect.poll(() => storedGrace(page)).toBeNull()
+  await expect.poll(() => storedUnlockGrace(page)).toBeNull()
 })
 
 test("Lock now ends the grace on the device and the server", async ({ page }) => {
   test.setTimeout(90000)
   const { unlockGrace } = await setupEncryptedFixture(page, false, { unlockGrace: true })
-  await expect.poll(() => storedGrace(page)).not.toBeNull()
+  await expect.poll(() => storedUnlockGrace(page)).not.toBeNull()
 
   await page.goto("/settings/vault")
   await page.getByRole("button", { name: /Lock now/ }).click()
   await expect(page.getByRole("button", { name: /Lock now/ })).toHaveCount(0)
   expect(unlockGrace.calls).toContain("delete")
-  await expect.poll(() => storedGrace(page)).toBeNull()
+  await expect.poll(() => storedUnlockGrace(page)).toBeNull()
 
   const redeemsBefore = unlockGrace.calls.filter((call) => call.startsWith("redeem:")).length
   await page.goto("/")
@@ -87,7 +73,7 @@ test("Lock now ends the grace on the device and the server", async ({ page }) =>
 test("activity is sent only while visible, and a refused activity drops the device half but keeps the Vault open", async ({ page }) => {
   test.setTimeout(90000)
   const { unlockGrace } = await setupEncryptedFixture(page, false, { unlockGrace: true })
-  await expect.poll(() => storedGrace(page)).not.toBeNull()
+  await expect.poll(() => storedUnlockGrace(page)).not.toBeNull()
 
   await expect.poll(async () => { await signalVisible(page); return activityCalls(unlockGrace.calls) }).toBeGreaterThan(0)
 
@@ -105,7 +91,7 @@ test("activity is sent only while visible, and a refused activity drops the devi
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" })
     document.dispatchEvent(new Event("visibilitychange"))
   })
-  await expect.poll(() => storedGrace(page)).toBeNull()
+  await expect.poll(() => storedUnlockGrace(page)).toBeNull()
   await expect(lockScreen(page)).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Overview", exact: true }).filter({ visible: true }).first()).toBeVisible()
 })
@@ -114,7 +100,7 @@ test("without server support a reload shows the normal lock screen and nothing i
   test.setTimeout(90000)
   await setupEncryptedFixture(page, false)
   await page.waitForTimeout(500)
-  expect(await storedGrace(page)).toBeNull()
+  expect(await storedUnlockGrace(page)).toBeNull()
 
   await page.reload()
   await expect(lockScreen(page)).toBeVisible({ timeout: 20000 })
@@ -123,7 +109,7 @@ test("without server support a reload shows the normal lock screen and nothing i
 test("a reload that can't reach the server keeps you signed in, and Try again reopens the Vault", async ({ page }) => {
   test.setTimeout(90000)
   const { unlockGrace } = await setupEncryptedFixture(page, false, { unlockGrace: true })
-  await expect.poll(() => storedGrace(page)).not.toBeNull()
+  await expect.poll(() => storedUnlockGrace(page)).not.toBeNull()
 
   let offline = true
   await page.route("**/api/v1/me", (route) => offline ? route.abort("failed") : route.fallback())
@@ -131,7 +117,7 @@ test("a reload that can't reach the server keeps you signed in, and Try again re
   await expect(page.getByTestId("auth-load-failed")).toBeVisible({ timeout: 20000 })
   await expect(page).not.toHaveURL(/sign-in/)
   // Not a sign-out: the device half of the unlock grace stays.
-  expect(await storedGrace(page)).not.toBeNull()
+  expect(await storedUnlockGrace(page)).not.toBeNull()
 
   offline = false
   await page.getByRole("button", { name: "Try again" }).click()

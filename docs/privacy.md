@@ -47,8 +47,10 @@ legacy financial mutations cannot bypass the privacy boundary.
    unlock keeps one in `VaultManager`. After a Quick Unlock or an unlock grace
    reopen there is none, so the change asks for Quick Unlock again and uses the
    one-time copy it unwraps; without Quick Unlock it asks for the passphrase.
-   Setup, where nobody knows the placeholder passphrase, asks for the recovery
-   key instead (`confirmWithRecoveryKey`, see [onboarding.md](onboarding.md)).
+   With the Vault open, that passphrase only gets the copy back
+   (`confirmWithPassphrase`), so a wrong one leaves the Vault open; a locked
+   Vault is unlocked with it. Setup, where nobody knows the placeholder
+   passphrase, asks for the recovery key instead (`confirmWithRecoveryKey`, see [onboarding.md](onboarding.md)).
    Nothing keeps an extractable copy after a Quick Unlock, with one exception:
    turning Quick Unlock off (below).
 6. Turning Quick Unlock on wraps the Vault key for the new credential, so it
@@ -291,8 +293,8 @@ credential from Apple, iCloud Keychain, or another credential manager.
   - **Locked:** "Locked", with an **Unlock** button. It opens the unlock tray, which keeps the "Forgot passphrase? Use your recovery kit" link.
 - **How you unlock:**
   - **Quick Unlock** is a switch labelled with what the device calls it (`useQuickUnlockName`: "Face ID" on an iPhone, "Touch ID" on a Mac and so on; see [onboarding.md](onboarding.md)). Turning it on starts setup straight away, and turning it off asks first ("Turn off Face ID?"). When the Vault holds no copyable key (opened with Face ID, or reopened from unlock grace), that confirmation says "You'll confirm with Face ID one last time, so you can turn it back on without your passphrase", and Turn off then asks for Face ID before turning it off. Turning it on with no copyable key opens **Turn on Face ID**: "Enter your Vault passphrase to turn on Face ID on this device", with "Use your recovery kit instead"; setup then starts by itself. Either direction can also ask you to confirm your sign-in, and the change then runs again once. The row has a second line only when the switch can't be used ("Not available on this device", or "Unlock your Vault to change this" while the Vault is locked) or while it's busy.
-  - **Passphrase** ("Change") opens the change-passphrase sheet. When Quick Unlock is on, it confirms with Quick Unlock (named for the device, such as "Face ID") instead of the current passphrase, with "Use your current passphrase instead" to switch. That lets someone who chose Quick Unlock during setup, and never saw the placeholder passphrase, set one.
-  - **Recovery kit** ("Make a new kit") opens the same kit as setup (`components/privacy/recovery-kit-panel.tsx`): a new key made on the device, with Download kit, Print and Copy key. **Use this kit** appears once the kit is saved one of those ways, and only then is the new recovery wrapper sent (`PUT /me/vault/recovery`); closing the tray first leaves the current kit working. If the change needs the passphrase (see step 5 above), the tray asks for it.
+  - **Passphrase** ("Change") opens the change-passphrase sheet. When Quick Unlock is on, it confirms with Quick Unlock (named for the device, such as "Face ID") instead of the current passphrase, with "Use your current passphrase instead" to switch. That lets someone who chose Quick Unlock during setup, and never saw the placeholder passphrase, set one. A wrong current passphrase says "That passphrase didn't match. Check it and try again." and the Vault stays unlocked.
+  - **Recovery kit** ("Make a new kit") opens the same kit as setup (`components/privacy/recovery-kit-panel.tsx`): a new key made on the device, with Download kit, Print and Copy key. **Use this kit** appears once the kit is saved one of those ways, and only then is the new recovery wrapper sent (`PUT /me/vault/recovery`); closing the tray first leaves the current kit working. If the change needs the passphrase (see step 5 above), the tray asks for it; a wrong one gets the same "didn't match" message and leaves the Vault unlocked.
   - All of these are one tray, `VaultFlowDialog` (`components/privacy/vault-recovery-panel.tsx`), with its button pinned at the bottom. A finished change closes it and the snackbar says "Passphrase changed", "New recovery kit saved" or "Vault restored. Your new passphrase is ready."
 - **Devices** shows the number of devices signed in now, from `GET /me/devices`. It is the page's only backend call.
 - **On this device:** three switches for [Hide amounts](#hide-amounts): Hide amounts, Start with amounts hidden, and Hide when you leave Budget. A line under them says that hiding amounts changes only the screen on this device, and that Lock now is what protects your data.
@@ -335,7 +337,7 @@ The pure rules (status line, device groups and every line of text) are in `app/s
   - the groups and signed-out sessions;
   - the remove sheet for this device.
 - `scripts/test-vault-key-confirm.cjs` (`npm run test:vault-key-confirm`, part of `npm test`) covers keeping the copy when turning Quick Unlock off (including a cancelled prompt and a refused turn-off) and getting it back with the passphrase without locking the Vault.
-- `tests/e2e/privacy-vault.spec.ts` fakes a platform authenticator whose prompts are cancelled. It covers: turning off asks Quick Unlock once and still turns off; turning on with no copyable key asks for the passphrase or recovery key in place, rejects a wrong one with the Vault still open, then starts setup.
+- `tests/e2e/privacy-vault.spec.ts` fakes a platform authenticator whose prompts are cancelled. It covers: turning off asks Quick Unlock once and still turns off; turning on with no copyable key asks for the passphrase or recovery key in place, rejects a wrong one with the Vault still open, then starts setup. It also covers a wrong current passphrase in Change passphrase and in the new-kit passphrase step: the message shows, the Vault stays unlocked, and a new kit and a passphrase change then go through.
 - A real Face ID, Touch ID or Windows Hello prompt can't run in headless browsers, so turning Quick Unlock off and on again end to end is checked by hand.
 
 ## Hide amounts

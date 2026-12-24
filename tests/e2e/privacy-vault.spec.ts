@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import type { DeviceSession } from "../../lib/api/devices"
-import { VAULT_PASSPHRASE, openSettings, setupEncryptedFixture } from "./encrypted-fixture"
+import { VAULT_PASSPHRASE, openSettings, reloadFromUnlockGrace, setupEncryptedFixture } from "./encrypted-fixture"
 
 test.use({ actionTimeout: 12000 })
 
@@ -84,7 +84,7 @@ test("Privacy & Vault: Turn off Quick Unlock uses the device-wide action", async
       } })
     })
     // Refresh the provider's status after overriding the shared fixture's default.
-    await page.reload()
+    await reloadFromUnlockGrace(page)
   })
   await expect(page.getByTestId("vault-status")).toContainText("Unlocked on this device")
   const quickUnlock = page.getByRole("region", { name: "How you unlock" }).getByRole("switch")
@@ -112,7 +112,7 @@ for (const method of ["passphrase", "recovery key"] as const) {
         await route.fulfill({ json: { challenge_id: "qr-1", challenge: "AAAA", rp: { name: "Budget" }, user: { id: "AAAA", name: "Budget user", displayName: "Budget user" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }] } })
       })
       // Reopen from unlock grace: the Vault is open with only its working key.
-      await page.reload()
+      await reloadFromUnlockGrace(page)
     }, { freshVault: method === "recovery key" })
     const status = page.getByTestId("vault-status")
     await expect(status).toContainText("Unlocked on this device")
@@ -170,6 +170,68 @@ test("Privacy & Vault: the passphrase tray keeps its title while it closes and o
 
   await open.click()
   await expect(page.getByRole("dialog", { name: "Change passphrase" }).getByLabel("Current Vault passphrase")).toHaveValue("")
+})
+
+test("Privacy & Vault: a wrong current passphrase leaves the Vault open, and later changes still work", async ({ page }) => {
+  await openVault(page)
+  const status = page.getByTestId("vault-status")
+  const unlockGroup = page.getByRole("region", { name: "How you unlock" })
+  const changePassphrase = async (current: string) => {
+    await unlockGroup.getByRole("button", { name: /Passphrase/ }).click()
+    const sheet = page.getByRole("dialog", { name: "Change passphrase" })
+    await sheet.getByLabel("Current Vault passphrase").fill(current)
+    await sheet.getByLabel("New Vault passphrase", { exact: true }).fill("a brand new passphrase 2026")
+    await sheet.getByLabel("Confirm new Vault passphrase").fill("a brand new passphrase 2026")
+    await sheet.getByRole("button", { name: "Change passphrase", exact: true }).click()
+    return sheet
+  }
+
+  const sheet = await changePassphrase("not the vault passphrase")
+  await expect(sheet.getByRole("alert")).toHaveText("That passphrase didn't match. Check it and try again.")
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+  await expect(status).toContainText("Unlocked on this device")
+
+  // The Vault kept its copyable key: a new kit is used without asking for the passphrase.
+  await unlockGroup.getByRole("button", { name: /Recovery kit.*Make a new kit/ }).click()
+  const kit = page.getByRole("dialog", { name: "Make a new kit" })
+  await kit.getByRole("button", { name: "Download kit" }).click()
+  await kit.getByRole("button", { name: "Use this kit" }).click()
+  await expect(kit).toBeHidden()
+  await expect(page.getByText("New recovery kit saved")).toBeVisible()
+
+  await changePassphrase(VAULT_PASSPHRASE)
+  await expect(page.getByRole("dialog", { name: "Change passphrase" })).toBeHidden()
+  await expect(page.getByText("Passphrase changed")).toBeVisible()
+  await expect(status).toContainText("Unlocked on this device")
+})
+
+test("Privacy & Vault: a wrong passphrase for a new kit leaves the Vault open", async ({ page }) => {
+  // Reopen from unlock grace: the Vault is open with only its working key, so the kit asks for the passphrase.
+  await openVault(page, () => reloadFromUnlockGrace(page))
+  const status = page.getByTestId("vault-status")
+  await expect(status).toContainText("Unlocked on this device")
+  let recoveryPuts = 0
+  page.on("request", (request) => { if (request.url().endsWith("/api/v1/me/vault/recovery") && request.method() === "PUT") recoveryPuts++ })
+
+  await page.getByRole("region", { name: "How you unlock" }).getByRole("button", { name: /Recovery kit.*Make a new kit/ }).click()
+  const kit = page.getByRole("dialog", { name: "Make a new kit" })
+  await kit.getByRole("button", { name: "Download kit" }).click()
+  await kit.getByRole("button", { name: "Use this kit" }).click()
+  await expect(kit.getByText("Enter your Vault passphrase to switch to the new kit.")).toBeVisible()
+
+  await kit.getByLabel("Vault passphrase", { exact: true }).fill("not the vault passphrase")
+  await kit.getByRole("button", { name: "Use this kit" }).click()
+  await expect(kit.getByRole("alert")).toHaveText("That passphrase didn't match. Check it and try again.")
+  await expect(status).toContainText("Unlocked on this device")
+  expect(recoveryPuts).toBe(0)
+
+  await kit.getByLabel("Vault passphrase", { exact: true }).fill(VAULT_PASSPHRASE)
+  await kit.getByRole("button", { name: "Use this kit" }).click()
+  await expect(kit).toBeHidden()
+  await expect(page.getByText("New recovery kit saved")).toBeVisible()
+  expect(recoveryPuts).toBe(1)
+  await expect(status).toContainText("Unlocked on this device")
 })
 
 test("Privacy & Vault: Lock now, then Unlock from the status card", async ({ page }) => {

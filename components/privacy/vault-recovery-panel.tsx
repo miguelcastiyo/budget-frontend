@@ -42,6 +42,12 @@ function friendlyUnlockError(error: unknown) {
   return "We couldn't unlock your Vault. Check your passphrase and try again."
 }
 
+const PASSPHRASE_MISMATCH = "That passphrase didn't match. Check it and try again."
+/** A wrong current passphrase, or one too short to be the Vault passphrase. */
+function isPassphraseMismatch(error: unknown) {
+  return error instanceof Error && (error.message === "VAULT_UNLOCK_FAILED" || error.message.startsWith("Passphrase must be at least"))
+}
+
 export function Field({ id, label, ...input }: { id: string; label: string } & React.ComponentProps<typeof Input>) {
   return <div className="space-y-1.5"><label htmlFor={id} className="text-sm font-medium">{label}</label><Input id={id} className="h-12 rounded-xl" {...input} /></div>
 }
@@ -91,9 +97,16 @@ export function VaultFlowDialog({ flow, onOpenChange, onComplete, onFlowChange }
   const kitKey = current === "new-kit" && kitSecret ? recoveryKeyFromSecret(kitSecret) : null
   const kit = useRecoveryKit(kitKey, email)
 
+  /**
+   * Checks the current passphrase before a change. An open Vault only gets its copyable key back, so a
+   * wrong passphrase leaves it open (`unlock` would lock it); a locked Vault is unlocked by it.
+   */
+  const confirmCurrentPassphrase = (value: string) => authority.isUnlocked ? authority.confirmWithPassphrase(value) : authority.unlock(value)
+
   const changeError = (error: unknown) => {
     if (error instanceof Error && error.message === "VAULT_PASSPHRASE_TOO_WEAK") return "Choose a longer, unique Vault passphrase that is not a common word or pattern."
     if (current === "unlock") return friendlyUnlockError(error)
+    if (isPassphraseMismatch(error)) return PASSPHRASE_MISMATCH
     if (error instanceof Error && error.message === "VAULT_RECOVERY_FAILED") return "That recovery key didn't open your Vault. Check it, or use your newest kit."
     if (isQuickUnlockCancellation(error)) return `${quickName.title} didn't finish. Try again.`
     if (current === "new-kit") return "We couldn't save the new kit. Your current kit still works."
@@ -117,14 +130,14 @@ export function VaultFlowDialog({ flow, onOpenChange, onComplete, onFlowChange }
     setBusy(true); setStatus(null)
     void (async () => {
       try {
-        if (unlockFirst) await authority.unlock(passphrase)
+        if (unlockFirst) await confirmCurrentPassphrase(passphrase)
         await authority.replaceRecoverySecret(kitSecret)
         setPassphrase("")
         onComplete(current)
       } catch (error) {
         // A locked Vault, or Quick Unlock without a way to confirm it again: the Vault passphrase confirms the change.
         if (!unlockFirst && error instanceof Error && ["VAULT_PASSPHRASE_UNLOCK_REQUIRED", "ENCRYPTED_AUTHORITY_LOCKED"].includes(error.message)) setKitNeedsPassphrase(true)
-        else setStatus(unlockFirst && !(error instanceof Error && error.message.startsWith("ENCRYPTED_AUTHORITY")) ? friendlyUnlockError(error) : changeError(error))
+        else setStatus(isPassphraseMismatch(error) ? PASSPHRASE_MISMATCH : unlockFirst && !(error instanceof Error && error.message.startsWith("ENCRYPTED_AUTHORITY")) ? friendlyUnlockError(error) : changeError(error))
       } finally { setBusy(false) }
     })()
   }
@@ -160,7 +173,7 @@ export function VaultFlowDialog({ flow, onOpenChange, onComplete, onFlowChange }
     const withQuickUnlock = quickAvailable && !confirmWithPassphrase
     body = <form id={FORM_ID} className="space-y-4" onSubmit={submitWith(true, async () => {
       if (withQuickUnlock) await authority.changePassphrase(newPassphrase, { confirmWithQuickUnlock: true })
-      else { await authority.unlock(currentPassphrase); await authority.changePassphrase(newPassphrase) }
+      else { await confirmCurrentPassphrase(currentPassphrase); await authority.changePassphrase(newPassphrase) }
       setCurrentPassphrase(""); setNewPassphrase(""); setConfirmPassphrase("")
     })}>
       <p className="text-sm text-muted-foreground">{withQuickUnlock ? `You'll confirm with ${quickName.inline}. Your encrypted financial data stays the same.` : "Your encrypted financial data stays the same."}</p>

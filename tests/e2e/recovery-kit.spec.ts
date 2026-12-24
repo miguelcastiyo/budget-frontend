@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { openSettings, setupEncryptedFixture } from "./encrypted-fixture"
+import { openSettings, reloadFromUnlockGrace, setupEncryptedFixture } from "./encrypted-fixture"
 
 test.use({ actionTimeout: 12000 })
 
@@ -77,7 +77,7 @@ test("Recovery kit: a new kit is saved before it's used, replaces the old key, a
 test("Recovery kit: after the Vault reopens without a passphrase, using a new kit asks for the passphrase first", async ({ page }) => {
   await setupEncryptedFixture(page, false, { unlockGrace: true })
   // A reload reopens the Vault from the unlock grace, which leaves no copyable key on this device.
-  await page.reload()
+  await reloadFromUnlockGrace(page)
   await openPrivacyAndVault(page)
   await expect(page.getByTestId("vault-status")).toContainText("Unlocked on this device")
 
@@ -111,7 +111,7 @@ test("Change passphrase: with Quick Unlock on, it confirms with Quick Unlock ins
   let passphraseWrites = 0
   await page.route("**/api/v1/me/vault/passphrase", async (route) => { passphraseWrites++; await route.fulfill({ json: {} }) })
   // Reload so the app reads Quick Unlock as on; the unlock grace reopens the Vault.
-  await page.reload()
+  await reloadFromUnlockGrace(page)
   await openPrivacyAndVault(page)
   await expect(page.getByRole("region", { name: "How you unlock" }).getByRole("switch")).toBeChecked()
 

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { expect, test, type Page } from "@playwright/test"
-import { setupEncryptedFixture } from "./encrypted-fixture"
+import { reloadFromUnlockGrace, setupEncryptedFixture } from "./encrypted-fixture"
 
 const PASSPHRASE = "maple orbit canvas river"
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1"
@@ -204,10 +204,10 @@ test("a reload partway asks for the recovery key once, then setup finishes, and 
   const graceStarted = page.waitForResponse((response) => response.url().endsWith("/api/v1/me/vault/unlock-grace") && response.request().method() === "POST")
   await kit.getByRole("button", { name: "Continue" }).click()
   await expect(page.getByRole("heading", { name: "Create a passphrase" })).toBeVisible({ timeout: 20000 })
-  await graceStarted
+  const { grace_id: graceId } = await (await graceStarted).json()
 
   // The Vault reopens from unlock grace, which can't change how it unlocks: the kit's key confirms it once.
-  await page.reload()
+  await reloadFromUnlockGrace(page, graceId)
   await expect(page).toHaveURL(/\/onboarding$/)
   const confirm = page.getByTestId("onboarding-confirm-key")
   await expect(confirm.getByRole("heading", { name: "Enter your recovery key" })).toBeVisible({ timeout: 20000 })
@@ -250,8 +250,8 @@ test("after saving a passphrase in setup, a reload comes back to the income step
   await create.getByRole("button", { name: "Save passphrase" }).click()
   const income = page.getByTestId("onboarding-income")
   await expect(income).toBeVisible({ timeout: 20000 })
-  await graceRestarted
-  await page.reload()
+  const { grace_id: graceId } = await (await graceRestarted).json()
+  await reloadFromUnlockGrace(page, graceId)
   await expect(page).toHaveURL(/\/onboarding$/)
   await expect(income).toBeVisible({ timeout: 20000 })
 })

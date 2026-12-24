@@ -40,6 +40,34 @@ export type UnlockGraceServer = {
 }
 
 export const VAULT_PASSPHRASE = "test v2 vault password 2026"
+
+/** The device half of the unlock grace this browser stores, or null. */
+export function storedUnlockGrace(page: Page) {
+  return page.evaluate(() => new Promise<Record<string, string> | null>((resolve) => {
+    const request = indexedDB.open("budget-vault", 1)
+    request.onupgradeneeded = () => { request.result.createObjectStore("unlock-grace") }
+    request.onerror = () => resolve(null)
+    request.onsuccess = () => {
+      const db = request.result
+      const get = db.transaction("unlock-grace", "readonly").objectStore("unlock-grace").get("current")
+      get.onsuccess = () => { db.close(); resolve((get.result as Record<string, string> | undefined) ?? null) }
+      get.onerror = () => { db.close(); resolve(null) }
+    }
+  }))
+}
+
+/**
+ * Reloads to reopen the Vault from unlock grace. The grace is stored in the background after an unlock,
+ * so this waits until it is on the device; a reload before that lands on the lock screen. Pass `graceId`
+ * when a new grace replaces one already stored, so the old one, cleared in the background, doesn't count.
+ */
+export async function reloadFromUnlockGrace(page: Page, graceId?: string) {
+  await expect.poll(async () => {
+    const stored = await storedUnlockGrace(page)
+    return graceId === undefined ? stored !== null : stored?.grace_id === graceId
+  }).toBe(true)
+  await page.reload()
+}
 // Vault setup is slow (key derivation and the setup flow's screens), so each worker runs it once: the first
 // test creates the Vault through the setup flow and later tests start from a copy of the
 // metadata it stored. Setup writes no records, so nothing else carries over. Every test still
