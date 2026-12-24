@@ -3,7 +3,21 @@
 Status: Current
 Last reviewed: 2026-12-23
 
-A new account sets up its Vault at `/onboarding`: a full-screen flow with no bottom nav. It asks for one thing that takes a minute (saving the recovery kit) and one choice (how to unlock). Nobody invents a passphrase unless they choose one.
+A new account starts from an invite, then sets up its Vault at `/onboarding`: a full-screen flow with no bottom nav. It asks for one thing that takes a minute (saving the recovery kit) and one choice (how to unlock). Nobody invents a passphrase unless they choose one.
+
+## The invite
+
+Access is invite-only. An invite link (`/invite/<token>`) redirects to `/sign-in?invite_token=<token>`, which loads the invite (`GET /auth/invitations/preview`) and shows the welcome screen:
+
+- The Budget icon and "Welcome, Ana" (the first word of the name on the invite; "Welcome" without one).
+- A card titled "Create your account": Google's own **Sign up with Google** button, "or", then **Email** (the invited address, read-only, with a lock), **Your name** (filled from the invite) and **Create a password** with Show/Hide and the line "This is how you sign in. Your password manager can save it." **Create account** stays disabled until there's a name and a password.
+- Under the card: "Your amounts, notes and tags are encrypted on your device. We can't see them."
+
+Google's button shows only when `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set, and only once there's a name (the account needs one); with the name cleared, a plain button asks for it. Google must use the invited address; the backend refuses any other.
+
+A refused invite (expired, already accepted, the wrong Google account, invalid) shows the reason at the top of the card. An invite that can't be loaded at all shows "We couldn't load this invitation" with a link back to sign in.
+
+Creating the account, with a password (`POST /auth/invitations/accept-password`) or with Google (`accept-google`), signs in and goes straight to `/onboarding`. Browser tests: `tests/e2e/invite.spec.ts`.
 
 ## Getting there
 

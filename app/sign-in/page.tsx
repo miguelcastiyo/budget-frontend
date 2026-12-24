@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { CredentialResponse, GoogleLogin } from "@react-oauth/google"
 import { useGoogleSessionChallenge } from "@/components/auth/use-google-session-challenge"
 import { useTheme } from "next-themes"
-import { AlertCircle, ArrowRight, LockKeyhole } from "lucide-react"
+import { AlertCircle, ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -138,17 +138,14 @@ function SignInPageContent() {
   const [inviteError, setInviteError] = useState<InviteErrorState>(null)
   const [invitePreview, setInvitePreview] = useState<InvitePreviewResponse | null>(null)
   const [isInvitePreviewLoading, setIsInvitePreviewLoading] = useState(false)
-  const [showSecondaryInvitePath, setShowSecondaryInvitePath] = useState(false)
+  const [showInvitePassword, setShowInvitePassword] = useState(false)
   const [googleButtonWidth, setGoogleButtonWidth] = useState(320)
   const googleClientIdConfigured = !!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
   const inviteToken = searchParams.get("invite_token")?.trim() || ""
   const isInviteFlow = inviteToken.length > 0
   const invitedEmail = invitePreview?.email ?? ""
-  const invitePrimaryAuthProvider = invitePreview?.preferred_auth_provider ?? "password"
-  const isGooglePrimaryInvitePath = invitePrimaryAuthProvider === "google"
   const googleButtonTheme = resolvedTheme === "dark" ? "filled_black" : "outline"
-  const google = useGoogleSessionChallenge(googleClientIdConfigured &&
-    (!isInviteFlow || (invitePreview !== null && showSecondaryInvitePath)))
+  const google = useGoogleSessionChallenge(googleClientIdConfigured && (!isInviteFlow || invitePreview !== null))
 
   useEffect(() => {
     const updateGoogleButtonWidth = () => {
@@ -170,7 +167,6 @@ function SignInPageContent() {
     if (!isInviteFlow) {
       setInvitePreview(null)
       setIsInvitePreviewLoading(false)
-      setShowSecondaryInvitePath(false)
       return
     }
 
@@ -178,7 +174,6 @@ function SignInPageContent() {
     setIsInvitePreviewLoading(true)
     setInviteError(null)
     setError(null)
-    setShowSecondaryInvitePath(false)
 
     void apiClient.getInvitePreview(inviteToken)
       .then((preview) => {
@@ -225,7 +220,8 @@ function SignInPageContent() {
     // Signed in now. The rest (setup status, sign-in methods) only fills in details,
     // so a failure here must not report the sign-in as failed.
     await refreshProfile().catch(() => {})
-    router.push(safeReturnTo(searchParams.get("returnTo")) ?? "/")
+    // A new account from an invite goes straight on to setting up its Vault.
+    router.push(isInviteFlow ? "/onboarding" : safeReturnTo(searchParams.get("returnTo")) ?? "/")
   }
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
@@ -338,98 +334,6 @@ function SignInPageContent() {
     }
   }
 
-  const renderInviteGoogleSection = (ctaLabel: string) => (
-    <div className="space-y-3">
-      {googleClientIdConfigured && displayName.trim() !== "" ? (
-        <div className="flex justify-center">
-          <GoogleLogin
-            key={google.challenge?.challenge_id ?? "google-session"}
-            nonce={google.challenge?.nonce}
-            {...{ essential_claims: "auth_time" }}
-            onSuccess={(credentialResponse) => void handleGoogleSignIn(credentialResponse)}
-            onError={() => {
-              setInviteError("generic")
-              setError("Google sign-in was canceled or failed.")
-            }}
-            theme={googleButtonTheme}
-            text="signup_with"
-            shape="pill"
-            size="large"
-            width={googleButtonWidth}
-            containerProps={{
-              className: GOOGLE_BUTTON_CONTAINER_CLASS,
-            }}
-          />
-        </div>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-12 w-full rounded-2xl text-base"
-          onClick={() => {
-            if (!googleClientIdConfigured) {
-              setInviteError("generic")
-              setError("Set NEXT_PUBLIC_GOOGLE_CLIENT_ID to enable Google sign-in.")
-              return
-            }
-            setError("Enter your name before continuing with Google.")
-          }}
-          disabled={isLoading}
-        >
-          {ctaLabel}
-        </Button>
-      )}
-
-      <p className="px-1 text-center text-xs leading-5 text-muted-foreground">
-        Use the same Google email address that received the invitation.
-      </p>
-    </div>
-  )
-
-  const renderInvitePasswordSection = () => (
-    <form onSubmit={handleInvitePasswordAccept} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="invite-email">Email</Label>
-        <div className="relative">
-          <LockKeyhole className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id="invite-email"
-            type="email"
-            value={invitedEmail}
-            readOnly
-            aria-readonly="true"
-            className="h-12 rounded-xl border-border/70 bg-muted/30 pr-3 pl-9 text-base text-muted-foreground"
-          />
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="invite-password">Create password</Label>
-        <Input
-          id="invite-password"
-          type="password"
-          placeholder="Create a strong password"
-          value={invitePassword}
-          onChange={(e) => setInvitePassword(e.target.value)}
-          className="h-12 rounded-xl border-border/70 bg-background text-base"
-          autoComplete="new-password"
-          disabled={isLoading}
-          required
-        />
-      </div>
-
-      <div className="sticky bottom-0 -mx-4 border-t border-border/70 bg-card/95 px-4 pt-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.25rem)] backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-0 sm:backdrop-blur-none">
-        <Button
-          type="submit"
-          className="h-12 w-full rounded-xl text-base"
-          disabled={isLoading || displayName.trim() === "" || invitePassword.length === 0}
-        >
-          {isLoading ? "Creating account..." : "Set password"}
-        </Button>
-      </div>
-    </form>
-  )
-
   if (isInviteFlow) {
     if (isInvitePreviewLoading) {
       return (
@@ -473,107 +377,132 @@ function SignInPageContent() {
       )
     }
 
-    const secondaryToggleLabel = isGooglePrimaryInvitePath
-      ? (showSecondaryInvitePath ? "Hide Google setup" : "Use Google instead")
-      : (showSecondaryInvitePath ? "Hide Google setup" : "Use Google instead")
-
-    const secondaryToggleDescription = isGooglePrimaryInvitePath
-      ? "You can create a password for this invited email, or use Google with the same address."
-      : "If this invited email is tied to Google, you can still use Google sign-in instead."
+    const firstName = invitePreview.invitee_name.trim().split(/\s+/)[0] ?? ""
+    const canCreate = displayName.trim() !== "" && invitePassword.length > 0
 
     return (
       <AuthScreenShell>
-        <AuthCard>
-          <AuthBrand />
-
-          <div className="space-y-2 text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary">Account setup</p>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[2rem]">
-              You&apos;ve been invited
-            </h1>
-            <p className="text-sm leading-6 text-muted-foreground sm:text-[15px]">
-              {isGooglePrimaryInvitePath
-                ? "Create a password for this invited email, or continue with the same Gmail address if you prefer Google sign-in."
-                : "This invited account is set up for password creation first. Create a password for the invited email to finish your Budget account setup."}
-            </p>
+        <div className="flex flex-col gap-6 pt-6" data-testid="invite-welcome">
+          <div className="flex flex-col items-center gap-4 text-center">
+            <Image src="/brand-icon.png" alt="Budget" width={64} height={64} priority className="size-16 rounded-[18px] object-cover shadow-sm" />
+            <h1 className="text-[28px] font-bold leading-[34px] tracking-tight">{firstName ? `Welcome, ${firstName}` : "Welcome"}</h1>
           </div>
 
-          <div className="rounded-2xl border border-border/70 bg-muted/25 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Invited email</p>
-            <p className="mt-1 break-all text-sm font-medium text-foreground">{invitedEmail}</p>
-          </div>
-
-          {inviteErrorMessage && (
-            <div className="rounded-2xl border border-destructive/20 bg-destructive/8 px-4 py-4 text-sm text-destructive">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                <div className="space-y-1">
-                  <p className="font-medium">{inviteErrorMessage.title}</p>
-                  <p className="leading-6">{inviteErrorMessage.body}</p>
+          <section aria-label="Create your account" className="flex flex-col gap-3.5 rounded-2xl bg-card p-4 shadow-sm">
+            {inviteErrorMessage && (
+              <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/8 px-3.5 py-3 text-sm text-destructive">
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <div className="space-y-0.5">
+                    <p className="font-medium">{inviteErrorMessage.title}</p>
+                    <p className="leading-5">{inviteErrorMessage.body}</p>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="space-y-2">
-            <Label htmlFor="invite-display-name">Your name</Label>
-            <Input
-              id="invite-display-name"
-              type="text"
-              placeholder="Enter your name"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="h-12 rounded-xl border-border/70 bg-background text-base"
-              autoComplete="name"
-              disabled={isLoading}
-              required
-            />
-          </div>
+            {googleClientIdConfigured && (
+              <>
+                {displayName.trim() !== "" ? (
+                  <GoogleLogin
+                    key={google.challenge?.challenge_id ?? "google-session"}
+                    nonce={google.challenge?.nonce}
+                    {...{ essential_claims: "auth_time" }}
+                    onSuccess={(credentialResponse) => void handleGoogleSignIn(credentialResponse)}
+                    onError={() => {
+                      setInviteError("generic")
+                      setError("Google sign-up was canceled or failed.")
+                    }}
+                    theme={googleButtonTheme}
+                    text="signup_with"
+                    shape="pill"
+                    size="large"
+                    width={googleButtonWidth}
+                    containerProps={{ className: GOOGLE_BUTTON_CONTAINER_CLASS }}
+                  />
+                ) : (
+                  <Button type="button" variant="outline" className="h-10 w-full rounded-full" onClick={() => setError("Enter your name first.")} disabled={isLoading}>
+                    Sign up with Google
+                  </Button>
+                )}
+                <div className="flex items-center gap-3 text-[13px] text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" />
+                </div>
+              </>
+            )}
 
-          {renderInvitePasswordSection()}
-
-          {googleClientIdConfigured && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <Separator className="flex-1" />
-                <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                  Alternate option
-                </span>
-                <Separator className="flex-1" />
+            <form onSubmit={handleInvitePasswordAccept} className="flex flex-col gap-3.5">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="invite-email" className="text-[13px] font-semibold text-muted-foreground">Email</Label>
+                <div className="relative">
+                  <Input
+                    id="invite-email"
+                    type="email"
+                    value={invitedEmail}
+                    readOnly
+                    aria-readonly="true"
+                    autoComplete="username"
+                    className="h-12 rounded-xl border-border/70 bg-muted pr-10 text-base text-muted-foreground"
+                  />
+                  <LockKeyhole className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                </div>
               </div>
 
-              <div className="rounded-2xl border border-border/70 bg-muted/20 p-4">
-                <p className="text-sm text-muted-foreground">{secondaryToggleDescription}</p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="mt-3 h-11 w-full justify-between rounded-2xl px-4 text-sm"
-                  onClick={() => setShowSecondaryInvitePath((previous) => !previous)}
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="invite-display-name" className="text-[13px] font-semibold text-muted-foreground">Your name</Label>
+                <Input
+                  id="invite-display-name"
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="h-12 rounded-xl border-border/70 bg-card text-base"
+                  autoComplete="name"
                   disabled={isLoading}
-                >
-                  <span>{secondaryToggleLabel}</span>
-                  <ArrowRight className={`size-4 transition-transform ${showSecondaryInvitePath ? "rotate-90" : ""}`} />
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {showSecondaryInvitePath && (
-            <>
-              <div className="flex items-center gap-3">
-                <Separator className="flex-1" />
-                <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                  Google sign-in
-                </span>
-                <Separator className="flex-1" />
+                  required
+                />
               </div>
 
-              {renderInviteGoogleSection("Continue with Google")}
-            </>
-          )}
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="invite-password" className="text-[13px] font-semibold text-muted-foreground">Create a password</Label>
+                <div className="relative">
+                  <Input
+                    id="invite-password"
+                    type={showInvitePassword ? "text" : "password"}
+                    value={invitePassword}
+                    onChange={(e) => setInvitePassword(e.target.value)}
+                    className="h-12 rounded-xl border-border/70 bg-card pr-12 text-base"
+                    autoComplete="new-password"
+                    aria-describedby="invite-password-hint"
+                    disabled={isLoading}
+                    required
+                  />
+                  <button
+                    type="button"
+                    aria-label={showInvitePassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowInvitePassword((value) => !value)}
+                    className="absolute top-1/2 right-1 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    {showInvitePassword ? <EyeOff className="size-5" aria-hidden="true" /> : <Eye className="size-5" aria-hidden="true" />}
+                  </button>
+                </div>
+                <p id="invite-password-hint" className="text-xs text-muted-foreground">This is how you sign in. Your password manager can save it.</p>
+              </div>
 
-          <div className="sticky bottom-0 -mx-4 border-t border-transparent bg-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+0.25rem)] sm:hidden" />
-        </AuthCard>
+              <Button type="submit" className="h-[52px] w-full rounded-full text-base font-semibold" disabled={isLoading || !canCreate}>
+                {isLoading ? "Creating account…" : "Create account"}
+              </Button>
+            </form>
+
+            {error && !inviteErrorMessage && (
+              <p role="alert" className="text-sm text-destructive">{error}</p>
+            )}
+          </section>
+
+          <p className="flex items-start gap-2.5 text-[13px] leading-[18px] text-muted-foreground">
+            <LockKeyhole className="mt-px size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span>Your amounts, notes and tags are encrypted on your device. We can’t see them.</span>
+          </p>
+        </div>
       </AuthScreenShell>
     )
   }
