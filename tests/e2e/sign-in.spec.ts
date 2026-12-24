@@ -67,3 +67,52 @@ test("a sign-in that worked is not reported as failed when a follow-up request d
   await expect(page).toHaveURL(/\/onboarding$/)
   expect(await page.evaluate(() => (window as unknown as { sawSignInError?: boolean }).sawSignInError ?? false)).toBe(false)
 })
+
+/** A signed-out backend that answers the two password-reset calls and records what they were sent. */
+async function mockPasswordReset(page: Page, reply: { request?: { status: number; json: unknown }; confirm?: { status: number; json: unknown } }) {
+  const sent: Record<string, unknown> = {}
+  await page.route("**/api/pending-capabilities", (route) => route.fulfill({ json: { capture: false, recovery: false } }))
+  await page.route("**/api/v1/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname
+    if (pathname === "/api/v1/auth/password-reset/request" && reply.request) { sent.request = route.request().postDataJSON(); return route.fulfill(reply.request) }
+    if (pathname === "/api/v1/auth/password-reset/confirm" && reply.confirm) { sent.confirm = route.request().postDataJSON(); return route.fulfill(reply.confirm) }
+    return route.fulfill({ status: 401, json: { error: { code: "UNAUTHENTICATED", message: "Not signed in" } } })
+  })
+  return sent
+}
+
+test("Password reset: asking for a link shows the answer, or the error, under the form", async ({ page }) => {
+  const sent = await mockPasswordReset(page, { request: { status: 200, json: { message: "If that email can sign in with a password, a link is on its way." } } })
+  await page.goto("/password-reset")
+  await expect(page.getByRole("heading", { name: "Reset Password" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in")
+  const send = page.getByRole("button", { name: "Send Reset Link" })
+  await expect(send).toBeDisabled()
+  await page.getByLabel("Email").fill("tester@example.test")
+  await send.click()
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("If that email can sign in with a password, a link is on its way.")
+  expect(sent.request).toEqual({ email: "tester@example.test" })
+
+  await page.unrouteAll({ behavior: "wait" })
+  await mockPasswordReset(page, { request: { status: 429, json: { error: { code: "RATE_LIMITED", message: "Too many requests. Try again later." } } } })
+  await send.click()
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Too many requests. Try again later.")
+  await expect(page.getByRole("main").getByRole("status")).toHaveCount(0)
+})
+
+test("Password reset: a new password has to match and be long enough, then the link's token sets it", async ({ page }) => {
+  const sent = await mockPasswordReset(page, { confirm: { status: 200, json: { message: "Your password was reset." } } })
+  await page.goto("/password-reset/reset-token-1")
+  await expect(page.getByRole("heading", { name: "Choose New Password" })).toBeVisible()
+  await page.getByLabel("New password").fill("correct horse battery")
+  await page.getByLabel("Confirm password").fill("correct horse battery!")
+  await page.getByRole("button", { name: "Reset Password" }).click()
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Passwords do not match")
+  expect(sent.confirm).toBeUndefined()
+
+  await page.getByLabel("Confirm password").fill("correct horse battery")
+  await page.getByRole("button", { name: "Reset Password" }).click()
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Your password was reset.")
+  expect(sent.confirm).toEqual({ reset_token: "reset-token-1", password: "correct horse battery" })
+  await expect(page).toHaveURL(/\/sign-in/)
+})

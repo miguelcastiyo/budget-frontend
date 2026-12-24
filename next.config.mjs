@@ -23,6 +23,8 @@ const nextConfig = {
       { source: "/funds/savings-plan", destination: "/funds", permanent: false },
       // Recurring moved out of Settings; the query string (?start=1 and a prefilled bill) carries over.
       { source: "/settings/recurring", destination: "/recurring?from=settings", permanent: false },
+      // API keys were removed; old links land on Settings.
+      { source: "/settings/api-keys", destination: "/settings", permanent: false },
     ]
   },
   async headers() {

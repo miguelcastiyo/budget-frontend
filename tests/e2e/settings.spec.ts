@@ -12,6 +12,12 @@ async function start(page: Page) {
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible()
 }
 
+test("Settings: the retired API keys page forwards to Settings", async ({ request }) => {
+  const retired = await request.get("/settings/api-keys", { maxRedirects: 0 })
+  expect(retired.status()).toBe(307)
+  expect(retired.headers().location).toBe("/settings")
+})
+
 test("Settings: rows keep their links and show values from the unlocked Vault", async ({ page }) => {
   await start(page)
 
