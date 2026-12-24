@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { SegmentedControl } from "@/components/ui/segmented-control"
-import { VaultFlowDialog } from "@/components/privacy/vault-recovery-panel"
+import { VaultFlowDialog, type VaultFlow } from "@/components/privacy/vault-recovery-panel"
 import { ApiError, apiClient } from "@/lib/api/client"
 import type { AccentPreference, ThemePreference, UpdateUserPreferencesRequest, UserRole } from "@/lib/api/types"
 import { DEFAULT_ACCENT, isAccent } from "@/lib/theme/accents"
@@ -33,7 +33,7 @@ const ROLE_LABELS: Record<UserRole, string> = { owner: "Owner", admin: "Admin", 
 
 function VaultLockedBanner() {
   const authority = useFinancialAuthority()
-  const [passphraseOpen, setPassphraseOpen] = useState(false)
+  const [flow, setFlow] = useState<VaultFlow | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const quickAvailable = authority.quickUnlockCapability === "supported" && authority.quickUnlockStatus === "enrolled"
@@ -53,7 +53,7 @@ function VaultLockedBanner() {
 
   const unlock = async () => {
     if (!quickAvailable) {
-      setPassphraseOpen(true)
+      setFlow("unlock")
       return
     }
     setBusy(true)
@@ -61,7 +61,7 @@ function VaultLockedBanner() {
     try {
       await authority.unlockWithQuickUnlock()
     } catch (error) {
-      if (isQuickUnlockCancellation(error)) setPassphraseOpen(true)
+      if (isQuickUnlockCancellation(error)) setFlow("unlock")
       else setMessage(quickUnlockErrorMessage(error))
     } finally {
       setBusy(false)
@@ -81,7 +81,7 @@ function VaultLockedBanner() {
         </Button>
       </div>
       {message && <p role="status" className="mt-2 text-sm text-destructive">{message}</p>}
-      <VaultFlowDialog flow={passphraseOpen ? "unlock" : null} onOpenChange={setPassphraseOpen} onComplete={() => setPassphraseOpen(false)} />
+      <VaultFlowDialog flow={flow} onOpenChange={(open) => { if (!open) setFlow(null) }} onComplete={() => setFlow(null)} onFlowChange={setFlow} />
     </section>
   )
 }

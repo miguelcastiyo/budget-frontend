@@ -100,11 +100,11 @@ The pages under Settings (and Funds and Recurring, which Settings also opens) sh
 
 - **Main action at the top right.** `HeaderAction` (`components/layout/subpage-header.tsx`), passed as `SubpageHeader`'s `action`: a small pill with an icon and a word: "+ New" (Tags, Cards, Contexts, Funds, Recurring), "+ Invite" (People), "Edit" (Budget). Its accessible name can say more ("New tag", "Invite someone"). Empty states may still carry their own big button.
 - **Trays end with one full-width pill** pinned at the bottom (`h-12 w-full rounded-full`, in `ResponsiveDialog`'s `footer`). There is no Cancel beside it: the × and a swipe close the tray. A tray that edits something already there may pair a Remove with Save; the Import wizard pairs Back with the next step.
-- **The Vault tray** (`VaultFlowDialog` in `components/privacy/vault-recovery-panel.tsx`) handles unlock, recovery, change passphrase and replace recovery code with the same pinned button (the form's submit sits in the footer through `form=`).
+- **The Vault tray** (`VaultFlowDialog` in `components/privacy/vault-recovery-panel.tsx`) handles unlock, recovery, change passphrase and make a new recovery kit with the same pinned button (the form's submit sits in the footer through `form=`). When a step swaps a plain button for the form's submit button in the same spot (Continue, then Restore Vault), give each its own `key`: otherwise the click that swaps them also submits the form.
 - **Pick-one choices** use `SegmentedControl` (`components/ui/segmented-control.tsx`): Appearance, an export's range, how long an invite link works, and the Import questions. Pressed buttons in a named group; the one that's on is the raised white segment.
 - **Empty lists** use `EmptyCard` (`app/settings/_components/settings-row.tsx`): "No tags yet" and one line on how to add one.
 - **Footnotes** under a page are left-aligned, small and muted.
-- **Words** are in sentence case ("Save changes", "Display name", "recovery code"), and waiting labels end in a real ellipsis ("Saving…").
+- **Words** are in sentence case ("Save changes", "Display name", "recovery kit"), and waiting labels end in a real ellipsis ("Saving…").
 
 `npm run test:settings-consistency` checks all of this, including a sentence-case scan of the Settings and privacy screens with an allowlist of names.
 

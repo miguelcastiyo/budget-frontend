@@ -494,3 +494,8 @@
 @media (prefers-reduced-motion: reduce) {
   .review-swipe-card { transition: none !important; }
 }
+
+/* While a recovery kit is on the page, it prints alone (components/privacy/recovery-kit-panel.tsx). */
+@media print {
+  body:has(> .recovery-kit-print) > *:not(.recovery-kit-print) { display: none !important; }
+}

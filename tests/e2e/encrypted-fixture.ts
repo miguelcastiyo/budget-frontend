@@ -102,6 +102,10 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
       metadata = { ...metadata, passphrase: req.postDataJSON().passphrase_wrap }
       return route.fulfill({ json: metadata })
     }
+    if (pathname === "/api/v1/me/vault/recovery" && req.method() === "PUT" && metadata) {
+      metadata = { ...metadata, recovery: req.postDataJSON().recovery_wrap }
+      return route.fulfill({ json: metadata })
+    }
     if (pathname === "/api/v1/me/vault" && metadata) return route.fulfill({ json: metadata })
     if (pathname === "/api/v1/me/encrypted-records/sync") return route.fulfill({ json: { changes: records, next_cursor: String(sequence), has_more: false } })
     if (pathname === "/api/v1/me/encrypted-records" && req.method() === "POST") {

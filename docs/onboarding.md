@@ -34,7 +34,8 @@ An account in `vault_setup_required` is sent to `/onboarding`:
 1. **Only you can see your budget** (intro). What you see next to what the server stores, then three points: the server can't see the numbers, there's no bank connection, and it's easy to open. The third names this device's Quick Unlock ("After setup, Face ID unlocks it in a glance"), or says one passphrase opens it where Quick Unlock isn't available. **Get started**.
 2. **Save your recovery kit** (1 of 3). Opening this screen creates the Vault on the device with a random placeholder passphrase that nobody sees (`createVault`). Nothing is sent yet. The kit card shows the email, today's date and the recovery key in 13 groups of 4.
    - **Download kit** saves `Budget recovery kit.pdf` (`lib/privacy/recovery-kit.ts`, a one-page PDF built by hand, with no library). On a phone or tablet it opens the share sheet (`navigator.share`) so the file can go to Files, Drive and so on; elsewhere it downloads.
-   - **Print** prints a plain kit page (shown only in print).
+   - **Print** prints the kit alone on a plain page. The page is rendered at the end of `<body>` with the class `recovery-kit-print`, and a print rule in `app/globals.css` hides everything else while it's there.
+   - The card, the three buttons, the saved line and the print page are shared with **Make a new kit** in Privacy & Vault (`components/privacy/recovery-kit-panel.tsx`).
    - **Copy key** copies the key.
    - Any of the three shows a "Kit saved" / "Kit sent to print" / "Key copied" line with **Save again** (which repeats that action), and **Continue** replaces the three buttons. Back returns to the intro and throws the Vault away, so the next visit shows a new key.
    - **Continue** stores the Vault (`POST /me/vault`), then opens it with the keys already in memory (`adoptCreatedVault`). The kit only works from this point.
@@ -65,7 +66,7 @@ A done step stays in the list, ticked and struck through. The others open the bu
 
 It shows only to a new account by its own records: one whose first budget starts this month or last month, or that has no budget yet. Someone who has budgeted here for a while never sees it. It's hidden once all four are done, and for good by ×, which sets `onboarding_dismissed` (`PATCH /me/onboarding-state`) and the `budget-first-month-progress-dismissed` flag on this device. That flag was set by the first-run card Overview used to show, so people who dismissed that one don't see this one.
 
-Choosing Quick Unlock leaves the placeholder passphrase in place. On another device, or if Quick Unlock stops working, the recovery kit opens the Vault and sets a passphrase (the recovery flow).
+Choosing Quick Unlock leaves the placeholder passphrase in place. On another device, or if Quick Unlock stops working, the recovery kit opens the Vault and sets a passphrase: on the lock screen, **Use Vault passphrase**, then **Forgot passphrase? Use your recovery kit**, as the kit itself says. In Privacy & Vault, Change passphrase and Make a new kit confirm with Quick Unlock, so the placeholder never has to be known.
 
 ## Leaving partway
 

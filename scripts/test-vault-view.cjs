@@ -57,7 +57,7 @@ assert.equal(view.removeAction(retainedPending).label, "Remove")
 assert.deepEqual(view.removeView(chrome, now), {
   title: "Remove this device?",
   subtitle: "Last used Dec 12",
-  lines: ["It's signed out and its Vault locks.", "Quick Unlock on it stops working.", "Your Vault, passphrase and recovery code don't change."],
+  lines: ["It's signed out and its Vault locks.", "Quick Unlock on it stops working.", "Your Vault, passphrase and recovery kit don't change."],
   button: "Remove Chrome on desktop",
 })
 assert.equal(view.removeView(mac, now).lines[1], "It will need the passphrase to unlock again.")

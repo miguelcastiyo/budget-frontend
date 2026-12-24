@@ -26,7 +26,7 @@ export function createVaultApi(core: ApiClientCore) {
     getQuickUnlockAssertionOptions: () => core.request<QuickUnlockAssertionOptionsJson>("/me/vault/quick-unlock/assertion/options", { method: "POST", body: "{}" }),
     getQuickUnlockStatus: () => core.request<{ status: "enrolled" | "not_enrolled"; quick_unlock_id: string | null; profile_version: 1 }>("/me/vault/quick-unlock"),
     completeQuickUnlockAssertion: (payload: Record<string, unknown>) => core.request<{ wrapped_vault_key: string }>("/me/vault/quick-unlock/assertion/complete", { method: "POST", body: JSON.stringify(payload) }),
-    revokeQuickUnlock: (quickUnlockId: string) => core.request<void>(`/me/vault/quick-unlock/${encodeURIComponent(quickUnlockId)}`, { method: "DELETE" }),
+    disableQuickUnlock: () => core.request<void>("/me/vault/quick-unlock", { method: "DELETE" }),
     createUnlockGrace: () => core.request<UnlockGraceGrant>("/me/vault/unlock-grace", { method: "POST", body: "{}", ...quiet }),
     redeemUnlockGrace: (graceId: string) => core.request<UnlockGraceGrant>(`/me/vault/unlock-grace/${encodeURIComponent(graceId)}/redeem`, { method: "POST", body: "{}", ...quiet }),
     sendUnlockGraceActivity: (graceId: string) => core.request<void>(`/me/vault/unlock-grace/${encodeURIComponent(graceId)}/activity`, { method: "POST", body: "{}", ...quiet }),

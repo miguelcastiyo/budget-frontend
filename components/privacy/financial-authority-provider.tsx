@@ -5,7 +5,7 @@ import { useAuth } from "@/components/auth/auth-provider"
 import { ApiError, apiClient } from "@/lib/api/client"
 import { EncryptedFinancialAuthority } from "@/lib/privacy/encrypted-authority"
 import { VaultManager } from "@/lib/privacy/vault-manager"
-import { createPassphraseWrapper, createRecoveryWrapper, generateRecoverySecret, type CreatedVault, type VaultInitializationPayload } from "@/lib/privacy/vault-crypto"
+import { createPassphraseWrapper, createRecoveryWrapper, type CreatedVault, type VaultInitializationPayload } from "@/lib/privacy/vault-crypto"
 import type { TransactionFilters, TransactionMark, Card, Context, CreateTransactionRequest, CreateFundEntryRequest, CreateFundRequest, DataRunItem, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Tag, Transaction, TransactionSuggestion, TransactionSuggestionsResponse, Category, UpdateFundEntryRequest, UpdateFundRequest, UpdateTransactionRequest, MonthCloseoutResponse, CloseMonthRequest, UpdateMonthCloseoutRequest, ReplaceSavingsPlanRequest, InsightsMetricsResponse, InsightsTagDetailResponse, CommitmentsResponse, BudgetSettingsResolvedResponse, BudgetSettingsVersionsResponse, MonthOverviewResponse, RecurringExpensesResponse, SavingsPlanResponse } from "@/lib/domain/financial/app-types"
 import { encryptedCommitments, encryptedInsights, encryptedInsightsTag, encryptedMonthOverview, encryptedRecurring } from "@/lib/privacy/encrypted-authority/derived"
 import { requireEncryptedAuthority, type EncryptedOperationDependencies } from "@/lib/privacy/encrypted-authority/authority-adapters"
@@ -45,8 +45,10 @@ interface FinancialAuthorityContextValue {
   /** Opens a Vault this browser just created and the server just stored, without asking for the passphrase again. */
   adoptCreatedVault: (created: CreatedVault, vaultId: string) => Promise<void>
   unlockWithRecovery: (recoverySecret: string, newPassphrase: string) => Promise<void>
-  changePassphrase: (newPassphrase: string) => Promise<void>
-  rotateRecoverySecret: () => Promise<string>
+  /** With `confirmWithQuickUnlock`, asks for Quick Unlock first instead of relying on an earlier passphrase unlock. */
+  changePassphrase: (newPassphrase: string, options?: { confirmWithQuickUnlock?: boolean }) => Promise<void>
+  /** Makes `recoverySecret` the Vault's recovery key; the old one stops working. */
+  replaceRecoverySecret: (recoverySecret: string) => Promise<void>
   /** Locks now. Ends unlock grace on this device and, unless `endServerGrace` is false, on the server. */
   lock: (options?: { endServerGrace?: boolean }) => void
   quickUnlockCapability: "supported" | "unsupported"
@@ -337,19 +339,29 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
   }, [authority, quickUnlockSupported, vaultManager])
 
   const revokeQuickUnlock = useCallback(async () => {
-    const status = await apiClient.getQuickUnlockStatus()
-    if (status.status === "enrolled" && status.quick_unlock_id) await apiClient.revokeQuickUnlock(status.quick_unlock_id)
+    await apiClient.disableQuickUnlock()
     setQuickUnlockStatus("not_enrolled")
   }, [])
 
-  const changePassphrase = useCallback(async (newPassphrase: string) => {
-    const wrappingKey = vaultManager.getQuickUnlockWrapKey()
+  /**
+   * The copyable Vault key that a wrapper change needs. A passphrase unlock keeps one in memory;
+   * after Quick Unlock there is none, so ask for Face ID (or the platform's equivalent) again
+   * and use the copy for this change only.
+   */
+  const wrappingKeyForChange = useCallback(async (askQuickUnlock = false) => {
     if (!authority || !vaultManager.getRuntimeKey()) throw new Error("ENCRYPTED_AUTHORITY_LOCKED")
-    if (!wrappingKey) throw new Error("VAULT_PASSPHRASE_UNLOCK_REQUIRED")
+    const inMemory = vaultManager.getQuickUnlockWrapKey()
+    if (inMemory && !askQuickUnlock) return inMemory
+    if (quickUnlockSupported && quickUnlockStatus === "enrolled") return (await unlockWithQuickUnlockKeys(apiClient)).extractableKey
+    throw new Error("VAULT_PASSPHRASE_UNLOCK_REQUIRED")
+  }, [authority, quickUnlockStatus, quickUnlockSupported, vaultManager])
+
+  const changePassphrase = useCallback(async (newPassphrase: string, options?: { confirmWithQuickUnlock?: boolean }) => {
+    const wrappingKey = await wrappingKeyForChange(options?.confirmWithQuickUnlock)
     await apiClient.replacePassphraseWrapper(await createPassphraseWrapper(wrappingKey, newPassphrase))
     // The server ends the grace when the passphrase wrapper changes.
     endLocalGrace()
-  }, [authority, endLocalGrace, vaultManager])
+  }, [endLocalGrace, wrappingKeyForChange])
 
   const unlockWithRecovery = useCallback(async (recoverySecret: string, newPassphrase: string) => {
     const status = await apiClient.getPrivacyStatus()
@@ -364,16 +376,12 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     startUnlockGrace(wrappingKey, metadata.vault_id)
   }, [bootstrapAuthority, startUnlockGrace, vaultManager])
 
-  const rotateRecoverySecret = useCallback(async () => {
-    if (!authority || !vaultManager.getRuntimeKey()) throw new Error("ENCRYPTED_AUTHORITY_LOCKED")
-    const wrappingKey = vaultManager.getQuickUnlockWrapKey()
-    if (!wrappingKey) throw new Error("VAULT_PASSPHRASE_UNLOCK_REQUIRED")
-    const secret = generateRecoverySecret()
-    await apiClient.replaceRecoveryWrapper(await createRecoveryWrapper(wrappingKey, secret))
+  const replaceRecoverySecret = useCallback(async (recoverySecret: string) => {
+    const wrappingKey = await wrappingKeyForChange()
+    await apiClient.replaceRecoveryWrapper(await createRecoveryWrapper(wrappingKey, recoverySecret))
     // The server ends the grace when the recovery wrapper changes.
     endLocalGrace()
-    return secret
-  }, [authority, endLocalGrace, vaultManager])
+  }, [endLocalGrace, wrappingKeyForChange])
 
   const operationDeps = useMemo<EncryptedOperationDependencies | null>(() => authority ? { authority, isAuthenticated } : null, [authority, isAuthenticated])
   const runEncrypted = useCallback(<T,>(operation: (deps: EncryptedOperationDependencies) => T): T => operationDeps ? operation(operationDeps) : unavailableFinancialOperation(), [operationDeps])
@@ -502,7 +510,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     adoptCreatedVault,
     unlockWithRecovery,
     changePassphrase,
-    rotateRecoverySecret,
+    replaceRecoverySecret,
     lock,
     quickUnlockCapability: quickUnlockSupported ? "supported" : "unsupported",
     unlockGraceMinutes: graceId && authority && graceIdleSeconds ? Math.max(1, Math.round(graceIdleSeconds / 60)) : null,
@@ -526,7 +534,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     resumeRecurringExpense: (id) => recurring ? recurring.resume(id) : unavailableFinancialOperation(),
     replaceSavingsPlan: (month, request) => runEncrypted((deps) => replaceEncryptedSavingsPlan(deps, month, request)),
     ...closeoutOperations,
-  }), [adoptCreatedVault, authority, financialState, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, graceId, graceIdleSeconds, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, rotateRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
+  }), [adoptCreatedVault, authority, financialState, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, graceId, graceIdleSeconds, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, replaceRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
 
   // Keep the grace alive only while the page is visible. iOS suspends timers in
   // the background, which is what makes the server idle timeout measure time away.

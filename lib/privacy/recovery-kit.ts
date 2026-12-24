@@ -20,7 +20,7 @@ export const RECOVERY_KIT_TEXT = {
   title: "Budget recovery kit",
   keyLabel: "Recovery key",
   use: "You only need this to open your budget on a new device, or if you can't unlock it the usual way.",
-  how: "To use it, choose Use Vault passphrase on the lock screen, then Forgot passphrase? Use your recovery code.",
+  how: "To use it, choose Use Vault passphrase on the lock screen, then Forgot passphrase? Use your recovery kit.",
   keep: "Keep this private. You can make a new kit anytime in Settings > Privacy & Vault; the old one then stops working.",
 } as const
 

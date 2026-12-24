@@ -25,8 +25,8 @@ type QuickUnlockAction = "enroll" | "revoke"
 
 const PRIVACY_POINTS: Array<[string, string]> = [
   ["Encrypted here.", "Amounts, notes and tags are locked on this device before they're saved."],
-  ["Only you hold the keys.", "Your passphrase and recovery code aren't stored in a way anyone can use."],
-  ["Lose both, lose the data.", "With neither the passphrase nor the recovery code, nobody can get it back, us included."],
+  ["Only you hold the keys.", "Your passphrase and recovery kit aren't stored in a way anyone can use."],
+  ["Lose both, lose the data.", "With neither the passphrase nor the recovery kit, nobody can get it back, us included."],
 ]
 
 function PageHeader() {
@@ -160,7 +160,7 @@ export default function VaultSettingsPage() {
             />
           </div>
           <ActionRow icon={<KeyRound />} label="Passphrase" description="Works on any device" action="Change" onClick={() => setFlow("change-passphrase")} />
-          <ActionRow icon={<LifeBuoy />} label="Recovery code" description="If you forget the passphrase" action="Replace" onClick={() => setFlow("replace-recovery")} />
+          <ActionRow icon={<LifeBuoy />} label="Recovery kit" description="If you forget the passphrase" action="Make a new kit" onClick={() => setFlow("new-kit")} />
         </SettingsGroup>
         {quickUnlockMessage && <p role="status" className="-mt-3 px-1 text-sm text-destructive">{quickUnlockMessage}</p>}
 
@@ -194,7 +194,7 @@ export default function VaultSettingsPage() {
         open={confirmingOff}
         onOpenChange={(open) => { if (!open && !quickUnlockBusy) setConfirmingOff(false) }}
         title="Turn off Quick Unlock?"
-        description="You'll need your Vault passphrase the next time this device unlocks your Vault. Your Vault and recovery code don't change."
+        description="You'll need your Vault passphrase the next time this device unlocks your Vault. Your Vault and recovery kit don't change."
         confirmLabel={quickUnlockBusy ? "Turning off…" : "Turn off"}
         confirmVariant="destructive"
         confirmDisabled={quickUnlockBusy}

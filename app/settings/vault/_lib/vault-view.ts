@@ -113,7 +113,7 @@ export function removeView(device: DeviceSession, now: Date): RemoveView {
       lines: [
         "Signs you out here, and your Vault locks.",
         quickUnlock,
-        "Your Vault, passphrase and recovery code don't change.",
+        "Your Vault, passphrase and recovery kit don't change.",
       ],
       button: "Sign out of this device",
     }
@@ -128,7 +128,7 @@ export function removeView(device: DeviceSession, now: Date): RemoveView {
     lines: [
       device.status === "active" ? "It's signed out and its Vault locks." : "It stays signed out.",
       quickUnlock,
-      "Your Vault, passphrase and recovery code don't change.",
+      "Your Vault, passphrase and recovery kit don't change.",
     ],
     button: `Remove ${name}`,
   }
