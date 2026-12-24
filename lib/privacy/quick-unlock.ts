@@ -168,7 +168,14 @@ export async function unlockWithQuickUnlockKeys(api: QuickUnlockApi, runtimeVaul
   const credential = await navigator.credentials.get(quickUnlockAssertionCredentialOptions(options))
   if (!(credential instanceof PublicKeyCredential)) throw new Error("QUICK_UNLOCK_ASSERTION_FAILED")
   const prfOutput = extractPrfResult(credential)
-  if (!prfOutput) throw new Error("QUICK_UNLOCK_PRF_UNAVAILABLE")
+  if (!prfOutput) {
+    // Face ID or Touch ID worked, but no PRF output came back. This browser already returned one when
+    // Quick Unlock was turned on, so switching browsers won't help: the cause is usually the
+    // server's PRF inputs not matching this passkey. The passphrase still opens the Vault.
+    const error = new Error("QUICK_UNLOCK_PRF_MISSING")
+    error.name = "QUICK_UNLOCK_PRF_MISSING"
+    throw error
+  }
   const assertionPayload: Record<string, unknown> = { challenge_id: options.challenge_id, credential: serializeAssertionCredential(credential) }
   if (runtimeVaultKey) assertionPayload.wrapped_vault_key = await wrapVaultKeyForQuickUnlock(runtimeVaultKey, prfOutput)
   const result = await api.completeQuickUnlockAssertion(assertionPayload)

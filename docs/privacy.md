@@ -168,6 +168,16 @@ device's name for it ("Unlock with Face ID", "No Face ID prompt?"), or plain
 stored in the Chrome profile, Google Password Manager, or iCloud Keychain; if
 Chrome later cannot reach it, re-enabling Quick Unlock creates a new one.
 
+Quick Unlock needs the passkey's PRF output. If it is missing when turning
+Quick Unlock on (`QUICK_UNLOCK_PRF_UNAVAILABLE`), the browser likely lacks PRF
+support, and the message suggests Safari or the installed app. If it is missing
+at unlock (`QUICK_UNLOCK_PRF_MISSING`), this browser already returned one at
+setup, so the cause is elsewhere, usually server PRF inputs that don't match
+the passkey. The message then says Quick Unlock confirmed it's you but couldn't
+open the Vault, and points to the passphrase, not to another browser.
+`scripts/test-quick-unlock-errors.cjs` (`npm run test:quick-unlock-errors`, part
+of `npm test`) covers both paths.
+
 The frontend must not log authentication material, complete API payloads,
 transaction descriptions or notes, income, Fund names or balances, Savings
 Plan data, session identifiers, Vault keys, recovery keys, or decrypted

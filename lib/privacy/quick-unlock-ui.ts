@@ -17,6 +17,9 @@ export function quickUnlockErrorMessage(error: unknown): string {
   const code = typeof error === "object" && error !== null && "error" in error && typeof (error as { error?: { code?: unknown } }).error?.code === "string" ? String((error as { error: { code: string } }).error.code) : error instanceof Error ? (error.name && error.name !== "Error" ? error.name : error.message) : ""
   if (code.includes("unsupported_family:") || code.startsWith("ENCRYPTED_RECORD_SCHEMA_UNSUPPORTED")) return "This version of Budget cannot read an encrypted record. Update and reload the app, then unlock again."
   if (code === "QUICK_UNLOCK_UNSUPPORTED") return "Quick Unlock isn't available on this device."
+  // At unlock the passkey answered but gave no key, which a different browser won't fix.
+  if (code === "QUICK_UNLOCK_PRF_MISSING") return "Quick Unlock confirmed it's you but couldn't open your Vault. Use your Vault passphrase for now, and try Quick Unlock again later."
+  // When turning Quick Unlock on, a browser without PRF support is the usual cause.
   if (code === "QUICK_UNLOCK_PRF_UNAVAILABLE" || code === "QUICK_UNLOCK_PRF_INVALID") return "This browser did not return the security capability Quick Unlock needs. Try Safari or the installed Budget app, then use your Vault passphrase if it continues."
   if (code === "QUICK_UNLOCK_REQUIRES_PASSPHRASE_UNLOCK") return "Enter your Vault passphrase or recovery key to turn on Quick Unlock on this device."
   if (code === "VAULT_PASSPHRASE_UNLOCK_REQUIRED") return "Unlock your Vault with your passphrase once before changing its recovery settings."

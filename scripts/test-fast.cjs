@@ -33,6 +33,7 @@ const checks = [
   ["Authority operations", "test:authority-operations"],
   ["Closeouts", "test:closeouts"],
   ["Quick Unlock recent auth", "test:quick-unlock-recent-auth"],
+  ["Quick Unlock errors", "test:quick-unlock-errors"],
   ["Unlock grace", "test:unlock-grace"],
   ["Recovery key", "test:recovery-key"],
   ["Vault key confirmation", "test:vault-key-confirm"],
