@@ -8,25 +8,18 @@
   --background: #F6F2EA;
   --foreground: #1F2327;
   --card: #FFFFFF;
-  --card-foreground: #1F2327;
   --popover: #FFFFFF;
-  --popover-foreground: #1F2327;
   --primary: #687A5D;
   --primary-foreground: #FFFFFF;
   /* Accent text on a pale accent tint, and on the snackbar (bg-foreground: dark in light mode, light in dark mode). */
   --primary-strong: #4F5E46;
   --primary-on-inverse: #C9D8BE;
-  --secondary: #FCFAF6;
-  --secondary-foreground: #1F2327;
   --muted: #FCFAF6;
   --muted-foreground: #6E6D66;
   --accent: #F1EDE4;
-  --accent-foreground: #1F2327;
   --destructive: #A85B4D;
   --destructive-foreground: #FFFFFF;
   --border: #DED8CC;
-  --input: #DED8CC;
-  --ring: #6F8064;
   --success: #6F9772;
   --warning: #B88D4A;
 
@@ -34,26 +27,27 @@
   --wants: #B88A3D;
   --savings: #3A8A85;
 
-  /* The first three chart colours follow the theme's Needs, Wants and Savings. */
-  --chart-1: var(--needs);
-  --chart-2: var(--wants);
-  --chart-3: var(--savings);
-  --chart-4: #8B8175;
-  --chart-5: #A85B4D;
-  
   --radius: 1rem;
-  --sidebar: #F6F2EA;
-  --sidebar-foreground: #1F2327;
-  --sidebar-primary: #687A5D;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #FCFAF6;
-  --sidebar-accent-foreground: #1F2327;
-  --sidebar-border: #DED8CC;
-  --sidebar-ring: #6F8064;
   /* The docked tab bar: its row, without the home-indicator area below it. */
   --mobile-nav-height: 3.25rem;
   --mobile-nav-content-gap: 1.5rem;
   --mobile-nav-hairline: color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+/*
+ * Tokens that always equal another one, declared once. A custom property resolves var() on the element
+ * that declares it, so on <html> these follow whichever theme and light or dark mode is active, and
+ * inside .auth-light they follow its own Sage light values. Theme and mode blocks set only base colours;
+ * `npm run test:accents` fails if one of them sets an alias.
+ */
+:root, .auth-light {
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --input: var(--border);
+  --ring: var(--primary);
 }
 
 .auth-light {
@@ -61,24 +55,17 @@
   --background: #F6F2EA;
   --foreground: #1F2327;
   --card: #FFFFFF;
-  --card-foreground: #1F2327;
   --popover: #FFFFFF;
-  --popover-foreground: #1F2327;
   --primary: #687A5D;
   --primary-foreground: #FFFFFF;
   --primary-strong: #4F5E46;
   --primary-on-inverse: #C9D8BE;
-  --secondary: #FCFAF6;
-  --secondary-foreground: #1F2327;
   --muted: #FCFAF6;
   --muted-foreground: #6E6D66;
   --accent: #F1EDE4;
-  --accent-foreground: #1F2327;
   --destructive: #A85B4D;
   --destructive-foreground: #FFFFFF;
   --border: #DED8CC;
-  --input: #DED8CC;
-  --ring: #6F8064;
   --success: #6F9772;
   --warning: #B88D4A;
 }
@@ -88,55 +75,32 @@
   --background: #0F1113;
   --foreground: #F4F1EA;
   --card: #171A1D;
-  --card-foreground: #F4F1EA;
   --popover: #1E2226;
-  --popover-foreground: #F4F1EA;
   --primary: #7A8C6F;
   --primary-foreground: #0F1113;
   --primary-strong: #7A8C6F;
   --primary-on-inverse: #4F5E46;
-  --secondary: #1E2226;
-  --secondary-foreground: #F4F1EA;
   --muted: #1E2226;
   --muted-foreground: #8A847A;
   --accent: #242923;
-  --accent-foreground: #F4F1EA;
   --destructive: #B56A5D;
   --destructive-foreground: #0F1113;
   --border: #2A3036;
-  --input: #2A3036;
-  --ring: #7A8C6F;
   --success: #6F9772;
   --warning: #C59B57;
 
   --needs: #8E6A8C;
   --wants: #B88A3D;
   --savings: #A8DCCA;
-
-  /* The first three chart colours follow the theme's Needs, Wants and Savings. */
-  --chart-1: var(--needs);
-  --chart-2: var(--wants);
-  --chart-3: var(--savings);
-  --chart-4: #9B9287;
-  --chart-5: #B56A5D;
-
-  --sidebar: #0F1113;
-  --sidebar-foreground: #F4F1EA;
-  --sidebar-primary: #7A8C6F;
-  --sidebar-primary-foreground: #0F1113;
-  --sidebar-accent: #1E2226;
-  --sidebar-accent-foreground: #F4F1EA;
-  --sidebar-border: #2A3036;
-  --sidebar-ring: #7A8C6F;
 }
 
 /*
  * Color themes (lib/theme/accents.ts). Sage, the default, is the plain :root / .dark values above,
- * with no data-accent. Ocean, Plum and Midnight are whole palettes: the page, cards, popovers, borders and
- * text, the primary family, and a Needs, Wants and Savings trio of their own (chart-1 to chart-3
- * follow them). Success, warning, destructive and chart-4/5 never change. `:root.dark[…]` outranks
- * `:root[…]`, so the light values never leak into dark mode. `npm run test:accents` checks every
- * block against lib/theme/accents.ts, with its contrast and how far apart the categories are.
+ * with no data-accent. Ocean, Plum and Midnight are whole palettes: the page, cards, popovers, borders
+ * and text, the primary family, and a Needs, Wants and Savings trio of their own; the aliases above
+ * follow. Success, warning and destructive never change. `:root.dark[…]` outranks `:root[…]`, so the
+ * light values never leak into dark mode. `npm run test:accents` checks every block against
+ * lib/theme/accents.ts, with its contrast and how far apart the categories are.
  */
 
 /* Ocean: cool mist and white, deep sea blue; Needs periwinkle, Wants apricot, Savings sea green. */
@@ -144,66 +108,36 @@
   --background: #EBF1F6;
   --foreground: #16212C;
   --card: #FFFFFF;
-  --card-foreground: #16212C;
   --popover: #FFFFFF;
-  --popover-foreground: #16212C;
   --primary: #2C5F8C;
   --primary-foreground: #FFFFFF;
   --primary-strong: #21486B;
   --primary-on-inverse: #B9D3EA;
-  --secondary: #F5F8FB;
-  --secondary-foreground: #16212C;
   --muted: #F5F8FB;
   --muted-foreground: #56677A;
   --accent: #E2EAF1;
-  --accent-foreground: #16212C;
   --border: #D2DDE7;
-  --input: #D2DDE7;
-  --ring: #2C5F8C;
   --needs: #5A55B0;
   --wants: #C47A2E;
   --savings: #23866A;
-  --sidebar: #EBF1F6;
-  --sidebar-foreground: #16212C;
-  --sidebar-primary: #2C5F8C;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F5F8FB;
-  --sidebar-accent-foreground: #16212C;
-  --sidebar-border: #D2DDE7;
-  --sidebar-ring: #2C5F8C;
 }
 
 :root.dark[data-accent="ocean"] {
   --background: #0A131D;
   --foreground: #E8F0F7;
   --card: #101C29;
-  --card-foreground: #E8F0F7;
   --popover: #162434;
-  --popover-foreground: #E8F0F7;
   --primary: #77A8D8;
   --primary-foreground: #0A131D;
   --primary-strong: #77A8D8;
   --primary-on-inverse: #21486B;
-  --secondary: #162434;
-  --secondary-foreground: #E8F0F7;
   --muted: #162434;
   --muted-foreground: #8597AA;
   --accent: #1A2B3D;
-  --accent-foreground: #E8F0F7;
   --border: #22354A;
-  --input: #22354A;
-  --ring: #77A8D8;
   --needs: #8F86D6;
   --wants: #D99A4E;
   --savings: #4DB894;
-  --sidebar: #0A131D;
-  --sidebar-foreground: #E8F0F7;
-  --sidebar-primary: #77A8D8;
-  --sidebar-primary-foreground: #0A131D;
-  --sidebar-accent: #162434;
-  --sidebar-accent-foreground: #E8F0F7;
-  --sidebar-border: #22354A;
-  --sidebar-ring: #77A8D8;
 }
 
 /* Plum: lilac dusk and white, plum violet; Needs denim, Wants rose, Savings old gold. */
@@ -211,66 +145,36 @@
   --background: #F4EFF4;
   --foreground: #231C29;
   --card: #FFFFFF;
-  --card-foreground: #231C29;
   --popover: #FFFFFF;
-  --popover-foreground: #231C29;
   --primary: #6E4A8A;
   --primary-foreground: #FFFFFF;
   --primary-strong: #55386C;
   --primary-on-inverse: #D9C6E8;
-  --secondary: #FAF7FA;
-  --secondary-foreground: #231C29;
   --muted: #FAF7FA;
   --muted-foreground: #6B6274;
   --accent: #ECE4EE;
-  --accent-foreground: #231C29;
   --border: #E0D6E2;
-  --input: #E0D6E2;
-  --ring: #6E4A8A;
   --needs: #3F7DA8;
   --wants: #C24E7E;
   --savings: #8A7420;
-  --sidebar: #F4EFF4;
-  --sidebar-foreground: #231C29;
-  --sidebar-primary: #6E4A8A;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #FAF7FA;
-  --sidebar-accent-foreground: #231C29;
-  --sidebar-border: #E0D6E2;
-  --sidebar-ring: #6E4A8A;
 }
 
 :root.dark[data-accent="plum"] {
   --background: #130F18;
   --foreground: #F3EDF6;
   --card: #1B1521;
-  --card-foreground: #F3EDF6;
   --popover: #231C2B;
-  --popover-foreground: #F3EDF6;
   --primary: #B794D6;
   --primary-foreground: #130F18;
   --primary-strong: #B794D6;
   --primary-on-inverse: #55386C;
-  --secondary: #231C2B;
-  --secondary-foreground: #F3EDF6;
   --muted: #231C2B;
   --muted-foreground: #978BA3;
   --accent: #2A2133;
-  --accent-foreground: #F3EDF6;
   --border: #342A3F;
-  --input: #342A3F;
-  --ring: #B794D6;
   --needs: #6FA8D8;
   --wants: #E07AA3;
   --savings: #CFAD4A;
-  --sidebar: #130F18;
-  --sidebar-foreground: #F3EDF6;
-  --sidebar-primary: #B794D6;
-  --sidebar-primary-foreground: #130F18;
-  --sidebar-accent: #231C2B;
-  --sidebar-accent-foreground: #F3EDF6;
-  --sidebar-border: #342A3F;
-  --sidebar-ring: #B794D6;
 }
 
 /* Midnight (id `ink`): grouped grey and white, true black in dark mode, black or white buttons; Needs blue, Wants orange, Savings green. */
@@ -278,66 +182,36 @@
   --background: #F2F2F7;
   --foreground: #0A0A0B;
   --card: #FFFFFF;
-  --card-foreground: #0A0A0B;
   --popover: #FFFFFF;
-  --popover-foreground: #0A0A0B;
   --primary: #111113;
   --primary-foreground: #FFFFFF;
   --primary-strong: #111113;
   --primary-on-inverse: #FFFFFF;
-  --secondary: #F7F7F9;
-  --secondary-foreground: #0A0A0B;
   --muted: #F7F7F9;
   --muted-foreground: #6C6C70;
   --accent: #E9E9EE;
-  --accent-foreground: #0A0A0B;
   --border: #DCDCE0;
-  --input: #DCDCE0;
-  --ring: #111113;
   --needs: #3470D6;
   --wants: #C97A1A;
   --savings: #2A8C5C;
-  --sidebar: #F2F2F7;
-  --sidebar-foreground: #0A0A0B;
-  --sidebar-primary: #111113;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F7F7F9;
-  --sidebar-accent-foreground: #0A0A0B;
-  --sidebar-border: #DCDCE0;
-  --sidebar-ring: #111113;
 }
 
 :root.dark[data-accent="ink"] {
   --background: #000000;
   --foreground: #FFFFFF;
   --card: #1C1C1E;
-  --card-foreground: #FFFFFF;
   --popover: #2C2C2E;
-  --popover-foreground: #FFFFFF;
   --primary: #F5F5F7;
   --primary-foreground: #000000;
   --primary-strong: #F5F5F7;
   --primary-on-inverse: #111113;
-  --secondary: #2C2C2E;
-  --secondary-foreground: #FFFFFF;
   --muted: #2C2C2E;
   --muted-foreground: #98989F;
   --accent: #242426;
-  --accent-foreground: #FFFFFF;
   --border: #38383A;
-  --input: #38383A;
-  --ring: #F5F5F7;
   --needs: #4C8DF6;
   --wants: #F0A03A;
   --savings: #3DBE7E;
-  --sidebar: #000000;
-  --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #F5F5F7;
-  --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #2C2C2E;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: #38383A;
-  --sidebar-ring: #F5F5F7;
 }
 
 @theme inline {
@@ -369,24 +243,11 @@
   --color-needs: var(--needs);
   --color-wants: var(--wants);
   --color-savings: var(--savings);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
   --shadow-xs: 0 1px 1px rgb(31 35 39 / 0.04);
   --shadow-sm: 0 1px 2px rgb(31 35 39 / 0.06);
   --shadow-md: 0 2px 8px rgb(31 35 39 / 0.08);

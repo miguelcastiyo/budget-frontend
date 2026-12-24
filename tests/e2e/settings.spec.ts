@@ -164,6 +164,8 @@ test("Settings: Color theme saves a theme, restores it on reload, rolls back whe
   const token = (name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toUpperCase(), name)
   expect([await token("--background"), await token("--primary"), await token("--needs"), await token("--wants"), await token("--savings")]).toEqual(["#EBF1F6", "#2C5F8C", "#5A55B0", "#C47A2E", "#23866A"])
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(235, 241, 246)")
+  // Aliases declared once in :root follow the theme: input borders, focus rings and card text.
+  expect([await token("--input"), await token("--ring"), await token("--card-foreground")]).toEqual(["#D2DDE7", "#2C5F8C", "#16212C"])
   expect(await page.evaluate(() => localStorage.getItem("budget.accent"))).toBe("ocean")
 
   // A reload paints the cached accent before the profile arrives.
@@ -197,11 +199,22 @@ test("Settings: Color theme saves a theme, restores it on reload, rolls back whe
   await expect(toolbar).toHaveAttribute("content", "#F6F2EA")
 })
 
-test("Settings: a retired color theme on the profile shows Sage", async ({ page }) => {
+test("Settings: a retired color theme on the profile shows Sage, and choosing Sage saves it", async ({ page }) => {
   await setupEncryptedFixture(page, false, { accent: "teal" })
+  const saved: unknown[] = []
+  await page.route("**/api/v1/me/preferences", (route) => {
+    saved.push(route.request().postDataJSON())
+    return route.fulfill({ json: { appearance: { theme: "light", accent: "sage" }, onboarding: { dismissed: true } } })
+  })
   await openSettings(page)
-  await expect(page.getByRole("group", { name: "Color theme" }).getByRole("button", { name: "Sage, Default", pressed: true })).toBeVisible()
+  const sage = page.getByRole("group", { name: "Color theme" }).getByRole("button", { name: "Sage, Default", pressed: true })
+  await expect(sage).toBeVisible()
   await expect(page.locator("html")).not.toHaveAttribute("data-accent", /.+/)
+
+  // The profile still says teal, so Sage is a real change: it is saved, not skipped.
+  await sage.click()
+  await expect.poll(() => saved).toEqual([{ appearance: { accent: "sage" } }])
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(0)
 })
 
 test("Settings: the color theme picker fits a narrow phone, two by two", async ({ page }) => {

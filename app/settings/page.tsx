@@ -177,7 +177,9 @@ export default function SettingsPage() {
   }
 
   const handleAccentChange = (nextAccent: AccentPreference) => {
-    if (nextAccent === storedAccent) return
+    // Compare with what the profile holds, not what it shows: a retired id (`teal`) shows as Sage, and
+    // choosing Sage must save it. No accent at all (an older backend) is Sage already.
+    if (nextAccent === (storedAccentValue ?? DEFAULT_ACCENT)) return
     void saveAppearance({ accent: nextAccent }, "Couldn’t save your color theme")
   }
 

@@ -15,9 +15,11 @@ const css = fs.readFileSync(path.join(root, "app/globals.css"), "utf8")
 const boot = fs.readFileSync(path.join(root, "public/accent-boot.js"), "utf8")
 const layout = fs.readFileSync(path.join(root, "app/layout.tsx"), "utf8")
 
-const TOKENS = ["--primary", "--primary-foreground", "--primary-strong", "--primary-on-inverse", "--ring", "--sidebar-primary", "--sidebar-primary-foreground", "--sidebar-ring", "--needs", "--wants", "--savings"]
-const SURFACES = ["--background", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground", "--secondary", "--secondary-foreground", "--muted", "--muted-foreground", "--accent", "--accent-foreground", "--border", "--input", "--sidebar", "--sidebar-foreground", "--sidebar-accent", "--sidebar-accent-foreground", "--sidebar-border"]
-const FIXED = ["--destructive", "--success", "--warning", "--chart-"]
+const TOKENS = ["--primary", "--primary-foreground", "--primary-strong", "--primary-on-inverse", "--needs", "--wants", "--savings"]
+const SURFACES = ["--background", "--foreground", "--card", "--popover", "--muted", "--muted-foreground", "--accent", "--border"]
+const FIXED = ["--destructive", "--success", "--warning"]
+// Tokens that always equal another, declared once in `:root, .auth-light` so every theme and mode follows.
+const ALIASES = { "--card-foreground": "--foreground", "--popover-foreground": "--foreground", "--secondary": "--muted", "--secondary-foreground": "--foreground", "--accent-foreground": "--foreground", "--input": "--border", "--ring": "--primary" }
 const CATEGORIES = ["needs", "wants", "savings"]
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -57,7 +59,10 @@ const darkRoot = block(".dark")
 const checks = []
 const check = (label, passed) => checks.push([label, Boolean(passed)])
 
-check("chart-1 to chart-3 follow the theme's categories", [lightRoot, darkRoot].every((body) => /--chart-1:\s*var\(--needs\)/.test(body) && /--chart-2:\s*var\(--wants\)/.test(body) && /--chart-3:\s*var\(--savings\)/.test(body)))
+const aliasBlock = block(":root, .auth-light")
+const declares = (body, token) => new RegExp(`\\n\\s*${escape(token)}:`).test(body)
+check("the aliases are declared once for <html> and .auth-light", Object.entries(ALIASES).every(([token, source]) => new RegExp(`\\n\\s*${escape(token)}:\\s*var\\(${escape(source)}\\)\\s*;`).test(aliasBlock)))
+check(".auth-light sets every base token itself, and no alias", [...TOKENS.filter((t) => t.startsWith("--primary")), ...SURFACES].every((t) => value(block(".auth-light"), t)) && !Object.keys(ALIASES).some((t) => declares(block(".auth-light"), t)))
 check("the ids, the options and the default agree", ACCENTS.map((a) => a.id).join() === ACCENT_IDS.join() && isAccent(DEFAULT_ACCENT) && !isAccent("neon") && !isAccent(undefined))
 check("Sage is the plain :root and .dark values, with every token set", TOKENS.every((t) => value(lightRoot, t) && value(darkRoot, t)))
 
@@ -67,8 +72,9 @@ for (const accent of ACCENTS) {
   const light = accent.id === DEFAULT_ACCENT ? lightRoot : block(`:root[data-accent="${accent.id}"]`)
   const dark = accent.id === DEFAULT_ACCENT ? darkRoot : block(`:root.dark[data-accent="${accent.id}"]`)
   check(`${accent.id}: light and dark blocks set every primary and surface token`, [...TOKENS, ...SURFACES].every((t) => value(light, t) && value(dark, t)))
+  check(`${accent.id}: light and dark blocks leave the aliases alone`, !Object.keys(ALIASES).some((t) => declares(light, t) || declares(dark, t)))
   if (accent.id !== DEFAULT_ACCENT) {
-    check(`${accent.id}: never changes success, warning, destructive or chart-4 and chart-5`, !FIXED.some((t) => light.includes(t) || dark.includes(t)))
+    check(`${accent.id}: never changes success, warning or destructive`, !FIXED.some((t) => light.includes(t) || dark.includes(t)))
   }
   if (!light || !dark) continue
   for (const [mode, body, base] of [["light", light, lightRoot], ["dark", dark, darkRoot]]) {
