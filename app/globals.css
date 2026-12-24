@@ -131,123 +131,146 @@
 }
 
 /*
- * Color themes (lib/theme/accents.ts). Sage is the plain :root / .dark values above, with no
- * data-accent. Each theme sets the primary family and a matching Needs, Wants and Savings trio
- * (chart-1 to chart-3 follow them); success, warning and destructive never change. `:root.dark[…]`
- * outranks `:root[…]`, so the light values never leak into dark mode. `npm run test:accents` checks
- * every block against lib/theme/accents.ts, with its contrast and how far apart the categories are.
+ * Color themes (lib/theme/accents.ts). Sage, the default, is the plain :root / .dark values above,
+ * with no data-accent. Ocean and Plum are whole palettes: the page, cards, popovers, borders and
+ * text, the primary family, and a Needs, Wants and Savings trio of their own (chart-1 to chart-3
+ * follow them). Success, warning, destructive and chart-4/5 never change. `:root.dark[…]` outranks
+ * `:root[…]`, so the light values never leak into dark mode. `npm run test:accents` checks every
+ * block against lib/theme/accents.ts, with its contrast and how far apart the categories are.
  */
 
+/* Ocean: cool mist and white, deep sea blue; Needs navy, Wants apricot, Savings sea green. */
 :root[data-accent="ocean"] {
-  --primary: #3F6E8C;
+  --background: #EBF1F6;
+  --foreground: #16212C;
+  --card: #FFFFFF;
+  --card-foreground: #16212C;
+  --popover: #FFFFFF;
+  --popover-foreground: #16212C;
+  --primary: #2C5F8C;
   --primary-foreground: #FFFFFF;
-  --primary-strong: #2F556E;
-  --primary-on-inverse: #BFD4E3;
-  --ring: #3F6E8C;
-  --sidebar-primary: #3F6E8C;
+  --primary-strong: #21486B;
+  --primary-on-inverse: #B9D3EA;
+  --secondary: #F5F8FB;
+  --secondary-foreground: #16212C;
+  --muted: #F5F8FB;
+  --muted-foreground: #56677A;
+  --accent: #E2EAF1;
+  --accent-foreground: #16212C;
+  --border: #D2DDE7;
+  --input: #D2DDE7;
+  --ring: #2C5F8C;
+  --needs: #2F6699;
+  --wants: #C47A2E;
+  --savings: #23866A;
+  --sidebar: #EBF1F6;
+  --sidebar-foreground: #16212C;
+  --sidebar-primary: #2C5F8C;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-ring: #3F6E8C;
-  --needs: #5A86A3;
-  --wants: #BE8640;
-  --savings: #4A7356;
+  --sidebar-accent: #F5F8FB;
+  --sidebar-accent-foreground: #16212C;
+  --sidebar-border: #D2DDE7;
+  --sidebar-ring: #2C5F8C;
 }
 
 :root.dark[data-accent="ocean"] {
-  --primary: #6F9AB8;
-  --primary-foreground: #0F1113;
-  --primary-strong: #6F9AB8;
-  --primary-on-inverse: #6F9AB8;
-  --ring: #6F9AB8;
-  --sidebar-primary: #6F9AB8;
-  --sidebar-primary-foreground: #0F1113;
-  --sidebar-ring: #6F9AB8;
-  --needs: #6F9AB8;
-  --wants: #C99650;
-  --savings: #8DB596;
+  --background: #0A131D;
+  --foreground: #E8F0F7;
+  --card: #101C29;
+  --card-foreground: #E8F0F7;
+  --popover: #162434;
+  --popover-foreground: #E8F0F7;
+  --primary: #77A8D8;
+  --primary-foreground: #0A131D;
+  --primary-strong: #77A8D8;
+  --primary-on-inverse: #77A8D8;
+  --secondary: #162434;
+  --secondary-foreground: #E8F0F7;
+  --muted: #162434;
+  --muted-foreground: #8597AA;
+  --accent: #1A2B3D;
+  --accent-foreground: #E8F0F7;
+  --border: #22354A;
+  --input: #22354A;
+  --ring: #77A8D8;
+  --needs: #5E95CC;
+  --wants: #D99A4E;
+  --savings: #4DB894;
+  --sidebar: #0A131D;
+  --sidebar-foreground: #E8F0F7;
+  --sidebar-primary: #77A8D8;
+  --sidebar-primary-foreground: #0A131D;
+  --sidebar-accent: #162434;
+  --sidebar-accent-foreground: #E8F0F7;
+  --sidebar-border: #22354A;
+  --sidebar-ring: #77A8D8;
 }
 
-:root[data-accent="teal"] {
-  --primary: #3B7A72;
-  --primary-foreground: #FFFFFF;
-  --primary-strong: #2C5E58;
-  --primary-on-inverse: #BCDCD7;
-  --ring: #3B7A72;
-  --sidebar-primary: #3B7A72;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-ring: #3B7A72;
-  --needs: #4A847B;
-  --wants: #B4892F;
-  --savings: #55699C;
-}
-
-:root.dark[data-accent="teal"] {
-  --primary: #6FA89F;
-  --primary-foreground: #0F1113;
-  --primary-strong: #6FA89F;
-  --primary-on-inverse: #6FA89F;
-  --ring: #6FA89F;
-  --sidebar-primary: #6FA89F;
-  --sidebar-primary-foreground: #0F1113;
-  --sidebar-ring: #6FA89F;
-  --needs: #6FA89F;
-  --wants: #CBA654;
-  --savings: #9AA8D6;
-}
-
+/* Plum: lilac dusk and white, plum violet; Needs violet, Wants rose, Savings old gold. */
 :root[data-accent="plum"] {
-  --primary: #7A5A80;
+  --background: #F4EFF4;
+  --foreground: #231C29;
+  --card: #FFFFFF;
+  --card-foreground: #231C29;
+  --popover: #FFFFFF;
+  --popover-foreground: #231C29;
+  --primary: #6E4A8A;
   --primary-foreground: #FFFFFF;
-  --primary-strong: #5C4361;
-  --primary-on-inverse: #DCC9DF;
-  --ring: #7A5A80;
-  --sidebar-primary: #7A5A80;
+  --primary-strong: #55386C;
+  --primary-on-inverse: #D9C6E8;
+  --secondary: #FAF7FA;
+  --secondary-foreground: #231C29;
+  --muted: #FAF7FA;
+  --muted-foreground: #6B6274;
+  --accent: #ECE4EE;
+  --accent-foreground: #231C29;
+  --border: #E0D6E2;
+  --input: #E0D6E2;
+  --ring: #6E4A8A;
+  --needs: #7C5AA0;
+  --wants: #C24E7E;
+  --savings: #8A7420;
+  --sidebar: #F4EFF4;
+  --sidebar-foreground: #231C29;
+  --sidebar-primary: #6E4A8A;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-ring: #7A5A80;
-  --needs: #9878A0;
-  --wants: #B08835;
-  --savings: #3E6A4A;
+  --sidebar-accent: #FAF7FA;
+  --sidebar-accent-foreground: #231C29;
+  --sidebar-border: #E0D6E2;
+  --sidebar-ring: #6E4A8A;
 }
 
 :root.dark[data-accent="plum"] {
-  --primary: #A98AAE;
-  --primary-foreground: #0F1113;
-  --primary-strong: #A98AAE;
-  --primary-on-inverse: #A98AAE;
-  --ring: #A98AAE;
-  --sidebar-primary: #A98AAE;
-  --sidebar-primary-foreground: #0F1113;
-  --sidebar-ring: #A98AAE;
-  --needs: #B496B8;
-  --wants: #C59F4E;
-  --savings: #7FB08C;
-}
-
-:root[data-accent="ink"] {
-  --primary: #45505C;
-  --primary-foreground: #FFFFFF;
-  --primary-strong: #333B44;
-  --primary-on-inverse: #CDD3DA;
-  --ring: #45505C;
-  --sidebar-primary: #45505C;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-ring: #45505C;
-  --needs: #6E7B88;
-  --wants: #B8853F;
-  --savings: #3D6597;
-}
-
-:root.dark[data-accent="ink"] {
-  --primary: #A3AEBA;
-  --primary-foreground: #0F1113;
-  --primary-strong: #A3AEBA;
-  --primary-on-inverse: #A3AEBA;
-  --ring: #A3AEBA;
-  --sidebar-primary: #A3AEBA;
-  --sidebar-primary-foreground: #0F1113;
-  --sidebar-ring: #A3AEBA;
-  --needs: #A3AEBA;
-  --wants: #C69552;
-  --savings: #6E9AD8;
+  --background: #130F18;
+  --foreground: #F3EDF6;
+  --card: #1B1521;
+  --card-foreground: #F3EDF6;
+  --popover: #231C2B;
+  --popover-foreground: #F3EDF6;
+  --primary: #B794D6;
+  --primary-foreground: #130F18;
+  --primary-strong: #B794D6;
+  --primary-on-inverse: #B794D6;
+  --secondary: #231C2B;
+  --secondary-foreground: #F3EDF6;
+  --muted: #231C2B;
+  --muted-foreground: #978BA3;
+  --accent: #2A2133;
+  --accent-foreground: #F3EDF6;
+  --border: #342A3F;
+  --input: #342A3F;
+  --ring: #B794D6;
+  --needs: #A98AD0;
+  --wants: #E07AA3;
+  --savings: #CFAD4A;
+  --sidebar: #130F18;
+  --sidebar-foreground: #F3EDF6;
+  --sidebar-primary: #B794D6;
+  --sidebar-primary-foreground: #130F18;
+  --sidebar-accent: #231C2B;
+  --sidebar-accent-foreground: #F3EDF6;
+  --sidebar-border: #342A3F;
+  --sidebar-ring: #B794D6;
 }
 
 @theme inline {

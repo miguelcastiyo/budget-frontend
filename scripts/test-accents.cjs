@@ -1,7 +1,8 @@
-// Color themes (lib/theme/accents.ts): every theme has light and dark blocks in globals.css that set the
-// whole primary family with readable contrast and a Needs, Wants and Savings trio that stays readable on
-// the card, apart from each other (also for deuteranopia) and apart from the overspent red. The pre-paint
-// boot script knows the same ids, and no hard-coded Sage text colour is left to ignore the chosen theme.
+// Color themes (lib/theme/accents.ts): every theme has light and dark blocks in globals.css that set its
+// surfaces and text, the whole primary family with readable contrast, and a Needs, Wants and Savings trio
+// that stays readable on its own card, apart from each other (also for deuteranopia) and apart from the
+// overspent red. The pre-paint boot script knows the same ids, and no hard-coded Sage text colour is left
+// to ignore the chosen theme.
 require("./ts-loader.cjs")
 const fs = require("node:fs")
 const path = require("node:path")
@@ -14,7 +15,8 @@ const boot = fs.readFileSync(path.join(root, "public/accent-boot.js"), "utf8")
 const layout = fs.readFileSync(path.join(root, "app/layout.tsx"), "utf8")
 
 const TOKENS = ["--primary", "--primary-foreground", "--primary-strong", "--primary-on-inverse", "--ring", "--sidebar-primary", "--sidebar-primary-foreground", "--sidebar-ring", "--needs", "--wants", "--savings"]
-const FIXED = ["--background", "--foreground", "--card", "--destructive", "--success", "--warning", "--chart-"]
+const SURFACES = ["--background", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground", "--secondary", "--secondary-foreground", "--muted", "--muted-foreground", "--accent", "--accent-foreground", "--border", "--input", "--sidebar", "--sidebar-foreground", "--sidebar-accent", "--sidebar-accent-foreground", "--sidebar-border"]
+const FIXED = ["--destructive", "--success", "--warning", "--chart-"]
 const CATEGORIES = ["needs", "wants", "savings"]
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -58,17 +60,24 @@ check("chart-1 to chart-3 follow the theme's categories", [lightRoot, darkRoot].
 check("the ids, the options and the default agree", ACCENTS.map((a) => a.id).join() === ACCENT_IDS.join() && isAccent(DEFAULT_ACCENT) && !isAccent("neon") && !isAccent(undefined))
 check("Sage is the plain :root and .dark values, with every token set", TOKENS.every((t) => value(lightRoot, t) && value(darkRoot, t)))
 
+check("Sage is the plain :root and .dark values, with every surface set", SURFACES.every((t) => value(lightRoot, t) && value(darkRoot, t)))
+
 for (const accent of ACCENTS) {
   const light = accent.id === DEFAULT_ACCENT ? lightRoot : block(`:root[data-accent="${accent.id}"]`)
   const dark = accent.id === DEFAULT_ACCENT ? darkRoot : block(`:root.dark[data-accent="${accent.id}"]`)
-  check(`${accent.id}: light and dark blocks set every primary token`, TOKENS.every((t) => value(light, t) && value(dark, t)))
+  check(`${accent.id}: light and dark blocks set every primary and surface token`, [...TOKENS, ...SURFACES].every((t) => value(light, t) && value(dark, t)))
   if (accent.id !== DEFAULT_ACCENT) {
-    check(`${accent.id}: never changes success, warning, destructive or the surfaces`, !FIXED.some((t) => light.includes(t) || dark.includes(t)))
+    check(`${accent.id}: never changes success, warning, destructive or chart-4 and chart-5`, !FIXED.some((t) => light.includes(t) || dark.includes(t)))
   }
   if (!light || !dark) continue
-  for (const [mode, body, card, page, red] of [["light", light, value(lightRoot, "--card"), value(lightRoot, "--background"), value(lightRoot, "--destructive")], ["dark", dark, value(darkRoot, "--card"), value(darkRoot, "--background"), value(darkRoot, "--destructive")]]) {
+  for (const [mode, body, base] of [["light", light, lightRoot], ["dark", dark, darkRoot]]) {
     const colors = accent[mode]
-    check(`${accent.id} ${mode}: the picker swatches match the CSS`, ["primary", ...CATEGORIES].every((key) => value(body, `--${key}`) === colors[key]))
+    const [page, card, text, muted, red] = [value(body, "--background"), value(body, "--card"), value(body, "--foreground"), value(body, "--muted-foreground"), value(base, "--destructive")]
+    check(`${accent.id} ${mode}: the picker swatches match the CSS`, ["background", "card", "border", "primary", ...CATEGORIES].every((key) => value(body, `--${key}`) === colors[key]))
+    check(`${accent.id} ${mode}: text reads at 7:1 on the page and the card`, contrast(text, page) >= 7 && contrast(text, card) >= 7)
+    check(`${accent.id} ${mode}: secondary text reads at 4.5:1 on the page and the card`, contrast(muted, page) >= 4.5 && contrast(muted, card) >= 4.5)
+    check(`${accent.id} ${mode}: error text reads at 4:1 on the page and the card, as on Sage`, contrast(red, page) >= 4 && contrast(red, card) >= 4)
+    check(`${accent.id} ${mode}: borders show on the card`, distance(value(body, "--border"), card) >= 8)
     check(`${accent.id} ${mode}: Needs, Wants and Savings stand out from the card at 3:1`, CATEGORIES.every((key) => contrast(colors[key], card) >= 3))
     check(`${accent.id} ${mode}: Savings label text reads at least as well as Sage's (3.5:1 on the page)`, contrast(colors.savings, page) >= 3.5)
     for (const [a, b] of [["needs", "wants"], ["wants", "savings"], ["needs", "savings"]]) {
@@ -76,13 +85,17 @@ for (const accent of ACCENTS) {
       check(`${accent.id} ${mode}: ${a} and ${b} are far apart with deuteranopia`, distance(colors[a], colors[b], deuteranopia) >= 20)
     }
     check(`${accent.id} ${mode}: no category looks like the overspent red`, CATEGORIES.every((key) => distance(colors[key], red) >= 30))
+    check(`${accent.id} ${mode}: button text reads at 4.5:1`, contrast(value(body, "--primary"), value(body, "--primary-foreground")) >= 4.5)
+    check(`${accent.id} ${mode}: primary stands out from the page and the card at 3:1`, contrast(value(body, "--primary"), page) >= 3 && contrast(value(body, "--primary"), card) >= 3)
   }
-  check(`${accent.id}: light button text reads at 4.5:1`, contrast(value(light, "--primary"), value(light, "--primary-foreground")) >= 4.5)
-  check(`${accent.id}: dark button text reads at 4.5:1`, contrast(value(dark, "--primary"), value(dark, "--primary-foreground")) >= 4.5)
-  check(`${accent.id}: light primary stands out from the page at 3:1`, contrast(value(light, "--primary"), value(lightRoot, "--background")) >= 3)
-  check(`${accent.id}: dark primary stands out from the card at 3:1`, contrast(value(dark, "--primary"), value(darkRoot, "--card")) >= 3)
-  check(`${accent.id}: strong accent text reads at 4.5:1 on the page`, contrast(value(light, "--primary-strong"), value(lightRoot, "--background")) >= 4.5)
-  check(`${accent.id}: accent text on the dark snackbar reads at 4.5:1`, contrast(value(light, "--primary-on-inverse"), value(lightRoot, "--foreground")) >= 4.5)
+  check(`${accent.id}: strong accent text reads at 4.5:1 on the page`, contrast(value(light, "--primary-strong"), value(light, "--background")) >= 4.5)
+  check(`${accent.id}: accent text on the dark snackbar reads at 4.5:1`, contrast(value(light, "--primary-on-inverse"), value(light, "--foreground")) >= 4.5)
+}
+
+// Each theme looks different: no two share a Wants colour or a page colour.
+for (const mode of ["light", "dark"]) {
+  check(`every theme has its own ${mode} Wants colour`, new Set(ACCENTS.map((a) => a[mode].wants)).size === ACCENTS.length)
+  check(`every theme has its own ${mode} page colour`, new Set(ACCENTS.map((a) => a[mode].background)).size === ACCENTS.length)
 }
 
 // The boot script applies a cached preset and ignores anything else.

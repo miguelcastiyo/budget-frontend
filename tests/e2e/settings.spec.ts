@@ -124,7 +124,7 @@ test("Settings: People shows for the owner only", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Tester/ })).not.toContainText("Owner")
 })
 
-test("Settings: Color theme saves a preset, restores it on reload, rolls back when the save fails and clears on sign-out", async ({ page }) => {
+test("Settings: Color theme saves a theme, restores it on reload, rolls back when the save fails and clears on sign-out", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-11T12:00:00"))
   await setupEncryptedFixture(page, false, { accent: "plum" })
   const html = page.locator("html")
@@ -144,15 +144,17 @@ test("Settings: Color theme saves a preset, restores it on reload, rolls back wh
   })
 
   const group = page.getByRole("group", { name: "Color theme" })
-  await expect(group.getByRole("button", { name: "Plum, Cozy", pressed: true })).toBeVisible()
+  await expect(group.getByRole("button", { name: "Plum, Dusk", pressed: true })).toBeVisible()
 
-  await group.getByRole("button", { name: "Ocean, Focused" }).click()
-  await expect(group.getByRole("button", { name: "Ocean, Focused", pressed: true })).toBeVisible()
+  await expect(group.getByRole("button")).toHaveText(["SageDefault", "OceanCool", "PlumDusk"])
+  await group.getByRole("button", { name: "Ocean, Cool" }).click()
+  await expect(group.getByRole("button", { name: "Ocean, Cool", pressed: true })).toBeVisible()
   await expect(html).toHaveAttribute("data-accent", "ocean")
   expect(saved).toEqual([{ appearance: { accent: "ocean" } }])
-  // The theme sets the accent and the Needs, Wants and Savings colours the bars use.
+  // The theme sets the page colour, the accent, and the Needs, Wants and Savings colours the bars use.
   const token = (name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toUpperCase(), name)
-  expect([await token("--primary"), await token("--needs"), await token("--wants"), await token("--savings")]).toEqual(["#3F6E8C", "#5A86A3", "#BE8640", "#4A7356"])
+  expect([await token("--background"), await token("--primary"), await token("--needs"), await token("--wants"), await token("--savings")]).toEqual(["#EBF1F6", "#2C5F8C", "#2F6699", "#C47A2E", "#23866A"])
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(235, 241, 246)")
   expect(await page.evaluate(() => localStorage.getItem("budget.accent"))).toBe("ocean")
 
   // A reload paints the cached accent before the profile arrives.
@@ -162,18 +164,18 @@ test("Settings: Color theme saves a preset, restores it on reload, rolls back wh
   await page.unroute("**/api/v1/me")
   // The stored profile still says Plum, so the account wins once it loads. The color theme needs no unlocked Vault.
   await expect(html).toHaveAttribute("data-accent", "plum")
-  await expect(group.getByRole("button", { name: "Plum, Cozy", pressed: true })).toBeVisible()
+  await expect(group.getByRole("button", { name: "Plum, Dusk", pressed: true })).toBeVisible()
 
   answer = "fail"
-  await group.getByRole("button", { name: "Teal, Fresh" }).click()
+  await group.getByRole("button", { name: "Sage, Default" }).click()
   await expect(page.locator("main").getByRole("alert")).toHaveText("Could not save accent")
-  await expect(group.getByRole("button", { name: "Plum, Cozy", pressed: true })).toBeVisible()
+  await expect(group.getByRole("button", { name: "Plum, Dusk", pressed: true })).toBeVisible()
   await expect(html).toHaveAttribute("data-accent", "plum")
 
   answer = "drop"
-  await group.getByRole("button", { name: "Ink, Minimal" }).click()
+  await group.getByRole("button", { name: "Ocean, Cool" }).click()
   await expect(page.locator("main").getByRole("alert")).toHaveText("Couldn’t save your color theme")
-  await expect(group.getByRole("button", { name: "Plum, Cozy", pressed: true })).toBeVisible()
+  await expect(group.getByRole("button", { name: "Plum, Dusk", pressed: true })).toBeVisible()
   await expect(html).toHaveAttribute("data-accent", "plum")
 
   await page.route("**/api/v1/auth/sessions/current", (route) => route.fulfill({ status: 204 }))
@@ -183,4 +185,11 @@ test("Settings: Color theme saves a preset, restores it on reload, rolls back wh
   await expect(page).toHaveURL(/\/sign-in/)
   await expect(html).not.toHaveAttribute("data-accent", /.+/)
   expect(await page.evaluate(() => localStorage.getItem("budget.accent"))).toBeNull()
+})
+
+test("Settings: a retired color theme on the profile shows Sage", async ({ page }) => {
+  await setupEncryptedFixture(page, false, { accent: "teal" })
+  await openSettings(page)
+  await expect(page.getByRole("group", { name: "Color theme" }).getByRole("button", { name: "Sage, Default", pressed: true })).toBeVisible()
+  await expect(page.locator("html")).not.toHaveAttribute("data-accent", /.+/)
 })
