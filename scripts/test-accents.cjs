@@ -1,7 +1,8 @@
 // Color themes (lib/theme/accents.ts): every theme has light and dark blocks in globals.css that set its
 // surfaces and text, the whole primary family with readable contrast, and a Needs, Wants and Savings trio
 // that stays readable on its own card, apart from each other (also for deuteranopia) and apart from the
-// overspent red. The pre-paint boot script knows the same ids, and no hard-coded Sage text colour is left
+// overspent red. The pre-paint boot script knows the same ids and keeps the browser toolbar colour on the
+// page colour, and no hard-coded Sage text colour is left
 // to ignore the chosen theme.
 require("./ts-loader.cjs")
 const fs = require("node:fs")
@@ -99,17 +100,57 @@ for (const mode of ["light", "dark"]) {
   check(`every theme has its own ${mode} page colour`, new Set(ACCENTS.map((a) => a[mode].background)).size === ACCENTS.length)
 }
 
-// The boot script applies a cached preset and ignores anything else.
-const runBoot = (stored) => {
-  const attributes = {}
+// The boot script applies a cached preset, ignores anything else, and keeps the page's only theme-color
+// tag on the page colour of the current theme and mode. `html` is the <html> class next-themes sets.
+const runBoot = (stored, { html = "", systemDark = false } = {}) => {
+  const attributes = { class: html }
+  const head = { children: [], appendChild(node) { this.children.push(node) } }
+  let observed = null
   vm.runInNewContext(boot, {
     localStorage: { getItem: (key) => (key === ACCENT_STORAGE_KEY ? stored : null) },
-    document: { documentElement: { setAttribute: (name, v) => { attributes[name] = v } } },
+    document: {
+      documentElement: { setAttribute: (name, v) => { attributes[name] = v }, getAttribute: (name) => attributes[name] ?? null },
+      head,
+      createElement: () => ({ name: "", content: "" }),
+    },
+    window: { matchMedia: () => ({ matches: systemDark }) },
+    MutationObserver: class { constructor(callback) { this.callback = callback } observe(_target, options) { observed = { callback: this.callback, options } } },
   })
-  return attributes["data-accent"]
+  const meta = head.children[0]
+  return {
+    accent: attributes["data-accent"],
+    added: head.children.length === 1 && meta.name === "theme-color",
+    color: () => meta.content,
+    // Changes <html> the way next-themes or applyAccent would, then tells the observer.
+    set: (name, v) => { if (v === undefined) delete attributes[name]; else attributes[name] = v; observed.callback([]) },
+    observes: observed && observed.options.attributes && ["class", "data-accent"].every((name) => observed.options.attributeFilter.includes(name)),
+  }
 }
-check("the boot script knows every preset but Sage", ACCENT_IDS.every((id) => runBoot(id) === (id === DEFAULT_ACCENT ? undefined : id)))
-check("the boot script ignores unknown or missing values", runBoot("neon") === undefined && runBoot(null) === undefined)
+check("the boot script knows every preset but Sage", ACCENT_IDS.every((id) => runBoot(id).accent === (id === DEFAULT_ACCENT ? undefined : id)))
+check("the boot script ignores unknown or missing values", runBoot("neon").accent === undefined && runBoot(null).accent === undefined && runBoot("constructor").accent === undefined)
+check("the boot script adds one theme-color tag and watches <html>", runBoot("ocean").added && runBoot("ocean").observes)
+// React adopts a <meta> already in <head> whose content matches one it renders, so a second theme-color
+// from `viewport` would take over the boot script's tag after a navigation.
+check("the layout renders no theme-color of its own", !/themeColor/.test(layout.replace(/\/\/.*$/gm, "")))
+for (const accent of ACCENTS) {
+  check(`${accent.id}: the toolbar colour is the light page colour`, runBoot(accent.id, { html: "light" }).color() === accent.light.background)
+  check(`${accent.id}: the toolbar colour is the dark page colour`, runBoot(accent.id, { html: "dark" }).color() === accent.dark.background)
+}
+check("before next-themes sets a class, the toolbar follows the device", runBoot("plum", { systemDark: true }).color() === ACCENTS.find((a) => a.id === "plum").dark.background && runBoot("plum").color() === ACCENTS.find((a) => a.id === "plum").light.background)
+check("an app setting of light or dark beats the device", runBoot("ink", { html: "light", systemDark: true }).color() === ACCENTS.find((a) => a.id === "ink").light.background)
+{
+  const sage = ACCENTS.find((a) => a.id === DEFAULT_ACCENT)
+  const ocean = ACCENTS.find((a) => a.id === "ocean")
+  const page = runBoot(null, { html: "light" })
+  page.set("data-accent", "ocean")
+  const afterAccent = page.color()
+  page.set("class", "dark")
+  const afterDark = page.color()
+  page.set("data-accent", undefined)
+  check("the toolbar follows a theme change, a light or dark change and a sign-out", afterAccent === ocean.light.background && afterDark === ocean.dark.background && page.color() === sage.dark.background)
+  page.set("data-accent", "teal")
+  check("a retired theme on <html> shows Sage's toolbar colour", page.color() === sage.dark.background)
+}
 check("the layout loads the boot script from <head>", /<head>[\s\S]*<script src="\/accent-boot\.js" \/>[\s\S]*<\/head>/.test(layout))
 
 const sources = (dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => fs.readFileSync(path.join(root, dir, f), "utf8"))

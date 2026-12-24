@@ -83,10 +83,16 @@ test("Settings: Appearance saves System, Light or Dark and rolls back when the s
 
   const appearance = page.getByRole("group", { name: "Appearance" })
   await expect(appearance.getByRole("button", { name: "Light", pressed: true })).toBeVisible()
+  // The browser toolbar follows the app's setting, not only the device's.
+  const toolbar = page.locator('meta[name="theme-color"]').first()
+  await expect(toolbar).toHaveAttribute("content", "#F6F2EA")
 
   await appearance.getByRole("button", { name: "Dark" }).click()
   await expect(appearance.getByRole("button", { name: "Dark", pressed: true })).toBeVisible()
   await expect(page.locator("html")).toHaveClass(/\bdark\b/)
+  await expect(toolbar).toHaveAttribute("content", "#0F1113")
+  // One tag after a navigation too: React must not have taken it over or added its own.
+  await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1)
 
   await appearance.getByRole("button", { name: "System" }).click()
   await expect(appearance.getByRole("button", { name: "System", pressed: true })).toBeVisible()
@@ -151,6 +157,9 @@ test("Settings: Color theme saves a theme, restores it on reload, rolls back whe
   await expect(group.getByRole("button", { name: "Ocean, Cool", pressed: true })).toBeVisible()
   await expect(html).toHaveAttribute("data-accent", "ocean")
   expect(saved).toEqual([{ appearance: { accent: "ocean" } }])
+  // The browser toolbar takes the theme's page colour.
+  const toolbar = page.locator('meta[name="theme-color"]').first()
+  await expect(toolbar).toHaveAttribute("content", "#EBF1F6")
   // The theme sets the page colour, the accent, and the Needs, Wants and Savings colours the bars use.
   const token = (name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toUpperCase(), name)
   expect([await token("--background"), await token("--primary"), await token("--needs"), await token("--wants"), await token("--savings")]).toEqual(["#EBF1F6", "#2C5F8C", "#5A55B0", "#C47A2E", "#23866A"])
@@ -185,6 +194,7 @@ test("Settings: Color theme saves a theme, restores it on reload, rolls back whe
   await expect(page).toHaveURL(/\/sign-in/)
   await expect(html).not.toHaveAttribute("data-accent", /.+/)
   expect(await page.evaluate(() => localStorage.getItem("budget.accent"))).toBeNull()
+  await expect(toolbar).toHaveAttribute("content", "#F6F2EA")
 })
 
 test("Settings: a retired color theme on the profile shows Sage", async ({ page }) => {

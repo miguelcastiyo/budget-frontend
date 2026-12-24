@@ -46,10 +46,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#F6F2EA' },
-    { media: '(prefers-color-scheme: dark)', color: '#0F1113' },
-  ],
+  // No themeColor here: public/accent-boot.js owns the one theme-color tag, so it can follow the color
+  // theme and the app's light or dark setting. A tag rendered by React would be a second, competing one.
 }
 
 export default function RootLayout({
@@ -60,7 +58,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Applies the cached accent before first paint (lib/theme/accents.ts). */}
+        {/* Applies the cached accent before first paint and keeps theme-color on the page colour (lib/theme/accents.ts). */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script src="/accent-boot.js" />
       </head>
