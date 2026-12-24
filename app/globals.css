@@ -30,7 +30,7 @@
   --success: #6F9772;
   --warning: #B88D4A;
 
-  --needs: #6F7F61;
+  --needs: #5B3F5E;
   --wants: #B88A3D;
   --savings: #6F8191;
 
@@ -109,7 +109,7 @@
   --success: #6F9772;
   --warning: #C59B57;
 
-  --needs: #6F7F61;
+  --needs: #D0B2CC;
   --wants: #B88A3D;
   --savings: #6F8191;
 
@@ -132,14 +132,14 @@
 
 /*
  * Color themes (lib/theme/accents.ts). Sage, the default, is the plain :root / .dark values above,
- * with no data-accent. Ocean and Plum are whole palettes: the page, cards, popovers, borders and
+ * with no data-accent. Ocean, Plum and Midnight are whole palettes: the page, cards, popovers, borders and
  * text, the primary family, and a Needs, Wants and Savings trio of their own (chart-1 to chart-3
  * follow them). Success, warning, destructive and chart-4/5 never change. `:root.dark[…]` outranks
  * `:root[…]`, so the light values never leak into dark mode. `npm run test:accents` checks every
  * block against lib/theme/accents.ts, with its contrast and how far apart the categories are.
  */
 
-/* Ocean: cool mist and white, deep sea blue; Needs navy, Wants apricot, Savings sea green. */
+/* Ocean: cool mist and white, deep sea blue; Needs periwinkle, Wants apricot, Savings sea green. */
 :root[data-accent="ocean"] {
   --background: #EBF1F6;
   --foreground: #16212C;
@@ -160,7 +160,7 @@
   --border: #D2DDE7;
   --input: #D2DDE7;
   --ring: #2C5F8C;
-  --needs: #2F6699;
+  --needs: #5A55B0;
   --wants: #C47A2E;
   --savings: #23866A;
   --sidebar: #EBF1F6;
@@ -193,7 +193,7 @@
   --border: #22354A;
   --input: #22354A;
   --ring: #77A8D8;
-  --needs: #5E95CC;
+  --needs: #8F86D6;
   --wants: #D99A4E;
   --savings: #4DB894;
   --sidebar: #0A131D;
@@ -206,7 +206,7 @@
   --sidebar-ring: #77A8D8;
 }
 
-/* Plum: lilac dusk and white, plum violet; Needs violet, Wants rose, Savings old gold. */
+/* Plum: lilac dusk and white, plum violet; Needs denim, Wants rose, Savings old gold. */
 :root[data-accent="plum"] {
   --background: #F4EFF4;
   --foreground: #231C29;
@@ -227,7 +227,7 @@
   --border: #E0D6E2;
   --input: #E0D6E2;
   --ring: #6E4A8A;
-  --needs: #7C5AA0;
+  --needs: #3F7DA8;
   --wants: #C24E7E;
   --savings: #8A7420;
   --sidebar: #F4EFF4;
@@ -260,7 +260,7 @@
   --border: #342A3F;
   --input: #342A3F;
   --ring: #B794D6;
-  --needs: #A98AD0;
+  --needs: #6FA8D8;
   --wants: #E07AA3;
   --savings: #CFAD4A;
   --sidebar: #130F18;
@@ -271,6 +271,73 @@
   --sidebar-accent-foreground: #F3EDF6;
   --sidebar-border: #342A3F;
   --sidebar-ring: #B794D6;
+}
+
+/* Midnight (id `ink`): grouped grey and white, true black in dark mode, black or white buttons; Needs blue, Wants orange, Savings green. */
+:root[data-accent="ink"] {
+  --background: #F2F2F7;
+  --foreground: #0A0A0B;
+  --card: #FFFFFF;
+  --card-foreground: #0A0A0B;
+  --popover: #FFFFFF;
+  --popover-foreground: #0A0A0B;
+  --primary: #111113;
+  --primary-foreground: #FFFFFF;
+  --primary-strong: #111113;
+  --primary-on-inverse: #FFFFFF;
+  --secondary: #F7F7F9;
+  --secondary-foreground: #0A0A0B;
+  --muted: #F7F7F9;
+  --muted-foreground: #6C6C70;
+  --accent: #E9E9EE;
+  --accent-foreground: #0A0A0B;
+  --border: #DCDCE0;
+  --input: #DCDCE0;
+  --ring: #111113;
+  --needs: #3470D6;
+  --wants: #C97A1A;
+  --savings: #2A8C5C;
+  --sidebar: #F2F2F7;
+  --sidebar-foreground: #0A0A0B;
+  --sidebar-primary: #111113;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #F7F7F9;
+  --sidebar-accent-foreground: #0A0A0B;
+  --sidebar-border: #DCDCE0;
+  --sidebar-ring: #111113;
+}
+
+:root.dark[data-accent="ink"] {
+  --background: #000000;
+  --foreground: #FFFFFF;
+  --card: #1C1C1E;
+  --card-foreground: #FFFFFF;
+  --popover: #2C2C2E;
+  --popover-foreground: #FFFFFF;
+  --primary: #F5F5F7;
+  --primary-foreground: #000000;
+  --primary-strong: #F5F5F7;
+  --primary-on-inverse: #F5F5F7;
+  --secondary: #2C2C2E;
+  --secondary-foreground: #FFFFFF;
+  --muted: #2C2C2E;
+  --muted-foreground: #98989F;
+  --accent: #242426;
+  --accent-foreground: #FFFFFF;
+  --border: #38383A;
+  --input: #38383A;
+  --ring: #F5F5F7;
+  --needs: #4C8DF6;
+  --wants: #F0A03A;
+  --savings: #3DBE7E;
+  --sidebar: #000000;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: #F5F5F7;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #2C2C2E;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #38383A;
+  --sidebar-ring: #F5F5F7;
 }
 
 @theme inline {

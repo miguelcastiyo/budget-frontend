@@ -29,7 +29,7 @@ export function AccentPicker({
   className?: string
 }) {
   return (
-    <div role="group" aria-labelledby={labelledBy} className={cn("grid grid-cols-3 gap-2.5", className)}>
+    <div role="group" aria-labelledby={labelledBy} className={cn("grid grid-cols-4 gap-2", className)}>
       {ACCENTS.map((accent) => {
         const selected = accent.id === value
         const colors = dark ? accent.dark : accent.light

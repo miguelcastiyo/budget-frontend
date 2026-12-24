@@ -4,6 +4,6 @@
 ;(function () {
   try {
     var accent = localStorage.getItem("budget.accent")
-    if (["ocean", "plum"].indexOf(accent) !== -1) document.documentElement.setAttribute("data-accent", accent)
+    if (["ocean", "plum", "ink"].indexOf(accent) !== -1) document.documentElement.setAttribute("data-accent", accent)
   } catch (e) {}
 })()

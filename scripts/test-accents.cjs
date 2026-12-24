@@ -84,6 +84,7 @@ for (const accent of ACCENTS) {
       check(`${accent.id} ${mode}: ${a} and ${b} are far apart`, distance(colors[a], colors[b]) >= 24)
       check(`${accent.id} ${mode}: ${a} and ${b} are far apart with deuteranopia`, distance(colors[a], colors[b], deuteranopia) >= 20)
     }
+    check(`${accent.id} ${mode}: Needs doesn't look like the primary`, distance(colors.needs, colors.primary) >= 25)
     check(`${accent.id} ${mode}: no category looks like the overspent red`, CATEGORIES.every((key) => distance(colors[key], red) >= 30))
     check(`${accent.id} ${mode}: button text reads at 4.5:1`, contrast(value(body, "--primary"), value(body, "--primary-foreground")) >= 4.5)
     check(`${accent.id} ${mode}: primary stands out from the page and the card at 3:1`, contrast(value(body, "--primary"), page) >= 3 && contrast(value(body, "--primary"), card) >= 3)

@@ -146,14 +146,14 @@ test("Settings: Color theme saves a theme, restores it on reload, rolls back whe
   const group = page.getByRole("group", { name: "Color theme" })
   await expect(group.getByRole("button", { name: "Plum, Dusk", pressed: true })).toBeVisible()
 
-  await expect(group.getByRole("button")).toHaveText(["SageDefault", "OceanCool", "PlumDusk"])
+  await expect(group.getByRole("button")).toHaveText(["SageDefault", "OceanCool", "PlumDusk", "MidnightSleek"])
   await group.getByRole("button", { name: "Ocean, Cool" }).click()
   await expect(group.getByRole("button", { name: "Ocean, Cool", pressed: true })).toBeVisible()
   await expect(html).toHaveAttribute("data-accent", "ocean")
   expect(saved).toEqual([{ appearance: { accent: "ocean" } }])
   // The theme sets the page colour, the accent, and the Needs, Wants and Savings colours the bars use.
   const token = (name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toUpperCase(), name)
-  expect([await token("--background"), await token("--primary"), await token("--needs"), await token("--wants"), await token("--savings")]).toEqual(["#EBF1F6", "#2C5F8C", "#2F6699", "#C47A2E", "#23866A"])
+  expect([await token("--background"), await token("--primary"), await token("--needs"), await token("--wants"), await token("--savings")]).toEqual(["#EBF1F6", "#2C5F8C", "#5A55B0", "#C47A2E", "#23866A"])
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(235, 241, 246)")
   expect(await page.evaluate(() => localStorage.getItem("budget.accent"))).toBe("ocean")
 
@@ -173,7 +173,7 @@ test("Settings: Color theme saves a theme, restores it on reload, rolls back whe
   await expect(html).toHaveAttribute("data-accent", "plum")
 
   answer = "drop"
-  await group.getByRole("button", { name: "Ocean, Cool" }).click()
+  await group.getByRole("button", { name: "Midnight, Sleek" }).click()
   await expect(page.locator("main").getByRole("alert")).toHaveText("Couldn’t save your color theme")
   await expect(group.getByRole("button", { name: "Plum, Dusk", pressed: true })).toBeVisible()
   await expect(html).toHaveAttribute("data-accent", "plum")
