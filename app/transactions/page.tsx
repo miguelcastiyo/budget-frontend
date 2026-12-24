@@ -40,7 +40,8 @@ import {
 } from "@/lib/domain/financial/activity"
 import { monthInYear } from "@/lib/month-labels"
 import type { Card, Category, Context, RecurringExpense, Tag, Transaction, TransactionSummary, TransactionsPage as TransactionsPageResult } from "@/lib/domain/financial/app-types"
-import { ReviewEntryButton } from "./_components/review-entry-button"
+import { ActivityInboxButton } from "./_components/activity-inbox-button"
+import { useOldSplits } from "@/components/budget/use-old-splits"
 import { ActivityList } from "./_components/activity-list"
 import { ContextFundBlock, FilteredSummaryCard, MonthSummary, OwedRow } from "./_components/activity-summary"
 import { MarkPaidBackSheet } from "@/components/budget/mark-paid-back-sheet"
@@ -274,6 +275,8 @@ export default function TransactionsPage() {
     financialAuthority.getOwedSplits().then((result) => { if (current) setOwed(result.summary) }).catch(() => { if (current) setOwed(null) })
     return () => { current = false }
   }, [contextReload, financialAuthority, ready])
+  // Old splits needing a share: Activity's inbox opens them, sharing Overview's dismissal.
+  const oldSplits = useOldSplits(ready && financialAuthority.isUnlocked && !financialAuthority.isLoading, contextReload)
 
   const refreshAll = useCallback(async () => {
     materialized.current.clear()
@@ -483,7 +486,13 @@ export default function TransactionsPage() {
           ) : (
             <div className="-mr-2.5 flex shrink-0 items-center">
               {showMonthStepper && <MonthSelector currentMonth={month} onChange={changeMonth} size="inline" hideLabel labelTestId="activity-month" />}
-              <ReviewEntryButton />
+              <ActivityInboxButton
+                unlocked={financialAuthority.isUnlocked}
+                captureEnabled={financialAuthority.pendingCaptureEnabled}
+                pendingCount={financialAuthority.pendingGlobalCount}
+                oldSplits={oldSplits.waiting}
+                onDismissOldSplits={oldSplits.dismiss}
+              />
               <HideAmountsButton />
             </div>
           )}

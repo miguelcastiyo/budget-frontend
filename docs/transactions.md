@@ -1,7 +1,7 @@
 # Activity (transactions)
 
 Status: Current
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-24
 
 `/transactions` (named **Activity** in the nav) lists what was spent, one month at a time, with search, one filter sheet and a detail sheet for each transaction. Adding and editing go through the shared transaction sheet (`useTransactionSheet`, see `docs/ui-patterns.md`); Activity only lists, filters and deletes. A transaction just added from the sheet is tinted in the list for a moment.
 
@@ -29,7 +29,7 @@ Last reviewed: 2026-12-23
 
 One column on every screen size (`max-w-lg`, `lg:max-w-2xl`). The page keeps boxes to a minimum: the summary, Coming up and the list sit straight on the background, with no outlines, so the first screen reaches the transactions. From the top:
 
-1. **Title**: the month ("December", or "December 2025" in another year; `activityTitle`), then the month arrows (their "Dec 2026" label is for screen readers only), the **Review** inbox and Hide amounts. Forward stops at the current month. With a When other than the month, the title is its label ("Last 30 days") and the arrows go. While searching, the title is "Search" and a **Done** button clears the search.
+1. **Title**: the month ("December", or "December 2025" in another year; `activityTitle`), then the month arrows (their "Dec 2026" label is for screen readers only), the **inbox** and Hide amounts. Forward stops at the current month. With a When other than the month, the title is its label ("Last 30 days") and the arrows go. While searching, the title is "Search" and a **Done** button clears the search.
 2. **Search**: "Search all activity", matching the description and the note. **Filters** sits inside the field, on the right, with how many are on as a badge (named "Filters, 2 on"); it opens the sheet.
 3. **Search in** (only while searching the month): the month or **All time**. All time is the default, so search is the one place that crosses months. Another When keeps its own range while searching.
 4. **Filter chips**, only while a filter is on: one per filter, which removes it ("Remove Dining out").
@@ -43,7 +43,17 @@ One column on every screen size (`max-w-lg`, `lg:max-w-2xl`). The page keeps box
 9. **List** (`_components/activity-list.tsx`, rows from the shared `components/budget/transaction-row.tsx`): by day ("Today · Fri, Dec 11") with the day's total, or, searching all time, by month with "3 · $41.30". Rows run to the column's edges, with hairlines between rows of a group starting at the text. A row shows the tag colour and icon, the description, tag · card · context (with the date first in search), mark icons, and the amount **without a minus sign**: everything here is spending.
 10. **More**: "Earlier in December · 14 more" loads the next 50.
 
-The **Review** inbox (`_components/review-entry-button.tsx`) opens Review: it has a dot and is named "Review 3 pending transactions" while captures wait, and is named "Open Review" while capturing is on and nothing waits. It is hidden when Review has nothing to offer.
+The **inbox** (`_components/activity-inbox-button.tsx`) holds what the page no longer shows: captures waiting for Review and old splits that need a share. What it opens is decided by `activityInbox` (`_lib/activity-inbox.ts`):
+
+| Waiting | Opens | Named |
+|---|---|---|
+| Captures only | Review | "Review 3 pending transactions" |
+| Old splits only | Finish old splits | "12 old splits need a share" |
+| Both | the **To do** tray | "To do, 2 items" |
+| Nothing, capturing on | Review | "Open Review" |
+| Nothing, capturing off, or the Vault locked | hidden | |
+
+It has a dot while captures or old splits wait. Both pages open with `?from=activity`, so Activity stays lit and their back link returns here. The To do tray (`_components/activity-todo-tray.tsx`, a compact `ResponsiveDialog`) holds Overview's own To do rows for the two (`components/budget/todo-rows.tsx`). Old splits are read with `useOldSplits`, as on Overview, so dismissing them in either place hides them in both; dismissing them in the tray closes it, and the inbox opens Review again.
 
 Empty states: "No transactions yet" with Add Transaction when nothing has been logged at all; "No matches" with **Clear filters** (clears filters and search); "Nothing logged in [month] yet".
 
@@ -119,9 +129,9 @@ Every choice, and the bulk button, is one write (`finishEncryptedOldSplits`). A 
 ## Code
 
 - `app/transactions/page.tsx`: state, loading, the saved view.
-- `lib/domain/financial/activity.ts`: ranges, the list's filters, chips, and every line above; `bulk-edit.ts`: Select several. Both checked by `npm run test:activity`.
+- `lib/domain/financial/activity.ts`: ranges, the list's filters, chips, and every line above; `bulk-edit.ts`: Select several; `app/transactions/_lib/activity-inbox.ts`: what the inbox opens. All checked by `npm run test:activity`.
 - `lib/domain/financial/transactions.ts`: `filterTransactions` (with `marks`), `transactionSummary`.
 - `lib/domain/financial/view-models.ts`: `transactionsPageFromState`, with projected items included, left out or alone.
 - Each page entry runs `materializeRecurring` once per month before reading, so bills due by today are written; after an add it runs again.
 - `lib/domain/financial/split.ts`: split states, owed amounts, paybacks, drafts and their words (`npm run test:split`, which also covers CSV and rent). `transaction-operations.ts`: `markEncryptedSplitPaidBack`, `markEncryptedSplitsPaidBack`, `finishEncryptedOldSplits`. `view-models.ts`: `owedSplitsFromState`, `oldSplitsFromState`. `app/transactions/owed/page.tsx`: Owed to you; `app/transactions/splits/page.tsx`: Finish old splits.
-- Browser tests: `tests/e2e/activity.spec.ts`, `transactions.spec.ts`, `responsive-trays.spec.ts`, `split.spec.ts`, `split-cleanup.spec.ts`.
+- Browser tests: `tests/e2e/activity.spec.ts`, `transactions.spec.ts`, `responsive-trays.spec.ts`, `split.spec.ts`, `split-cleanup.spec.ts` (old splits, and the inbox with old splits, captures and both).

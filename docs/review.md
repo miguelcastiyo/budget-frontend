@@ -1,7 +1,7 @@
 # Review
 
 Status: Active  
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-24
 
 ## UX Overview
 
@@ -47,10 +47,10 @@ When nothing is left, "All caught up" sums up what was filed this visit by categ
 ### Ways in
 
 - Overview's To do card: "Review N transaction(s)".
-- Activity: the inbox beside the title, with a dot while captures wait ("Review N pending transactions"), or plain while capturing is on and nothing waits ("Open Review").
+- Activity: the inbox beside the title, with a dot while captures wait ("Review N pending transactions"), or plain while capturing is on and nothing waits ("Open Review"). When old splits also wait, it opens a To do tray with Overview's Review row instead (see `docs/transactions.md`).
 - The desktop nav's Review tab and its count.
 
-Review belongs to the tab that opened it (Overview by default, Activity from Activity's row): that tab stays lit and the "‹" back link returns to it. See Sub-page Header in `docs/ui-patterns.md`.
+Review belongs to the tab that opened it (Overview by default, Activity from Activity's inbox): that tab stays lit and the "‹" back link returns to it. See Sub-page Header in `docs/ui-patterns.md`.
 
 ## Data and rules
 

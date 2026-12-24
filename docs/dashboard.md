@@ -1,7 +1,7 @@
 # Overview (dashboard)
 
 Status: Active  
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-24
 
 ## UX Overview
 
@@ -99,6 +99,8 @@ Savings is never shown as over budget. Each row is a link to Activity filtered b
 3. **Recurring items couldn't post**, when posting this month's recurring items failed. Retry reloads the month. The failure covers the whole run and does not name the item that failed.
 4. **Owed to you**, when split purchases have money owed back. Links to `/transactions/owed`.
 5. **N old splits need a share**, when purchases marked Split before shares still need one and the item has not been dismissed (it comes back once there are more than when it was dismissed). Links to `/transactions/splits`; its X dismisses it. Shared with Owed to you through `components/budget/use-old-splits.ts`.
+
+The Review and old splits rows come from `components/budget/todo-rows.tsx`, which Activity's To do tray uses too, so both read the same; dismissing old splits in either place hides them in both.
 
 First steps for a new account are on the Get started card, not here.
 

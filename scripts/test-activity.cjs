@@ -8,6 +8,7 @@ require("./ts-loader.cjs")
 const transactions = require("../lib/domain/financial/transactions.ts")
 const viewModels = require("../lib/domain/financial/view-models.ts")
 const activity = require("../lib/domain/financial/activity.ts")
+const { activityInbox } = require("../app/transactions/_lib/activity-inbox.ts")
 
 const record = (id, date, expense, amount, category, extra = {}) => transactions.createTransaction({ id, userId: "user_1", date, expense, amount, category, ...extra })
 const coffee = record("t1", "2026-12-11", "Coffee", "6.50", "wants", { tagId: "dining", cardId: "amex" })
@@ -63,6 +64,20 @@ function state(records, recurringRules = []) {
   const provider = fs.readFileSync(path.join(root, "components/privacy/financial-authority-provider.tsx"), "utf8")
   assert.ok(provider.includes('filters.projected === "only" ? "only" : filters.projected !== "exclude"'), "the provider passes the projected choice through")
   assert.ok(provider.includes('marks: filters.marks?.split(",")'), "the provider passes marks through")
+}
+
+// --- The inbox: only what Activity no longer shows -----------------------------------------
+{
+  const inbox = (input) => activityInbox({ unlocked: true, captureEnabled: true, pendingCount: 0, oldSplits: 0, ...input })
+  assert.deepEqual(inbox({ pendingCount: 3 }), { kind: "review", label: "Review 3 pending transactions", dot: true }, "captures alone open Review")
+  assert.equal(inbox({ pendingCount: 1 }).label, "Review 1 pending transaction")
+  assert.deepEqual(inbox({ pendingCount: 2, captureEnabled: false }).kind, "review", "captures still waiting after capturing is turned off open Review")
+  assert.deepEqual(inbox({ oldSplits: 12 }), { kind: "old_splits", label: "12 old splits need a share", dot: true }, "old splits alone open Finish old splits")
+  assert.equal(inbox({ oldSplits: 1 }).label, "1 old split needs a share")
+  assert.deepEqual(inbox({ pendingCount: 3, oldSplits: 12 }), { kind: "tray", label: "To do, 2 items", dot: true }, "both open the To do tray")
+  assert.deepEqual(inbox({}), { kind: "review", label: "Open Review", dot: false }, "nothing waiting with capturing on opens Review, with no dot")
+  assert.deepEqual(inbox({ captureEnabled: false }), { kind: "hidden" }, "nothing waiting with capturing off hides it")
+  assert.deepEqual(inbox({ unlocked: false, pendingCount: 3, oldSplits: 12 }), { kind: "hidden" }, "hidden while the Vault is locked")
 }
 
 // --- Ranges and the list's filters ------------------------------------------------------

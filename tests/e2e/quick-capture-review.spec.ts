@@ -99,7 +99,7 @@ test("Quick Capture and Review persist, skip, finalize, and undo", async ({ page
   await expect(page.getByLabel("Review progress")).toHaveText("0 finalized · 0 skipped")
   await expect(page.locator("header").getByLabel("2 pending")).toBeVisible()
   await page.locator("header").getByRole("link", { name: "Overview" }).click()
-  await expect(page.getByRole("link", { name: "Open Review, 2 pending transactions" })).toBeVisible()
+  await expect(page.getByRole("region", { name: "To do" }).getByRole("link", { name: /Review 2 transactions/ })).toBeVisible()
   await page.locator("header").getByRole("link", { name: /Review/ }).click()
   await page.reload()
   await expect(page.getByTestId("encrypted-vault-locked-boundary")).toBeVisible()
@@ -110,7 +110,7 @@ test("Quick Capture and Review persist, skip, finalize, and undo", async ({ page
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /Review/ })).toHaveCount(0)
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Overview" }).click()
-  await page.getByRole("link", { name: "Open Review, 2 pending transactions" }).click()
+  await page.getByRole("region", { name: "To do" }).getByRole("link", { name: /Review 2 transactions/ }).click()
   const mobileCard = page.getByTestId("review-swipe-card")
   await mobileCard.scrollIntoViewIfNeeded()
   if (page.context().browser()?.browserType().name() === "chromium") {
