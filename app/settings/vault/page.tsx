@@ -10,7 +10,6 @@ import { BottomNav } from "@/components/layout/bottom-nav"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { ResponsiveConfirmDialog } from "@/components/ui/responsive-confirm-dialog"
-import { PrivacySetupFlow } from "@/components/privacy/privacy-setup-flow"
 import { VAULT_FLOW_DONE, VaultFlowDialog, type VaultFlow } from "@/components/privacy/vault-recovery-panel"
 import { useSnackbar } from "@/components/common/snackbar"
 import { RecentAuthDialog } from "@/components/auth/recent-auth-dialog"
@@ -106,15 +105,12 @@ export default function VaultSettingsPage() {
     void apiClient.getDevices().then((result) => setDeviceCount(activeDeviceCount(result.items))).catch(() => setDeviceCount(null))
   }, [])
 
-  if (authority.isLoading) return <div className="min-h-screen bg-background pb-mobile-nav" />
-  if (authority.isVaultSetupRequired) {
-    return (
-      <div className="min-h-screen bg-background pb-mobile-nav">
-        <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8"><PageHeader /><PrivacySetupFlow /></main>
-        <BottomNav />
-      </div>
-    )
-  }
+  // A Vault is set up in the setup flow, not here.
+  useEffect(() => {
+    if (!authority.isLoading && authority.isVaultSetupRequired) router.replace("/onboarding")
+  }, [authority.isLoading, authority.isVaultSetupRequired, router])
+
+  if (authority.isLoading || authority.isVaultSetupRequired) return <div className="min-h-screen bg-background pb-mobile-nav" />
 
   const unlocked = Boolean(authority.authority)
   const status = vaultStatus(unlocked, authority.unlockGraceMinutes)

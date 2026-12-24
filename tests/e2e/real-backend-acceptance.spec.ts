@@ -3,6 +3,7 @@ import { chooseCsv, importAll, undoDialog } from "./import-helpers"
 import { execFileSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import path from "node:path"
+import { completeOnboarding } from "./encrypted-fixture"
 
 const enabled = process.env.BUDGET_REAL_BACKEND_E2E === "1"
 test.skip(!enabled, "Requires the isolated local PHP/MySQL acceptance fixture")
@@ -19,15 +20,12 @@ test("real encrypted authority supports budget, capture, review, edit, delete, i
     { name: "sid_recent", value: account.recent_auth_token, domain: "127.0.0.1", path: "/", httpOnly: true },
   ])
   await page.addInitScript(csrf => { localStorage.setItem("budget.csrf_token", csrf) }, account.csrf_token)
+  await page.goto("/onboarding")
+  await completeOnboarding(page, "isolated acceptance vault password")
+  // Lock, so the steps below start from the lock screen as before.
   await page.goto("/settings/vault")
-  await page.getByTestId("privacy-setup-start").click()
-  await page.getByLabel("Vault passphrase", { exact: true }).fill("isolated acceptance vault password")
-  await page.getByLabel("Confirm Vault passphrase").fill("isolated acceptance vault password")
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
-  const recovery = await page.getByLabel("Recovery code", { exact: true }).innerText()
-  await page.getByText("I've saved my recovery code somewhere safe.").click()
-  await page.getByLabel("Enter the last 4 characters of your recovery code.").fill(recovery.replace(/-/g, "").slice(-4))
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await expect(page.getByTestId("vault-status")).toContainText(/Unlocked on this device|Locked/)
+  if (await page.getByTestId("vault-status").getByRole("button", { name: "Lock now" }).isVisible()) await page.getByTestId("vault-status").getByRole("button", { name: "Lock now" }).click()
   await page.goto("/")
   await page.getByRole("button", { name: "Use Vault passphrase" }).click()
   await page.getByLabel("Vault passphrase", { exact: true }).fill("isolated acceptance vault password")

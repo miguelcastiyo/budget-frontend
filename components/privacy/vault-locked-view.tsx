@@ -40,7 +40,7 @@ export function VaultLockedView() {
         {message && <p role="status" className="text-sm text-destructive">{message}</p>}
         {quickHint && <p role="status" className="text-sm text-muted-foreground">{QUICK_UNLOCK_MISSING_HINT}</p>}
         {!authority.isVaultSetupRequired && quickAvailable && <Button ref={quickButtonRef} type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void quickUnlock()}>{busy ? "Unlocking…" : "Quick Unlock"}</Button>}
-        {authority.isVaultSetupRequired ? <Button asChild className="min-h-11 w-full"><Link href="/settings/vault">Set up your Vault</Link></Button> : <button type="button" className="min-h-11 px-3 text-sm font-medium text-muted-foreground underline underline-offset-4" onClick={() => setPassphraseOpen(true)}>Use Vault passphrase</button>}
+        {authority.isVaultSetupRequired ? <Button asChild className="min-h-11 w-full"><Link href="/onboarding">Set up your Vault</Link></Button> : <button type="button" className="min-h-11 px-3 text-sm font-medium text-muted-foreground underline underline-offset-4" onClick={() => setPassphraseOpen(true)}>Use Vault passphrase</button>}
       </Card>
     </main>
     <VaultFlowDialog flow={passphraseOpen ? "unlock" : null} onOpenChange={setPassphraseOpen} onComplete={() => setPassphraseOpen(false)} />

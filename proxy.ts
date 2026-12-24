@@ -15,6 +15,7 @@ import { NextResponse, type NextRequest } from "next/server"
 // overwrites with the connecting client's address. Anywhere else a client can
 // set those headers, so outside Vercel no trust headers are sent at all.
 
+const DEVICE_ID_HEADER = "x-budget-device-id"
 const PROXY_SECRET_HEADER = "x-budget-proxy-secret"
 const CLIENT_IP_HEADER = "x-budget-client-ip"
 const CLIENT_PROTO_HEADER = "x-budget-client-proto"
@@ -25,10 +26,10 @@ export function proxy(request: NextRequest) {
   const backendOrigin = process.env.BACKEND_ORIGIN || DEFAULT_BACKEND_ORIGIN
   const destination = new URL(request.nextUrl.pathname + request.nextUrl.search, backendOrigin)
 
-  // Never pass through trust headers a client tried to set itself.
+  // The device ID is a client-generated grouping hint. Strip all other Budget headers from callers.
   const headers = new Headers(request.headers)
   for (const name of Array.from(headers.keys())) {
-    if (name.toLowerCase().startsWith("x-budget-")) headers.delete(name)
+    if (name.startsWith("x-budget-") && name !== DEVICE_ID_HEADER) headers.delete(name)
   }
 
   const secret = process.env.TRUSTED_PROXY_SECRET

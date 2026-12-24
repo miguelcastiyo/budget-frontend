@@ -46,7 +46,7 @@ function VaultLockedBanner() {
           <p className="text-[15px] font-semibold leading-tight">Set up your Vault</p>
           <p className="mt-0.5 text-[13px] text-muted-foreground">It protects your financial data</p>
         </div>
-        <Button asChild className="h-11 rounded-full px-5"><Link href="/settings/vault">Set up</Link></Button>
+        <Button asChild className="h-11 rounded-full px-5"><Link href="/onboarding">Set up</Link></Button>
       </section>
     )
   }

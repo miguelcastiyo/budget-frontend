@@ -46,7 +46,7 @@ Nothing shows while the Vault state is loading.
 
 - A banner says "Your Vault is locked · Unlock to see your numbers here". **Unlock** tries Quick Unlock when this device is enrolled; if that is cancelled, or Quick Unlock isn't enrolled, it opens the Vault tray (`VaultFlowDialog`, flow `unlock`). Other Quick Unlock errors show under the banner.
 - Rows that read Vault data show a lock icon instead of a value. They still open; the sub-page shows the usual locked view.
-- With no Vault yet, the banner says "Set up your Vault" and links to `/settings/vault`.
+- With no Vault yet, the banner says "Set up your Vault" and its **Set up** opens the setup flow (`/onboarding`, see [onboarding.md](onboarding.md)). `/settings/vault` sends such an account there too.
 
 ## Appearance
 

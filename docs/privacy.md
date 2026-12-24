@@ -25,11 +25,14 @@ legacy financial mutations cannot bypass the privacy boundary.
 `VaultManager` owns the in-memory `CryptoKey` and has `locked`, `unlocking`,
 `unlocked`, and `error` states.
 
-1. Setup generates the Vault key, passphrase wrapper, and recovery code wrapper
-   in the browser.
-2. The recovery code ceremony displays the code, supports copying it, requires
-   the user to confirm that it was saved, and verifies the last four
-   characters before continuing.
+1. Setup (`/onboarding`, see [onboarding.md](onboarding.md)) generates the
+   Vault key, passphrase wrapper, and recovery code wrapper in the browser. The
+   passphrase wrapper starts with a random placeholder passphrase that nobody
+   sees.
+2. The recovery kit screen shows the recovery code as a kit to download (a PDF
+   built on the device), print or copy. Saving it one of those ways unlocks
+   Continue. Afterwards the person turns on Quick Unlock, keeping the
+   placeholder, or sets their own passphrase, replacing its wrapper.
 3. The backend receives wrapped-key material and safe profile metadata, never
    the raw Vault key, passphrase, or recovery code. Once the backend accepts
    the Vault, the browser opens it with the keys it just made

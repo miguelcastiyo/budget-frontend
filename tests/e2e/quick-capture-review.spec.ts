@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test"
 import { execFileSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import path from "node:path"
+import { completeOnboarding } from "./encrypted-fixture"
 
 // Run only against the dedicated encrypted parity database and local backend.
 test("Quick Capture and Review persist, skip, finalize, and undo", async ({ page }) => {
@@ -16,15 +17,12 @@ test("Quick Capture and Review persist, skip, finalize, and undo", async ({ page
   ])
   await page.goto("/sign-in")
   await page.evaluate((csrf) => window.localStorage.setItem("budget.csrf_token", csrf), account.csrf_token)
+  await page.goto("/onboarding")
+  await completeOnboarding(page, "pending local test passphrase")
+  // Lock, so the steps below start from the lock screen as before.
   await page.goto("/settings/vault")
-  await page.getByTestId("privacy-setup-start").click()
-  await page.getByLabel("Vault passphrase", { exact: true }).fill("pending local test passphrase")
-  await page.getByLabel("Confirm Vault passphrase", { exact: true }).fill("pending local test passphrase")
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
-  const code = await page.getByLabel("Recovery code", { exact: true }).innerText()
-  await page.getByText("I've saved my recovery code somewhere safe.").click()
-  await page.getByLabel("Enter the last 4 characters of your recovery code.").fill(code.replace(/-/g, "").slice(-4))
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await expect(page.getByTestId("vault-status")).toContainText(/Unlocked on this device|Locked/)
+  if (await page.getByTestId("vault-status").getByRole("button", { name: "Lock now" }).isVisible()) await page.getByTestId("vault-status").getByRole("button", { name: "Lock now" }).click()
   await page.goto("/review")
   await page.getByRole("button", { name: "Use Vault passphrase" }).click()
   await page.getByLabel("Vault passphrase", { exact: true }).fill("pending local test passphrase")

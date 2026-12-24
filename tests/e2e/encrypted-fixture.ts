@@ -40,8 +40,8 @@ export type UnlockGraceServer = {
 }
 
 const VAULT_PASSPHRASE = "test v2 vault password 2026"
-// Vault setup is slow (key derivation and four screens), so each worker runs it once: the first
-// test creates the Vault through the setup screens and later tests start from a copy of the
+// Vault setup is slow (key derivation and the setup flow's screens), so each worker runs it once: the first
+// test creates the Vault through the setup flow and later tests start from a copy of the
 // metadata it stored. Setup writes no records, so nothing else carries over. Every test still
 // unlocks with the passphrase.
 let preparedVault: Record<string, unknown> | null = null
@@ -51,13 +51,14 @@ let preparedVault: Record<string, unknown> | null = null
  * 404 like a server with the feature disabled. `role` sets the signed-in account's role (member by default).
  * `accent` is the stored accent preset; without it the profile has none, like a backend that predates accents.
  * `freshVault: true` runs the setup screens even when this worker already has a Vault, and returns
- * the recovery code they showed as `recoveryCode`.
+ * the recovery code they showed as `recoveryCode`. `skipSetup: true` mocks the backend for an account
+ * that still needs setup and returns at once, for a test that drives the setup flow itself.
  */
-export async function setupEncryptedFixture(page: Page, capture: boolean, options: { unlockGrace?: boolean; role?: "owner" | "admin" | "member"; accent?: string; freshVault?: boolean } = {}) {
+export async function setupEncryptedFixture(page: Page, capture: boolean, options: { unlockGrace?: boolean; role?: "owner" | "admin" | "member"; accent?: string; freshVault?: boolean; skipSetup?: boolean } = {}) {
   const grace = { calls: [] as string[], current: null as { id: string; key: string } | null, lastKey: null as string | null, sequence: 0 }
   const graceUnavailable = { status: 404, json: { error: { code: "UNLOCK_GRACE_UNAVAILABLE", message: "Unlock grace is unavailable." } } }
   const graceBody = (current: { id: string; key: string }) => ({ grace_id: current.id, grace_key: current.key, idle_timeout_seconds: 600, expires_at: "2099-01-01T00:00:00Z" })
-  let metadata: Record<string, unknown> | null = preparedVault && !options.freshVault ? structuredClone(preparedVault) : null
+  let metadata: Record<string, unknown> | null = preparedVault && !options.freshVault && !options.skipSetup ? structuredClone(preparedVault) : null
   let recoveryCode: string | null = null
   let sequence = 0
   const records: Record<string, unknown>[] = []
@@ -96,6 +97,10 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
       metadata = { vault_id: "test-vault", crypto_profile_version: body.crypto_profile_version, passphrase: body.passphrase_wrap, recovery: body.recovery_wrap }
       return route.fulfill({ json: metadata })
     }
+    if (pathname === "/api/v1/me/vault/passphrase" && req.method() === "PUT" && metadata) {
+      metadata = { ...metadata, passphrase: req.postDataJSON().passphrase_wrap }
+      return route.fulfill({ json: metadata })
+    }
     if (pathname === "/api/v1/me/vault" && metadata) return route.fulfill({ json: metadata })
     if (pathname === "/api/v1/me/encrypted-records/sync") return route.fulfill({ json: { changes: records, next_cursor: String(sequence), has_more: false } })
     if (pathname === "/api/v1/me/encrypted-records" && req.method() === "POST") {
@@ -128,28 +133,15 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
     }
     return route.fulfill({ status: 404, json: {} })
   })
+  const unlockGrace: UnlockGraceServer = { calls: grace.calls, expire: () => { grace.current = null }, lastGraceKey: () => grace.lastKey }
+  const controls = { records, bodies, unlockGrace, failNext: (count: number) => { failRequests = count }, failBeforeNext: (count: number) => { failBeforeCommit = count } }
+  if (options.skipSetup) return { ...controls, recoveryCode }
   if (!metadata) {
-    await page.goto("/settings/vault")
-    await page.getByTestId("privacy-setup-start").click()
-    await page.getByLabel("Vault passphrase", { exact: true }).fill(VAULT_PASSPHRASE)
-    await page.getByLabel("Confirm Vault passphrase").fill(VAULT_PASSPHRASE)
-    await page.getByRole("button", { name: "Continue", exact: true }).click()
-    const recovery = await page.getByLabel("Recovery code", { exact: true }).innerText()
-    recoveryCode = recovery
-    await page.getByText("I've saved my recovery code somewhere safe.").click()
-    await page.getByLabel("Enter the last 4 characters of your recovery code.").fill(recovery.replace(/-/g, "").slice(-4))
-    const graceRequest = (method: string) => page.waitForResponse((response) => response.url().endsWith("/api/v1/me/vault/unlock-grace") && response.request().method() === method)
-    const graceStarted = graceRequest("POST")
-    await page.getByRole("button", { name: "Continue", exact: true }).click()
-    // The new Vault opens straight away, without asking for the passphrase it was just given.
-    await expect(page.getByTestId("vault-status")).toContainText("Unlocked on this device")
-    // Lock it, so each test starts from the lock screen with no unlock grace left over from setup.
+    await page.goto("/onboarding")
+    const graceStarted = page.waitForResponse((response) => response.url().endsWith("/api/v1/me/vault/unlock-grace") && response.request().method() === "POST")
+    recoveryCode = await completeOnboarding(page, VAULT_PASSPHRASE)
     await graceStarted
-    // Only a grace that started is ended on lock.
-    const graceEnded = options.unlockGrace ? graceRequest("DELETE") : null
-    await page.getByRole("button", { name: "Lock now" }).click()
-    await expect(page.getByTestId("vault-status")).toContainText("Locked")
-    await graceEnded
+    // Each test starts from the lock screen, with no unlock grace left over from setup: the server forgets it.
     grace.calls.length = 0
     grace.current = null
     grace.lastKey = null
@@ -163,6 +155,32 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
   await page.getByLabel("Vault passphrase", { exact: true }).fill(VAULT_PASSPHRASE)
   await page.getByRole("button", { name: "Unlock Vault" }).click()
   await expect(page.getByRole("link", { name: "Overview", exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 20000 })
-  const unlockGrace: UnlockGraceServer = { calls: grace.calls, expire: () => { grace.current = null }, lastGraceKey: () => grace.lastKey }
-  return { records, bodies, recoveryCode, unlockGrace, failNext: (count: number) => { failRequests = count }, failBeforeNext: (count: number) => { failBeforeCommit = count } }
+  return { ...controls, recoveryCode }
+}
+
+/**
+ * From the setup flow's first screen to Overview on the passphrase path: Get started, download the kit,
+ * Continue, then the passphrase (choosing it first where the device offers Quick Unlock).
+ * Returns the recovery key the kit showed.
+ */
+export async function completeOnboarding(page: Page, passphrase: string): Promise<string> {
+  await page.getByRole("button", { name: "Get started" }).click()
+  const key = page.getByLabel("Recovery key", { exact: true })
+  await expect(key).toBeVisible({ timeout: 20000 })
+  const recoveryKey = (await key.getAttribute("data-recovery-key"))!
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download kit" }).click()
+  await download
+  await page.getByRole("button", { name: "Continue", exact: true }).click()
+  const choice = page.getByTestId("onboarding-unlock")
+  const create = page.getByTestId("onboarding-passphrase")
+  await expect(choice.or(create)).toBeVisible({ timeout: 20000 })
+  if (await choice.isVisible()) {
+    await choice.getByText("A passphrase", { exact: true }).click()
+    await page.getByRole("button", { name: "Continue", exact: true }).click()
+  }
+  await create.getByLabel("Passphrase", { exact: true }).fill(passphrase)
+  await create.getByRole("button", { name: "Save passphrase" }).click()
+  await expect(page).toHaveURL(/\/$/, { timeout: 20000 })
+  return recoveryKey
 }

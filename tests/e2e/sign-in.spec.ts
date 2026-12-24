@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test"
-import { openSettings } from "./encrypted-fixture"
 
 const user = { id: "signin-1", email: "tester@example.test", display_name: "Tester", avatar_url: null, role: "member", onboarding_complete: true, email_verified: true, user_preferences: { appearance: { theme: "light" }, onboarding: { dismissed: true } } }
 const methods = [{ type: "password", provider_email: null, connected_at: null, last_used_at: null, can_remove: false }]
@@ -31,8 +30,8 @@ async function mockBackend(page: Page, options: { failSetupStatusAfterSignIn?: b
   return calls
 }
 
-async function signIn(page: Page) {
-  await page.goto("/sign-in")
+async function signIn(page: Page, returnTo?: string) {
+  await page.goto(returnTo ? `/sign-in?returnTo=${encodeURIComponent(returnTo)}` : "/sign-in")
   await page.getByText("Sign in with email and password").click()
   await page.locator("#email").fill("tester@example.test")
   await page.locator("#password").fill("correct horse battery")
@@ -42,13 +41,10 @@ async function signIn(page: Page) {
 test("after signing in, the account's sign-in methods are known without a reload", async ({ page }) => {
   test.setTimeout(60000)
   await mockBackend(page)
-  await signIn(page)
-  await expect(page.getByTestId("encrypted-vault-locked-boundary")).toBeVisible({ timeout: 20000 })
   await page.setViewportSize({ width: 375, height: 667 })
-  // Client-side navigation only: a reload would load the methods anyway.
-  await page.getByRole("link", { name: "Set up your Vault" }).click()
-  await expect(page).toHaveURL(/\/settings\/vault$/)
-  await openSettings(page)
+  // Client-side navigation only, straight to Settings after signing in: a reload would load the methods anyway.
+  await signIn(page, "/settings")
+  await expect(page).toHaveURL(/\/settings$/, { timeout: 20000 })
   await page.getByRole("button", { name: /Tester/ }).filter({ visible: true }).first().click()
   const profile = page.getByRole("dialog", { name: "Edit profile" })
   await expect(profile.getByText("Sign-in methods")).toBeVisible()
@@ -66,7 +62,8 @@ test("a sign-in that worked is not reported as failed when a follow-up request d
     }).observe(document, { childList: true, subtree: true, characterData: true })
   })
   await signIn(page)
-  await expect(page.getByTestId("encrypted-vault-locked-boundary")).toBeVisible({ timeout: 20000 })
-  await expect(page).toHaveURL(/\/$/)
+  // A new account goes on to setting up its Vault.
+  await expect(page.getByRole("heading", { name: "Only you can see your budget" })).toBeVisible({ timeout: 20000 })
+  await expect(page).toHaveURL(/\/onboarding$/)
   expect(await page.evaluate(() => (window as unknown as { sawSignInError?: boolean }).sawSignInError ?? false)).toBe(false)
 })

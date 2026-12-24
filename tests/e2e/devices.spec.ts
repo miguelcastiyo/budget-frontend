@@ -139,7 +139,7 @@ test("device removal reauthenticates without signing out", async ({ page }) => {
   expect(calls.reauthenticationAttempts).toBe(2)
 })
 
-test("expired devices with Quick Unlock remain removable", async ({ page }) => {
+test("signed-out devices with Quick Unlock remain removable", async ({ page }) => {
   const expired: DeviceSession = {
     id: "dev-expired",
     device_id: "dev-expired",
@@ -157,13 +157,29 @@ test("expired devices with Quick Unlock remain removable", async ({ page }) => {
   await mockDeviceApi(page, [
     expired,
     { ...expired, id: "dev-quick", device_id: "dev-quick", label: "Expired MacBook", quick_unlock: { status: "enabled" } },
+    {
+      ...expired,
+      id: "dev-pending",
+      device_id: "dev-pending",
+      label: "Device",
+      client_type: null,
+      last_seen_at: null,
+      expires_at: null,
+      quick_unlock: { status: "pending" },
+    },
   ])
   await page.goto("/settings/vault/devices")
   await expect(page.getByText("Old iPhone")).toBeVisible()
   await expect(page.getByText("Expired MacBook")).toBeVisible()
   await expect(page.getByText("Session expired · Quick Unlock on")).toBeVisible()
   await expect(page.getByText("Expired iPad")).toHaveCount(0)
-  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(2)
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(3)
+  await expect(page.getByText("Signed out · Quick Unlock setup incomplete")).toBeVisible()
+  await page.getByRole("button", { name: "Remove Device", exact: true }).click()
+  const sheet = page.getByRole("dialog", { name: "Remove this device?" })
+  await expect(sheet).toContainText("Quick Unlock setup on it is canceled.")
+  await page.keyboard.press("Escape")
+  await expect(sheet).toBeHidden()
   await page.getByRole("link", { name: "Back to Privacy & Vault" }).click()
   await expect(page.getByRole("link", { name: /Devices/ })).toContainText("1")
 })

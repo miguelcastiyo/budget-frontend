@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from "@playwright/test"
 import { execFileSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import path from "node:path"
+import { completeOnboarding } from "./encrypted-fixture"
 
 const backendRoot = path.resolve(process.cwd(), "../budget-backend")
 test.skip(process.env.BUDGET_REAL_BACKEND_E2E !== "1", "Requires the local PHP backend and the MySQL parity database on :3307")
@@ -30,39 +31,35 @@ test("new account completes Vault setup without migration", async ({ page }, tes
   const account = seed(testInfo)
   await signIn(page, account)
   await page.goto("/")
-  await expect(page.getByTestId("encrypted-vault-locked-boundary")).toContainText("Vault setup required")
-  await page.getByRole("link", { name: "Set up your Vault" }).click()
-  await expect(page.getByTestId("privacy-setup-flow")).toBeVisible()
-  await page.getByTestId("privacy-setup-start").click()
-  await page.getByLabel("Vault passphrase", { exact: true }).fill("new account vault passphrase")
-  await page.getByLabel("Confirm Vault passphrase", { exact: true }).fill("new account vault passphrase")
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
-  await expect(page.getByTestId("recovery-code-ceremony")).toBeVisible()
-  const displayedCode = await page.getByLabel("Recovery code", { exact: true }).innerText()
-  await page.getByText("I've saved my recovery code somewhere safe.").click()
-  await page.getByLabel("Enter the last 4 characters of your recovery code.").fill(displayedCode.replace(/-/g, "").slice(-4))
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "Vault status" })).toBeVisible()
+  await expect(page).toHaveURL(/\/onboarding$/)
+  await completeOnboarding(page, "new account vault passphrase")
   const privacy = await page.evaluate(async () => (await fetch("/api/v1/me/privacy")).json()) as { financial_privacy_state: string }
   expect(privacy.financial_privacy_state).toBe("encrypted")
-  await page.getByRole("button", { name: /Vault Locked/ }).click()
-  await page.getByLabel("Vault passphrase", { exact: true }).fill("new account vault passphrase")
-  await page.getByRole("button", { name: "Unlock Vault" }).click()
-  await expect(page.getByText("Unlocked on this device")).toBeVisible()
+  await unlockFromVaultSettings(page, "new account vault passphrase")
 })
+
+/** Locks the Vault on Privacy & Vault if it is open, then unlocks it there with the passphrase. */
+async function unlockFromVaultSettings(page: Page, passphrase: string) {
+  await page.goto("/settings/vault")
+  const status = page.getByTestId("vault-status")
+  await expect(status).toContainText(/Unlocked on this device|Locked/)
+  if (await status.getByRole("button", { name: "Lock now" }).isVisible()) await status.getByRole("button", { name: "Lock now" }).click()
+  await status.getByRole("button", { name: "Unlock", exact: true }).click()
+  await page.getByRole("dialog", { name: "Unlock your Vault" }).getByLabel("Vault passphrase", { exact: true }).fill(passphrase)
+  await page.getByRole("dialog", { name: "Unlock your Vault" }).getByRole("button", { name: /^Unlock/ }).click()
+  await expect(status).toContainText("Unlocked on this device")
+}
 
 test("accepted Vault initialization can be retried after a lost response", async ({ page }, testInfo) => {
   test.setTimeout(90000)
   const account = seed(testInfo)
   await signIn(page, account)
-  await page.goto("/settings/vault")
-  await page.getByTestId("privacy-setup-start").click()
-  await page.getByLabel("Vault passphrase", { exact: true }).fill("isolated retry vault passphrase")
-  await page.getByLabel("Confirm Vault passphrase").fill("isolated retry vault passphrase")
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
-  const code = await page.getByLabel("Recovery code", { exact: true }).innerText()
-  await page.getByText("I've saved my recovery code somewhere safe.").click()
-  await page.getByLabel("Enter the last 4 characters of your recovery code.").fill(code.replace(/-/g, "").slice(-4))
+  await page.goto("/onboarding")
+  await page.getByRole("button", { name: "Get started" }).click()
+  await expect(page.getByLabel("Recovery key", { exact: true })).toBeVisible({ timeout: 20000 })
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download kit" }).click()
+  await download
   let submissions = 0
   let firstPayload = ""
   await page.route("**/api/v1/me/vault", async route => {
@@ -82,12 +79,16 @@ test("accepted Vault initialization can be retried after a lost response", async
   await page.getByRole("button", { name: "Continue", exact: true }).click()
   await expect(page.getByRole("alert")).toBeVisible()
   await page.getByRole("button", { name: "Continue", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "Vault status" })).toBeVisible()
+  await expect(page.getByTestId("onboarding-unlock").or(page.getByTestId("onboarding-passphrase"))).toBeVisible({ timeout: 20000 })
   expect(submissions).toBe(2)
-  await page.getByRole("button", { name: /Vault Locked/ }).click()
-  await page.getByLabel("Vault passphrase", { exact: true }).fill("isolated retry vault passphrase")
-  await page.getByRole("button", { name: "Unlock Vault" }).click()
-  await expect(page.getByText("Unlocked on this device")).toBeVisible()
+  if (await page.getByTestId("onboarding-unlock").isVisible()) {
+    await page.getByText("A passphrase", { exact: true }).click()
+    await page.getByRole("button", { name: "Continue", exact: true }).click()
+  }
+  await page.getByLabel("Passphrase", { exact: true }).fill("isolated retry vault passphrase")
+  await page.getByRole("button", { name: "Save passphrase" }).click()
+  await expect(page).toHaveURL(/\/$/, { timeout: 20000 })
+  await unlockFromVaultSettings(page, "isolated retry vault passphrase")
   const browser = page.context().browser()
   if (!browser) throw new Error("Browser context unavailable")
   const secondContext = await browser.newContext({ baseURL: new URL(page.url()).origin })

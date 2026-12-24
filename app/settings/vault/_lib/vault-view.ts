@@ -20,12 +20,9 @@ export function deviceName(device: DeviceSession): string {
   return device.label.trim() || "Unnamed device"
 }
 
-/**
- * A device that can still unlock the Vault: signed in, or signed out but with Quick Unlock still on
- * (removing it turns that off). Everything else is a signed-out session, listed only on request.
- */
-export function canStillUnlock(device: DeviceSession): boolean {
-  return device.status === "active" || device.quick_unlock.status === "enabled"
+/** Signed-in devices and devices with an active or unfinished Quick Unlock enrollment can be removed. */
+function canRemoveDevice(device: DeviceSession): boolean {
+  return device.status === "active" || device.quick_unlock.status !== "not_enabled"
 }
 
 export interface DeviceGroups {
@@ -43,8 +40,8 @@ export function groupDevices(devices: DeviceSession[]): DeviceGroups {
   const rest = devices.filter((device) => device !== current).sort((a, b) => lastTime(b) - lastTime(a))
   return {
     current,
-    others: rest.filter(canStillUnlock),
-    signedOut: rest.filter((device) => !canStillUnlock(device)),
+    others: rest.filter(canRemoveDevice),
+    signedOut: rest.filter((device) => !canRemoveDevice(device)),
   }
 }
 
@@ -62,14 +59,19 @@ export function shortDate(iso: string | null, now: Date): string | null {
 }
 
 function quickUnlockPart(device: DeviceSession): string {
-  return device.quick_unlock.status === "enabled" ? "Quick Unlock on" : "passphrase only"
+  if (device.quick_unlock.status === "enabled") return "Quick Unlock on"
+  if (device.quick_unlock.status === "pending") return "Quick Unlock setup incomplete"
+  return "passphrase only"
+}
+
+function inactiveDeviceStatus(device: DeviceSession): string {
+  return device.status === "revoked" || device.expires_at === null ? "Signed out" : "Session expired"
 }
 
 /** "Active now · Quick Unlock on", "Last used Dec 12 · passphrase only", "Session expired · Quick Unlock on". */
 export function deviceLine(device: DeviceSession, now: Date): string {
   if (device.is_current) return `Active now · ${quickUnlockPart(device)}`
-  if (device.status === "expired") return `Session expired · ${quickUnlockPart(device)}`
-  if (device.status === "revoked") return `Signed out · ${quickUnlockPart(device)}`
+  if (device.status !== "active") return `${inactiveDeviceStatus(device)} · ${quickUnlockPart(device)}`
   const used = shortDate(device.last_seen_at ?? device.created_at, now)
   return `${used ? `Last used ${used}` : "Signed in"} · ${quickUnlockPart(device)}`
 }
@@ -100,25 +102,32 @@ export interface RemoveView {
 /** The remove sheet's words, for this device or another one. */
 export function removeView(device: DeviceSession, now: Date): RemoveView {
   const name = deviceName(device)
+  const quickUnlockPending = device.quick_unlock.status === "pending"
   if (device.is_current) {
+    const quickUnlock = quickUnlockPending
+      ? "Quick Unlock setup on this device is canceled."
+      : device.quick_unlock.status === "enabled" ? "Quick Unlock on this device stops working." : "You'll sign in and unlock again with your passphrase."
     return {
       title: "Sign out of this device?",
       subtitle: "The device you're using now",
       lines: [
         "Signs you out here, and your Vault locks.",
-        device.quick_unlock.status === "enabled" ? "Quick Unlock on this device stops working." : "You'll sign in and unlock again with your passphrase.",
+        quickUnlock,
         "Your Vault, passphrase and recovery code don't change.",
       ],
       button: "Sign out of this device",
     }
   }
   const used = shortDate(device.last_seen_at ?? device.created_at, now)
+  const quickUnlock = quickUnlockPending
+    ? "Quick Unlock setup on it is canceled."
+    : device.quick_unlock.status === "enabled" ? "Quick Unlock on it stops working." : "It will need the passphrase to unlock again."
   return {
     title: "Remove this device?",
-    subtitle: device.status === "active" ? (used ? `Last used ${used}` : "Signed in") : "Session expired",
+    subtitle: device.status === "active" ? (used ? `Last used ${used}` : "Signed in") : inactiveDeviceStatus(device),
     lines: [
       device.status === "active" ? "It's signed out and its Vault locks." : "It stays signed out.",
-      device.quick_unlock.status === "enabled" ? "Quick Unlock on it stops working." : "It will need the passphrase to unlock again.",
+      quickUnlock,
       "Your Vault, passphrase and recovery code don't change.",
     ],
     button: `Remove ${name}`,

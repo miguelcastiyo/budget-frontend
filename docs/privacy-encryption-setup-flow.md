@@ -8,6 +8,11 @@ authority. The new Vault opens straight away with the keys the browser just
 made; the user doesn't unlock it again. The recovery code format is in
 `privacy.md`.
 
+The screens are the setup flow at `/onboarding` ([onboarding.md](onboarding.md)).
+The Vault is first wrapped with a random placeholder passphrase. The person then
+turns on Quick Unlock, which leaves the placeholder in place, or sets their own
+passphrase, which replaces the placeholder's wrapper.
+
 There is no plaintext financial migration or legacy route fallback. Existing
 financial recovery is handled through the documented CSV workflow before Vault
 setup; migration staging and cutover endpoints are retired.

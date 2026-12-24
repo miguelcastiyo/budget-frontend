@@ -37,6 +37,8 @@ function forward(url, headers = {}) {
 const budgetHeaders = (sent) => Object.keys(sent).filter((name) => name.startsWith("x-budget-")).sort()
 const spoofed = { "X-Budget-Proxy-Secret": "forged", "X-Budget-Client-IP": "6.6.6.6", "X-Budget-Client-Proto": "https", "X-Budget-Anything": "x" }
 
+const DEVICE = "dev_abcdefghijklmnop"
+
 const checks = []
 const check = (label, passed) => checks.push([label, Boolean(passed)])
 
@@ -53,8 +55,12 @@ withEnv({ BACKEND_ORIGIN: "https://api.example.test", TRUSTED_PROXY_SECRET: SECR
   const fallback = forward("https://app.example.test/api/v1/me", { "x-forwarded-for": " 198.51.100.1 , 10.0.0.1" })
   check("falls back to the first x-forwarded-for entry", fallback.sent["x-budget-client-ip"] === "198.51.100.1")
 
-  const forged = forward("https://app.example.test/api/v1/me", { ...spoofed, "x-real-ip": "203.0.113.9" })
-  check("client-sent x-budget-* headers are replaced by the proxy's own", forged.sent["x-budget-proxy-secret"] === SECRET && forged.sent["x-budget-client-ip"] === "203.0.113.9" && !("x-budget-anything" in forged.sent))
+  const forged = forward("https://app.example.test/api/v1/me", {
+    ...spoofed, "x-real-ip": "203.0.113.9", "X-Budget-Device-ID": DEVICE,
+  })
+  check("client-sent proxy trust headers are replaced by the proxy's own", forged.sent["x-budget-proxy-secret"] === SECRET && forged.sent["x-budget-client-ip"] === "203.0.113.9" && !("x-budget-anything" in forged.sent))
+
+  check("the device hint survives trusted proxy forwarding", forged.sent["x-budget-device-id"] === DEVICE)
 
   const noIp = forward("https://app.example.test/api/v1/me", spoofed)
   check("no client IP available: no trust headers, spoofed ones removed", budgetHeaders(noIp.sent).length === 0)
@@ -74,7 +80,8 @@ withEnv({ BACKEND_ORIGIN: "https://api.example.test", TRUSTED_PROXY_SECRET: SECR
 })
 
 withEnv({}, () => {
-  const { destination } = forward("http://127.0.0.1:3000/api/v1/health")
+  const { destination, sent } = forward("http://127.0.0.1:3000/api/v1/health", { "X-Budget-Device-ID": DEVICE })
+  check("the device hint survives local forwarding", sent["x-budget-device-id"] === DEVICE)
   check("defaults to the local backend when BACKEND_ORIGIN is unset", destination === "http://localhost:8000/api/v1/health")
 })
 

@@ -40,6 +40,19 @@ assert.equal(view.signedOutToggle(4, false), "Show 4 signed-out sessions")
 assert.equal(view.signedOutToggle(1, false), "Show 1 signed-out session")
 assert.equal(view.signedOutToggle(4, true), "Hide signed-out sessions")
 
+// Quick Unlock enrollments stay removable after session history is pruned.
+const retainedQuick = device("retained", { label: "Device", status: "expired", client_type: null, expires_at: null, quick_unlock: { status: "enabled" } })
+const retainedPending = device("pending", { ...retainedQuick, id: "pending", device_id: "pending", quick_unlock: { status: "pending" } })
+const retained = [retainedQuick, retainedPending]
+assert.deepEqual(view.groupDevices(retained), { current: null, others: retained, signedOut: [] })
+assert.equal(view.activeDeviceCount(retained), 0)
+assert.equal(view.deviceLine(retainedQuick, now), "Signed out · Quick Unlock on")
+assert.equal(view.deviceLine(retainedPending, now), "Signed out · Quick Unlock setup incomplete")
+assert.equal(view.removeView(retainedQuick, now).subtitle, "Signed out")
+assert.equal(view.removeView(retainedQuick, now).lines[1], "Quick Unlock on it stops working.")
+assert.equal(view.removeView(retainedPending, now).lines[1], "Quick Unlock setup on it is canceled.")
+assert.equal(view.removeAction(retainedPending).label, "Remove")
+
 // Remove sheet
 assert.deepEqual(view.removeView(chrome, now), {
   title: "Remove this device?",

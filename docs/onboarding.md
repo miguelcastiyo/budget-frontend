@@ -1,6 +1,46 @@
 # Onboarding
 
-Status: Retired
-Last reviewed: 2026-10-03
+Status: Current
+Last reviewed: 2026-12-23
 
-See the [onboarding status](../../docs-internal/product/features/onboarding.md).
+A new account sets up its Vault at `/onboarding`: a full-screen flow with no bottom nav. It asks for one thing that takes a minute (saving the recovery kit) and one choice (how to unlock). Nobody invents a passphrase unless they choose one.
+
+## Getting there
+
+An account in `vault_setup_required` is sent to `/onboarding`:
+
+- from any page that would show the lock screen (`EncryptedVaultBoundary` redirects);
+- from Privacy & Vault (`/settings/vault` redirects);
+- from the Settings banner, whose **Set up** links here.
+
+`/settings` itself stays reachable. An account that already has a Vault and isn't partway through setup is sent from `/onboarding` to Overview.
+
+## Screens
+
+1. **Only you can see your budget** (intro). What you see next to what the server stores, then three points: the server can't see the numbers, there's no bank connection, and it's easy to open. The third names this device's Quick Unlock ("After setup, Face ID unlocks it in a glance"), or says one passphrase opens it where Quick Unlock isn't available. **Get started**.
+2. **Save your recovery kit** (1 of 2). Opening this screen creates the Vault on the device with a random placeholder passphrase that nobody sees (`createVault`). Nothing is sent yet. The kit card shows the email, today's date and the recovery key in 13 groups of 4.
+   - **Download kit** saves `Budget recovery kit.pdf` (`lib/privacy/recovery-kit.ts`, a one-page PDF built by hand, with no library). On a phone or tablet it opens the share sheet (`navigator.share`) so the file can go to Files, Drive and so on; elsewhere it downloads.
+   - **Print** prints a plain kit page (shown only in print).
+   - **Copy key** copies the key.
+   - Any of the three shows a "Kit saved" / "Kit sent to print" / "Key copied" line with **Save again** (which repeats that action), and **Continue** replaces the three buttons. Back returns to the intro and throws the Vault away, so the next visit shows a new key.
+   - **Continue** stores the Vault (`POST /me/vault`), then opens it with the keys already in memory (`adoptCreatedVault`). The kit only works from this point.
+3. **How do you want to unlock?** (2 of 2). Two cards: Quick Unlock, named for the device and marked Recommended, or **A passphrase**. There's no Back here, because the Vault already exists.
+   - **Turn on Face ID** (or Touch ID and so on) enrolls Quick Unlock (`enrollQuickUnlock`) and goes to Overview. A cancelled prompt says it wasn't turned on and stays here.
+   - With **A passphrase** selected, **Continue** goes to the next screen.
+   - Where Quick Unlock isn't available, this screen is skipped.
+4. **Create a passphrase** (2 of 2). One field, shown as typed, with a Hide button and two live checks: "12 or more characters" and "Not a common word or pattern" (`newPassphraseChecks`). **Save passphrase** replaces the placeholder's wrapper with one for their passphrase (`changePassphrase`) and goes to Overview. **Use Face ID instead** goes back to the choice where Quick Unlock is available.
+
+The progress bar counts the kit and the unlock choice; the intro comes before it.
+
+Choosing Quick Unlock leaves the placeholder passphrase in place. On another device, or if Quick Unlock stops working, the recovery kit opens the Vault and sets a passphrase (the recovery flow).
+
+## Leaving partway
+
+- Before **Continue** on the kit: nothing was stored. The next visit starts at the intro with a new key.
+- After it: the flow saves `{ step: "unlock" }` in `localStorage` under `budget.onboarding.v1:<account id>`, and nothing else. A reload while the Vault is still open (unlock grace) comes back to the unlock choice. Once it's locked, `/onboarding` clears that entry and goes to Overview, where the lock screen takes over.
+
+The rules are in `lib/onboarding/flow.ts` (`resolveOnboardingStep`), checked by `npm run test:onboarding-flow`. The screens are in `components/onboarding/`. Browser tests: `tests/e2e/onboarding.spec.ts`.
+
+## Device names
+
+`quickUnlockName` guesses from the browser's description of itself: iPhone and iPad "Face ID", Mac "Touch ID", Windows "Windows Hello", Android "fingerprint or face unlock", anything else "Quick Unlock". iPadOS Safari reports itself as a Mac, so a Mac with a touch screen counts as an iPad. Face ID is wrong on an iPhone SE, which has Touch ID; there's no reliable way to tell from the browser.

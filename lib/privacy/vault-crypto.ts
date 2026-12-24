@@ -45,12 +45,19 @@ function cryptoApi(): Crypto {
   return window.crypto
 }
 
-export function validateNewPassphrase(passphrase: string): string | null {
+/** The two rules a new passphrase must meet, checked separately so a form can show each one. */
+export function newPassphraseChecks(passphrase: string): { longEnough: boolean; notCommon: boolean } {
   const normalized = passphrase.trim().toLowerCase().replace(/\s+/g, "")
-  if (normalized.length < 12) return "Use at least 12 characters for your Vault passphrase."
-  if (/^(.)\1+$/.test(normalized) || /^(password|qwerty|budget|123456|letmein)+$/.test(normalized)) {
-    return "Choose a longer, unique Vault passphrase that is not a common word or pattern."
+  return {
+    longEnough: normalized.length >= 12,
+    notCommon: normalized.length > 0 && !/^(.)\1+$/.test(normalized) && !/^(password|qwerty|budget|123456|letmein)+$/.test(normalized),
   }
+}
+
+export function validateNewPassphrase(passphrase: string): string | null {
+  const checks = newPassphraseChecks(passphrase)
+  if (!checks.longEnough) return "Use at least 12 characters for your Vault passphrase."
+  if (!checks.notCommon) return "Choose a longer, unique Vault passphrase that is not a common word or pattern."
   return null
 }
 

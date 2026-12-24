@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation"
+import { OnboardingFlow } from "@/components/onboarding/onboarding-flow"
 
-export default function LegacyOnboardingRoute() {
-  redirect("/")
+export default function OnboardingPage() {
+  return <OnboardingFlow />
 }
