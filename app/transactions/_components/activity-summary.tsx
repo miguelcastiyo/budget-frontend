@@ -5,7 +5,7 @@ import { withFrom } from "@/lib/navigation/origin"
 import type { ReactNode } from "react"
 import { ChevronRight, HandCoins, PiggyBank } from "lucide-react"
 import { owedSummaryLine, type OwedSummary } from "@/lib/domain/financial/split"
-import { formatCurrency, formatCurrencyCents } from "@/lib/formatters"
+import { formatCurrency, formatCurrencyCents, formatWholeDollars } from "@/lib/formatters"
 import type { PartRow } from "@/lib/domain/financial/activity"
 import type { Category } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
@@ -15,7 +15,7 @@ const PART_COLORS: Record<Category, string> = { needs: "bg-needs", wants: "bg-wa
 
 /**
  * The month at a glance, straight on the page: what reached the budget against the whole budget, a bar by part,
- * and one line for Needs, Wants and Savings (each filters to itself). When funds paid for some of the month's
+ * and one line for Needs, Wants and Savings in whole dollars, so it fits a phone (each filters to itself). When funds paid for some of the month's
  * purchases, a quiet link says how much, and filters to them.
  */
 export function MonthSummary({ monthWord, total, budget, parts, fundPaid, onPart, onFundPaid }: {
@@ -49,7 +49,7 @@ export function MonthSummary({ monthWord, total, budget, parts, fundPaid, onPart
           >
             <span aria-hidden="true" className={cn("size-2 rounded-[2px]", PART_COLORS[part.category])} />
             <span className="text-muted-foreground">{part.label}</span>
-            <span className="font-semibold tabular-nums"><Amount>{formatCurrency(part.spent)}</Amount></span>
+            <span className="font-semibold tabular-nums"><Amount>{formatWholeDollars(part.spent)}</Amount></span>
           </button>
         ))}
       </div>

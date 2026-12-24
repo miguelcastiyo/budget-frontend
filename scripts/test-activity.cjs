@@ -116,6 +116,8 @@ const references = { tags: [{ id: "dining", name: "Dining out" }, { id: "food", 
   assert.equal(activity.activityTitle("month", "2025-12", null, "2026-12-11"), "December 2025", "with the year in another year")
   assert.equal(activity.activityTitle("last_30_days", "2026-12", null, "2026-12-11"), "Last 30 days", "or the range")
   assert.equal(activity.activityTitle("all", "2026-12", null, "2026-12-11"), "All time")
+  const { formatWholeDollars } = require("../lib/formatters.ts")
+  assert.deepEqual(["536.03", "1491.00", "577.50", "0.40"].map(formatWholeDollars), ["$536", "$1,491", "$578", "$0"], "the parts' line shows whole dollars")
 
   assert.equal(activity.filteredTitle({ ...F, categories: ["wants"], tagIds: ["dining"] }, references, "2026-12", TODAY), "Dining out in December", "the narrowest filter names the result")
   assert.equal(activity.filteredTitle({ ...F, categories: ["wants"] }, references, "2026-12", TODAY), "Wants in December")

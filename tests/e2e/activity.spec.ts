@@ -49,7 +49,7 @@ test("the month view sums the month by day and part, and a part filters to itsel
   // Filters sit inside search; no chips show until a filter is on.
   await expect(page.getByRole("toolbar", { name: "Filters on" })).toHaveCount(0)
   await expect(page.getByTestId("activity-month-total")).toHaveText("$68.60")
-  await expect(page.getByTestId("activity-part-wants")).toContainText("$6.50")
+  await expect(page.getByTestId("activity-part-wants")).toContainText("$7")
 
   // Days carry their total, and amounts have no minus sign.
   const list = main.getByRole("region", { name: "Transactions" })

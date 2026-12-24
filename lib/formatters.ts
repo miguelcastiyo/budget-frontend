@@ -12,6 +12,16 @@ export function formatCurrencyCents(cents: number): string {
   return formatCurrency(cents / 100)
 }
 
+/** Whole dollars for a line that has to stay short, rounded to the nearest dollar: $536, $1,491. */
+export function formatWholeDollars(amount: string | number): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(parseDisplayMoney(amount))
+}
+
 /** `formatSavingsCurrency` from cents: $1,500 or $12.50. */
 export function formatSavingsCents(cents: number): string {
   return formatSavingsCurrency(cents / 100)
