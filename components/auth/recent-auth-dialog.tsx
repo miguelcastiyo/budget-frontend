@@ -177,7 +177,6 @@ export function RecentAuthDialog({
               <GoogleLogin
                 key={google.challenge?.challenge_id ?? "google-confirmation"}
                 nonce={google.challenge?.nonce}
-                {...{ essential_claims: "auth_time" }}
                 auto_select={false}
                 {...{ button_auto_select: false }}
                 onSuccess={handleGoogleSuccess}

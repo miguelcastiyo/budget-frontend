@@ -407,7 +407,6 @@ function SignInPageContent() {
                   <GoogleLogin
                     key={google.challenge?.challenge_id ?? "google-session"}
                     nonce={google.challenge?.nonce}
-                    {...{ essential_claims: "auth_time" }}
                     onSuccess={(credentialResponse) => void handleGoogleSignIn(credentialResponse)}
                     onError={() => {
                       setInviteError("generic")
@@ -517,7 +516,6 @@ function SignInPageContent() {
             <GoogleLogin
             key={google.challenge?.challenge_id ?? "google-session"}
             nonce={google.challenge?.nonce}
-            {...{ essential_claims: "auth_time" }}
               onSuccess={(credentialResponse) => void handleGoogleSignIn(credentialResponse)}
               onError={() => setError("Google sign-in was canceled or failed.")}
               theme={googleButtonTheme}
