@@ -16,10 +16,9 @@ import {
   type ActivityFilters,
   type ActivityWhen,
 } from "@/lib/domain/financial/activity"
-import type { Category } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
+import { getCategoryColorClass } from "@/lib/formatters"
 
-const DOTS: Record<Category, string> = { needs: "bg-needs", wants: "bg-wants", savings: "bg-savings" }
 const WHENS: ActivityWhen[] = ["month", "last_30_days", "this_year", "all", "custom"]
 const COLLAPSED_TAGS = 6
 
@@ -176,7 +175,7 @@ export function FilterSheet({
         <Group title="Category">
           {CATEGORIES.map((category) => (
             <Chip key={category} on={draft.categories.includes(category)} onClick={() => set({ categories: toggle(draft.categories, category) })}>
-              <span aria-hidden="true" className={cn("size-2 rounded-[2px]", DOTS[category])} />
+              <span aria-hidden="true" className={cn("size-2 rounded-[2px]", getCategoryColorClass(category))} />
               {CATEGORY_LABELS[category]}
             </Chip>
           ))}

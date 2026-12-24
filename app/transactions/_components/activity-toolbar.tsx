@@ -2,10 +2,9 @@
 
 import { Search, SlidersHorizontal, X } from "lucide-react"
 import type { FilterChip } from "@/lib/domain/financial/activity"
-import type { Category } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
+import { getCategoryColorClass } from "@/lib/formatters"
 
-const DOTS: Record<Category, string> = { needs: "bg-needs", wants: "bg-wants", savings: "bg-savings" }
 
 /** Search, with the Filters button inside it showing how many are on. */
 export function SearchField({ value, onChange, filterCount, onFilters }: { value: string; onChange: (value: string) => void; filterCount: number; onFilters: () => void }) {
@@ -46,7 +45,7 @@ export function FilterChips({ chips, onRemove }: { chips: FilterChip[]; onRemove
     <div role="toolbar" aria-label="Filters on" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
       {chips.map((chip) => (
         <button key={chip.key} type="button" onClick={() => onRemove(chip.key)} className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium text-background transition-colors" aria-label={`Remove ${chip.label}`}>
-          {chip.category && <span aria-hidden="true" className={cn("size-2 rounded-[2px]", DOTS[chip.category])} />}
+          {chip.category && <span aria-hidden="true" className={cn("size-2 rounded-[2px]", getCategoryColorClass(chip.category))} />}
           {chip.label}
           <X className="size-[13px]" aria-hidden="true" />
         </button>

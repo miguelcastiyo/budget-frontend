@@ -1,6 +1,6 @@
 import type { Category, TransactionSuggestion } from "@/lib/domain/financial/app-types"
 import type { PendingTransaction, PendingTransactionInput } from "@/lib/domain/financial/pending-transactions"
-import { formatMoneyCents, tryParseMoneyCents } from "@/lib/domain/financial/money"
+import { formatMoneyCents, parseTypedMoneyCents } from "@/lib/domain/financial/money"
 import { splitDraftShare, type SplitSettle } from "@/lib/domain/financial/split"
 
 /**
@@ -102,14 +102,14 @@ export type MissingField = "amount" | "description" | "category" | "tag" | "shar
 /** A split draft's share: null when Split is off, with the error to show when it can't be saved. */
 export function draftShare(draft: ReviewDraft): { totalCents: number; shareCents: number | null; error: string | null } | null {
   if (!draft.isSplit) return null
-  const totalCents = tryParseMoneyCents(draft.amount) ?? 0
-  const share = splitDraftShare({ on: true, shareMode: draft.splitShareMode, otherShare: draft.splitOtherShare, rest: draft.splitSettle }, totalCents, (value) => { const cents = tryParseMoneyCents(value); return cents && cents > 0 ? cents : null })
+  const totalCents = parseTypedMoneyCents(draft.amount) ?? 0
+  const share = splitDraftShare({ on: true, shareMode: draft.splitShareMode, otherShare: draft.splitOtherShare, rest: draft.splitSettle }, totalCents, (value) => { const cents = parseTypedMoneyCents(value); return cents && cents > 0 ? cents : null })
   return { totalCents, shareCents: share.shareCents, error: share.error }
 }
 
 export function missingFields(draft: ReviewDraft, activeTagIds: ReadonlySet<string>): MissingField[] {
   const missing: MissingField[] = []
-  const cents = tryParseMoneyCents(draft.amount)
+  const cents = parseTypedMoneyCents(draft.amount)
   if (cents === null || cents <= 0) missing.push("amount")
   if (!draft.description.trim()) missing.push("description")
   if (!draft.category) missing.push("category")
@@ -136,8 +136,10 @@ export function draftInput(draft: ReviewDraft): PendingTransactionInput {
   // Split: the transaction's amount is your share, and what you paid goes beside it.
   const share = draftShare(draft)
   const split = share && share.shareCents != null && !share.error && share.totalCents > 0 ? { amount: formatMoneyCents(share.shareCents), split: { totalCents: share.totalCents, settle: draft.splitSettle } } : null
+  // Saved in canonical form: "$1,250.5" typed becomes "1250.50".
+  const typed = parseTypedMoneyCents(draft.amount)
   return {
-    amount: split ? split.amount : draft.amount,
+    amount: split ? split.amount : typed === null ? draft.amount : formatMoneyCents(typed),
     ...(split ? { split: split.split } : {}),
     description: draft.description,
     date: draft.date,

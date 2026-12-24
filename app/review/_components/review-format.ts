@@ -1,7 +1,7 @@
 import { format } from "date-fns"
 import type { Category } from "@/lib/domain/financial/app-types"
 import { parseDateValue } from "@/lib/date-filters"
-import { tryParseMoneyCents } from "@/lib/domain/financial/money"
+import { parseTypedMoneyCents } from "@/lib/domain/financial/money"
 import { formatCurrencyCents as money } from "@/lib/formatters"
 
 export const CATEGORIES: Array<{ value: Category; label: string; dot: string; selected: string }> = [
@@ -25,7 +25,7 @@ export function capturedLabel(capturedAt: string): string {
 
 /** A draft's typed amount as money, or "" while it is not a valid amount. */
 export function amountLabel(amount: string): string {
-  const cents = tryParseMoneyCents(amount)
+  const cents = parseTypedMoneyCents(amount)
   return cents === null || cents <= 0 ? "" : money(cents)
 }
 

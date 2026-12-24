@@ -88,6 +88,15 @@ The typecheck and lint keep caches in `node_modules/.cache/tsc/` and `node_modul
 
 The browser suite mocks the backend and needs nothing else running. Specs that need the real PHP backend and the MySQL parity database on `:3307` are skipped unless `BUDGET_REAL_BACKEND_E2E=1` is set.
 
+`tests/e2e/real-backend-acceptance.spec.ts` is the one browser run through the real backend and real encrypted records: budget, add, capture and Review (with Undo), edit, delete, funds, import and its undo, then a reload that reopens through unlock grace and a locked reload that needs the passphrase. It seeds its own account, so it needs a disposable database whose name ends in `_privacy_parity_test` (any MySQL works, for example one made from `../budget-backend/schema.sql` on `:3306`). Start PHP against that database with `http://127.0.0.1:3100` in `SESSION_WEB_ALLOWED_ORIGINS` and email and alerts turned off, then run with the same database variables exported:
+
+```bash
+BUDGET_REAL_BACKEND_E2E=1 PRIVACY_PARITY_TEST=1 DB_DSN='mysql:host=127.0.0.1;port=3306;dbname=<name>_privacy_parity_test' \
+  DB_USER=… DB_PASS=… BACKEND_ORIGIN=http://127.0.0.1:18080 npx playwright test tests/e2e/real-backend-acceptance.spec.ts --project=chromium
+```
+
+The spec refuses to run unless the database name ends in `_privacy_parity_test`, the host is `127.0.0.1` and `BACKEND_ORIGIN` is local.
+
 By default every Playwright run builds the app into `.next-playwright` and starts its own server on port 3100. To rerun specs quickly, start that server once and reuse it:
 
 ```bash

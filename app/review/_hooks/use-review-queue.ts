@@ -8,7 +8,7 @@ import { useFinancialAuthority } from "@/components/privacy/financial-authority-
 import { clearRememberedReview, getRememberedReview, rememberReview } from "@/components/review/review-recovery"
 import { message } from "@/components/review/review-ui"
 import { readLastFund, rememberLastFund } from "@/components/budget/transaction-fund-field"
-import { tryParseMoneyCents } from "@/lib/domain/financial/money"
+import { parseTypedMoneyCents } from "@/lib/domain/financial/money"
 import type { PendingTransaction } from "@/lib/domain/financial/pending-transactions"
 import type { EncryptedFinancialAuthority, PreparedSourceBatch } from "@/lib/privacy/encrypted-authority/authority"
 import { prepareDiscardPending, prepareRestorePending, submitPendingBatch } from "@/lib/privacy/encrypted-authority/pending-discard"
@@ -188,7 +188,7 @@ export function useReviewQueue() {
       finalizeUncertain.current = false
       clearRememberedReview(accountId, item.id)
       setPrepared(null)
-      const amountCents = batch.pending.amountCents ?? tryParseMoneyCents(currentDraft.amount) ?? 0
+      const amountCents = batch.pending.amountCents ?? parseTypedMoneyCents(currentDraft.amount) ?? 0
       const description = batch.pending.description ?? currentDraft.description
       setFiled((old) => [...old, { category: batch.pending.category ?? "needs", amountCents, description }])
       setToast({ kind: "filed", description, amountCents })

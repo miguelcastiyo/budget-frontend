@@ -14,6 +14,7 @@ import { cents, money, monthName, monthShort } from "../_lib/fund-copy"
 import { GoalBar } from "./fund-parts"
 import { Amount } from "@/components/privacy/amount"
 import { useResetOnOpen } from "@/hooks/use-reset-on-open"
+import { parseTypedMoneyCents } from "@/lib/domain/financial/money"
 
 const STEP = 2500
 /** The amount as typed: whole dollars, or with cents when there are any. */
@@ -139,11 +140,14 @@ export function PlanSheet({ open, onOpenChange, month, onSaved }: { open: boolea
                         disabled={!editable}
                         className="h-9 w-[84px] rounded-xl pl-5 text-center text-[15px] font-semibold tabular-nums"
                         value={typed[id] ?? plainDollars(value)}
+                        // An amount that doesn't parse ("12.345") keeps the last good one and shows red; leaving the field puts that one back.
+                        aria-invalid={typed[id] !== undefined && typed[id].trim() !== "" && parseTypedMoneyCents(typed[id]) === null}
                         onBlur={() => setTyped(({ [id]: _, ...rest }) => rest)}
                         onChange={(event) => {
-                          const text = event.target.value.replace(/[^0-9.]/g, "")
+                          const text = event.target.value
                           setTyped((current) => ({ ...current, [id]: text }))
-                          set(id, Math.round(Number.parseFloat(text || "0") * 100) || 0)
+                          const cents = text.trim() === "" ? 0 : parseTypedMoneyCents(text)
+                          if (cents !== null) set(id, cents)
                         }}
                       />
                     </span>

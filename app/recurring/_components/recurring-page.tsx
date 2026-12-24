@@ -28,9 +28,9 @@ import { RecurringEditSheet } from "./recurring-edit-sheet"
 import { RecurringNewSheet } from "./recurring-new-sheet"
 import { RecurringStopSheet } from "./recurring-stop-sheet"
 import { Amount } from "@/components/privacy/amount"
+import { getCategoryColorClass } from "@/lib/formatters"
 
 const CARD = "rounded-2xl bg-card text-card-foreground shadow-sm"
-const CATEGORY_BAR: Record<Category, string> = { needs: "bg-needs", wants: "bg-wants", savings: "bg-savings" }
 const CATEGORY_NAMES: Record<Category, string> = { needs: "Needs", wants: "Wants", savings: "Savings" }
 
 type Sheet = "detail" | "edit" | "stop" | null
@@ -250,13 +250,13 @@ function RecurringHero({ view, month, income }: { view: RecurringMonthView; mont
         <>
           <div className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
             {categories.map((category) => (
-              <span key={category} className={CATEGORY_BAR[category]} style={{ width: `${(view.byCategory[category] / view.monthlyCents) * 100}%` }} />
+              <span key={category} className={getCategoryColorClass(category)} style={{ width: `${(view.byCategory[category] / view.monthlyCents) * 100}%` }} />
             ))}
           </div>
           <ul aria-label="By category" className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
             {categories.map((category) => (
               <li key={category} className="flex items-center gap-1.5">
-                <span className={cn("size-2 rounded-full", CATEGORY_BAR[category])} aria-hidden="true" />
+                <span className={cn("size-2 rounded-full", getCategoryColorClass(category))} aria-hidden="true" />
                 <span className="text-muted-foreground">{CATEGORY_NAMES[category]}</span>
                 <span className="font-semibold tabular-nums"><Amount>{money(view.byCategory[category])}</Amount></span>
               </li>

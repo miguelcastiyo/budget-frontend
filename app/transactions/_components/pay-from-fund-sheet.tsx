@@ -13,7 +13,7 @@ import { getTagIcon } from "@/lib/tag-icons"
 import { monthName } from "@/lib/month-labels"
 import { shortDate } from "@/lib/domain/financial/taxonomy-usage"
 import { fitPicks, leaveBudgetLine, payButtonLabel, payPickCents, pickStatusLine } from "@/lib/domain/financial/fund-paid"
-import { parseMoneyCents } from "@/lib/domain/financial/money"
+import { parseMoneyCents, parseTypedMoneyCents, TYPED_MONEY_HINT } from "@/lib/domain/financial/money"
 import type { FundListItem, Transaction } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { Amount } from "@/components/privacy/amount"
@@ -69,7 +69,8 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
   const fund = funds.find((item) => item.id === fundId) ?? null
   const eligible = useMemo(() => purchases.filter((item) => !item.fund_paid || item.fund_paid.fund_id === fundId), [fundId, purchases])
   const hadPayments = eligible.some((item) => item.fund_paid?.fund_id === fundId)
-  const targetCents = statement.trim() ? cents(statement) : null
+  const targetCents = statement.trim() ? parseTypedMoneyCents(statement) : null
+  const statementInvalid = statement.trim() !== "" && targetCents === null
   // A purchase this fund pays already keeps what it pays (a partial payment, or a payback), so Change only
   // adds and removes purchases.
   const pickCents = (item: Transaction) => payPickCents({ amountCents: cents(item.amount), fundPaidCents: item.fund_paid ? cents(item.fund_paid.amount) : undefined, fundPaidFundId: item.fund_paid?.fund_id ?? null, splitTotalCents: item.split?.total ? cents(item.split.total) : null, splitSettle: item.split?.status === "owed" ? "owed" : null }, fundId)
@@ -110,7 +111,7 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
 
   const canPay = fund !== null && result.status !== "over" && (result.payments.length > 0 || hadPayments)
   const footer = step === "fund" ? (
-    <Button type="button" className="h-12 w-full rounded-full text-base font-semibold" disabled={!fund || loading} onClick={() => setStep("purchases")}>
+    <Button type="button" className="h-12 w-full rounded-full text-base font-semibold" disabled={!fund || loading || statementInvalid} onClick={() => setStep("purchases")}>
       Pick the purchases
     </Button>
   ) : (
@@ -165,8 +166,10 @@ export function PayFromFundSheet({ open, onOpenChange, context, today, onPaid }:
           )}
           <label className="grid gap-1.5">
             <span className="px-1 text-[13px] font-semibold text-muted-foreground">How much came out of it? <span className="font-normal">Optional</span></span>
-            <Input value={statement} onChange={(event) => setStatement(event.target.value)} inputMode="decimal" placeholder="$0.00" aria-label="Amount from your statement" className="h-12 rounded-xl text-base tabular-nums" />
-            <span className="px-1 text-xs text-muted-foreground">From your statement. The next step checks your picks add up to it.</span>
+            <Input value={statement} onChange={(event) => setStatement(event.target.value)} inputMode="decimal" placeholder="$0.00" aria-label="Amount from your statement" aria-invalid={statementInvalid} className="h-12 rounded-xl text-base tabular-nums" />
+            {statementInvalid
+              ? <span className="px-1 text-xs text-destructive">{TYPED_MONEY_HINT}</span>
+              : <span className="px-1 text-xs text-muted-foreground">From your statement. The next step checks your picks add up to it.</span>}
           </label>
         </div>
       ) : (

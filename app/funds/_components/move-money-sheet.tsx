@@ -8,17 +8,12 @@ import { Input } from "@/components/ui/input"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import type { FundListItem } from "@/lib/domain/financial/app-types"
-import { parseMoneyCents } from "@/lib/domain/financial/money"
+import { parseTypedMoneyCents, TYPED_MONEY_HINT } from "@/lib/domain/financial/money"
 import { cn } from "@/lib/utils"
 import { cents, money, moveButtonLabel, moveEffect } from "../_lib/fund-copy"
 import { Amount } from "@/components/privacy/amount"
 import { useResetOnOpen } from "@/hooks/use-reset-on-open"
 
-const typedCents = (value: string) => {
-  const clean = value.replace(/[$,\s]/g, "")
-  if (!/^\d+(\.\d{0,2})?$/.test(clean)) return 0
-  try { return parseMoneyCents(clean) } catch { return 0 }
-}
 
 export function MoveMoneySheet({ open, onOpenChange, fund, onMoved }: { open: boolean; onOpenChange: (open: boolean) => void; fund: { id: string; name: string; current_balance: string }; onMoved: (message: string) => void | Promise<void> }) {
   const financialAuthority = useFinancialAuthority()
@@ -53,7 +48,9 @@ export function MoveMoneySheet({ open, onOpenChange, fund, onMoved }: { open: bo
   }, [open, fund.id, financialAuthority])
 
   const to = funds.find((item) => item.id === toId) ?? null
-  const amountCents = typedCents(amount)
+  const typedCents = parseTypedMoneyCents(amount)
+  const invalid = amount.trim() !== "" && typedCents === null
+  const amountCents = typedCents ?? 0
   const tooMuch = amountCents > balanceCents
   const canMove = Boolean(to) && amountCents > 0 && !tooMuch && !saving
   const [fromLine, toLine] = to ? moveEffect(fund.name, balanceCents, to.name, cents(to.current_balance), amountCents) : ["", ""]
@@ -106,9 +103,10 @@ export function MoveMoneySheet({ open, onOpenChange, fund, onMoved }: { open: bo
         <label className="grid gap-1.5">
           <span className="px-1 text-[13px] font-semibold text-muted-foreground">Amount</span>
           <span className="relative">
-            <Input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="$0.00" aria-label="Amount to move" aria-invalid={tooMuch} className="h-12 rounded-xl pr-24 text-base tabular-nums" />
+            <Input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="$0.00" aria-label="Amount to move" aria-invalid={invalid || tooMuch} className="h-12 rounded-xl pr-24 text-base tabular-nums" />
             <button type="button" onClick={() => setAmount((balanceCents / 100).toFixed(2))} className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-xs font-semibold text-muted-foreground">All of it</button>
           </span>
+          {invalid && <span className="px-1 text-xs text-destructive">{TYPED_MONEY_HINT}</span>}
           {tooMuch && <span className="px-1 text-xs text-destructive">{fund.name} has only <Amount>{money(balanceCents)}</Amount>.</span>}
         </label>
         {loading ? (

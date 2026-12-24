@@ -55,6 +55,11 @@ assert.deepEqual(r.missingFields(amountless, tags), ["amount", "category", "tag"
 assert.equal(r.finalizeLabel(r.missingFields(amountless, tags), false), "Add an amount")
 assert.equal(r.needsLabel("amount"), "Needs amount")
 assert.deepEqual(r.missingFields(r.editDraft(amountless, { amount: "0" }), tags)[0], "amount", "zero is not an amount")
+// A typed amount with $ and commas counts and is saved in canonical form; one with three decimals still needs fixing.
+const pasted = r.editDraft(amountless, { amount: "$1,250.5" })
+assert.ok(!r.missingFields(pasted, tags).includes("amount"), "a pasted $1,250.5 is an amount")
+assert.equal(r.draftInput(pasted).amount, "1250.50", "saved without the $ and comma")
+assert.ok(r.missingFields(r.editDraft(amountless, { amount: "12.345" }), tags).includes("amount"), "three decimals is not an amount")
 assert.deepEqual(r.missingFields(r.editDraft(amountless, { amount: "abc" }), tags)[0], "amount")
 assert.deepEqual(r.missingFields(r.draftFromPending(pending({ description: null })), tags)[0], "description")
 assert.ok(r.missingFields(r.editDraft(draft, { category: "needs", tagId: "t-deleted" }), tags).includes("tag"), "a deleted tag must be replaced")

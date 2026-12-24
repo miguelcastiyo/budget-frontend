@@ -20,7 +20,7 @@ From top to bottom:
 Everything needed to file a capture is on the card's face:
 
 - When it was captured, and a "Needs …" chip for the first missing field.
-- The amount and the description, editable in place. A missing amount shows as an outlined field.
+- The amount and the description, editable in place. A missing amount shows as an outlined field. The amount is read like every typed amount (`docs/ui-patterns.md`, Typed Amounts): "$1,250.5" counts and is filed as 1250.50, while "12.345" still counts as missing.
 - "Filled in from N past entries" when a suggestion filled anything.
 - Category chips (Needs, Wants, Savings) and a scrollable rail of tags, recent tags first, with **New** to create one inline.
 - A details row (fund, card, context, split, note) that opens the **Details** tray: for Savings, a **Fund** row (No fund plus active funds, starting on the last fund picked on this device, shared with the Add sheet); then date, card, context, the Split field (as in the Add sheet: your share and the rest; see `docs/transactions.md`), notes and **Delete capture**.

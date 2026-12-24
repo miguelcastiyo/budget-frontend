@@ -19,6 +19,21 @@ export function tryParseMoneyCents(value: string | number | null | undefined): M
   try { return parseMoneyCents(value) } catch { return null }
 }
 
+/**
+ * Money a person typed into a plain text field: "$1,250.50", " 12 ", "12.5", ".5", "12.". `$`, commas and
+ * spaces are ignored; at most two decimals; no sign. Empty or anything else ("12.345", "1.2.3", "-5",
+ * "abc") is null, so the field can say the amount isn't valid instead of reading it as $0. Use it for
+ * every typed amount; `AmountInput` only ever produces text this accepts.
+ */
+export function parseTypedMoneyCents(value: string | null | undefined): MoneyCents | null {
+  const text = String(value ?? "").replace(/[$,\s]/g, "")
+  if (!/^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(text)) return null
+  return tryParseMoneyCents(text.startsWith(".") ? `0${text}` : text.replace(/\.$/, ""))
+}
+
+/** The hint under a typed amount that doesn't parse. */
+export const TYPED_MONEY_HINT = "Enter an amount like 25 or 25.50."
+
 /** Permissive parser for display-only API and legacy values. */
 export function parseDisplayMoney(value: string | number | null | undefined): number {
   const parsed = typeof value === "number" ? value : Number.parseFloat(String(value ?? "").replace(/[$,]/g, ""))

@@ -8,7 +8,7 @@ import { CATEGORIES, CATEGORY_LABELS } from "@/lib/domain/financial/activity"
 import { bulkButtonLabel, bulkProgressLabel, bulkTitle, type BulkAction, type BulkKind } from "@/lib/domain/financial/bulk-edit"
 import type { Category } from "@/lib/domain/financial/app-types"
 import type { FundDelete } from "@/lib/domain/financial/fund-paid"
-import { formatCurrencyCents } from "@/lib/formatters"
+import { formatCurrencyCents, getCategoryColorClass } from "@/lib/formatters"
 import { cn } from "@/lib/utils"
 
 type Named = { id: string; name: string }
@@ -72,7 +72,6 @@ function actionFor(kind: BulkKind, value: string, fundDelete: FundDelete): BulkA
   return { kind: "delete", fundDelete }
 }
 
-const DOTS: Record<Category, string> = { needs: "bg-needs", wants: "bg-wants", savings: "bg-savings" }
 
 /** Picks the new tag, category, card or context for every selected transaction, or confirms deleting them. */
 export function BulkSheet({ kind, count, fundPaid = null, tags, cards, contexts, progress, onOpenChange, onRun }: {
@@ -157,7 +156,7 @@ export function BulkSheet({ kind, count, fundPaid = null, tags, cards, contexts,
               onClick={() => setChoice({ kind: shownKind, value: option.value })}
               className={cn("flex min-h-12 w-full cursor-pointer items-center gap-2.5 px-4 text-left text-[15px] transition-colors hover:bg-accent/50", value === option.value && "font-semibold")}
             >
-              {option.category && <span aria-hidden="true" className={cn("size-2.5 rounded-[3px]", DOTS[option.category])} />}
+              {option.category && <span aria-hidden="true" className={cn("size-2.5 rounded-[3px]", getCategoryColorClass(option.category))} />}
               <span className="flex-1 truncate">{option.label}</span>
               <span aria-hidden="true" className={cn("size-4 rounded-full border-2", value === option.value ? "border-primary bg-primary shadow-[inset_0_0_0_2px_var(--card)]" : "border-muted-foreground/40")} />
             </button>

@@ -10,11 +10,11 @@ import { getTagIcon } from "@/lib/tag-icons"
 import { cn } from "@/lib/utils"
 import { CATEGORY_CONFIG } from "./transaction-editor-types"
 import { TransactionCategoryPicker } from "./transaction-category-picker"
+import { getCategoryColorClass } from "@/lib/formatters"
 
 /** How many tags the form shows before More. */
 export const TAG_FIELD_QUICK_COUNT = 5
 
-const CATEGORY_DOT: Record<Category, string> = { needs: "bg-needs", wants: "bg-wants", savings: "bg-savings" }
 
 export interface TagCreateState {
   open: boolean
@@ -47,7 +47,7 @@ interface TransactionTagFieldProps {
 }
 
 function CategoryDot({ category }: { category: Category }) {
-  return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-[2px]", CATEGORY_DOT[category])} />
+  return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-[2px]", getCategoryColorClass(category))} />
 }
 
 /**

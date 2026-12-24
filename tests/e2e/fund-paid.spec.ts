@@ -93,7 +93,15 @@ test("purchases in a context paid from a fund leave the month's budget, and edit
   // Step 1: the fund and the statement amount. Step 2: the purchases.
   let sheet = page.getByRole("dialog", { name: "Pay from a fund" })
   await sheet.getByRole("radio", { name: /Emergency Fund/ }).check()
-  await sheet.getByLabel("Amount from your statement").fill("380.00")
+  // An amount that doesn't parse says so and blocks the next step, instead of matching against $0.
+  const statement = sheet.getByLabel("Amount from your statement")
+  await statement.fill("380.005")
+  await expect(statement).toHaveAttribute("aria-invalid", "true")
+  await expect(sheet).toContainText("Enter an amount like 25 or 25.50.")
+  await expect(sheet.getByRole("button", { name: "Pick the purchases" })).toBeDisabled()
+  // $ and commas are fine.
+  await statement.fill("$380.00")
+  await expect(statement).toHaveAttribute("aria-invalid", "false")
   await sheet.getByRole("button", { name: "Pick the purchases" }).click()
   sheet = page.getByRole("dialog", { name: "Pick the purchases" })
   const total = sheet.getByTestId("pay-from-fund-total")
@@ -268,6 +276,9 @@ test("a goal fund that paid for the trip reads spent, moves what's left and arch
   await question.getByRole("button", { name: "Continue" }).click()
   const move = page.getByRole("dialog", { name: "Move money" })
   await expect(move.getByLabel("Amount to move")).toHaveValue("20.00")
+  await move.getByLabel("Amount to move").fill("2.0.0")
+  await expect(move).toContainText("Enter an amount like 25 or 25.50.")
+  await expect(move.getByLabel("Amount to move")).toHaveAttribute("aria-invalid", "true")
   await move.getByLabel("Amount to move").fill("25.00")
   await expect(move).toContainText("Japan vacation has only $20.")
   await move.getByRole("button", { name: "All of it" }).click()

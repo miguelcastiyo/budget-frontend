@@ -5,13 +5,12 @@ import { withFrom } from "@/lib/navigation/origin"
 import type { ReactNode } from "react"
 import { ChevronRight, HandCoins, PiggyBank } from "lucide-react"
 import { owedSummaryLine, type OwedSummary } from "@/lib/domain/financial/split"
-import { formatCurrency, formatCurrencyCents, formatWholeDollars } from "@/lib/formatters"
+import { formatCurrency, formatCurrencyCents, formatWholeDollars, getCategoryColorClass } from "@/lib/formatters"
 import type { PartRow } from "@/lib/domain/financial/activity"
 import type { Category } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 import { Amount } from "@/components/privacy/amount"
 
-const PART_COLORS: Record<Category, string> = { needs: "bg-needs", wants: "bg-wants", savings: "bg-savings" }
 
 /**
  * The month at a glance, straight on the page: what reached the budget against the whole budget, a bar by part,
@@ -35,7 +34,7 @@ export function MonthSummary({ monthWord, total, budget, parts, fundPaid, onPart
         <span className="text-[15px] text-muted-foreground">{budget === null ? "spent" : <>spent of <Amount>{formatCurrency(budget)}</Amount></>}</span>
       </p>
       <div aria-hidden="true" className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted">
-        {parts.map((part) => <span key={part.category} className={PART_COLORS[part.category]} style={{ width: `${part.share}%` }} />)}
+        {parts.map((part) => <span key={part.category} className={getCategoryColorClass(part.category)} style={{ width: `${part.share}%` }} />)}
       </div>
       <div className="-mt-1 flex flex-wrap justify-between gap-x-3">
         {parts.map((part) => (
@@ -47,7 +46,7 @@ export function MonthSummary({ monthWord, total, budget, parts, fundPaid, onPart
             className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-[13px] transition-opacity hover:opacity-70"
             data-testid={`activity-part-${part.category}`}
           >
-            <span aria-hidden="true" className={cn("size-2 rounded-[2px]", PART_COLORS[part.category])} />
+            <span aria-hidden="true" className={cn("size-2 rounded-[2px]", getCategoryColorClass(part.category))} />
             <span className="text-muted-foreground">{part.label}</span>
             <span className="font-semibold tabular-nums"><Amount>{formatWholeDollars(part.spent)}</Amount></span>
           </button>

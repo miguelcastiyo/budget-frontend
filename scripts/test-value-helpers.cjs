@@ -7,6 +7,10 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 
 assert(money.parseMoneyCents("1,234.50") === 123450, "strict money parsing")
 assert(money.tryParseMoneyCents("bad") === null && money.parseDisplayMoney("$1,234.50") === 1234.5, "strict and display money policies")
+// Typed amounts: $, commas and spaces ignored, at most two decimals, no sign; anything else is null, never 0.
+const typed = (text) => money.parseTypedMoneyCents(text)
+assert(typed("$1,250.50") === 125050 && typed(" 12 ") === 1200 && typed("12.5") === 1250 && typed(".5") === 50 && typed("12.") === 1200 && typed("0") === 0, "typed money reads what people type")
+assert(["", "  ", "$", ".", "12.345", "1.2.3", "-5", "abc", "1e3", "12..5", null, undefined].every((text) => typed(text) === null), "typed money refuses anything else, instead of reading it as 0")
 assert(dates.parseIsoDate("2026-02-30") === null, "date validation")
 assert(months.addMonths("2026-12", 1) === "2027-01" && months.addMonths("2026-01", -1) === "2025-12" && months.addMonths("2026-03", -14) === "2025-01", "month arithmetic across years")
 assert(months.monthName("2026-12") === "December" && months.monthAbbr("2026-05-09") === "May" && months.monthAndYear("2026-05") === "May 2026" && months.monthAbbrAndYear("2026-05") === "May 2026", "month words")

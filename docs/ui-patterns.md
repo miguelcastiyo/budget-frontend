@@ -186,6 +186,10 @@ Use page-specific `DialogContent` or `SheetContent` directly only when the layou
 - If a future iOS tray issue appears, fix it in `ResponsiveDialogFrame`; every tray picks it up.
 - A tray form starts clean each time it opens. Reset it with `useResetOnOpen(open, subject, reset)` from `hooks/use-reset-on-open.ts`, not with an effect: it resets during render, so the first frame already shows the fresh form, and closing leaves the content in place while the tray slides away. `subject` (the fund, rule or purchase shown) resets it again if it changes while open.
 
+## Typed Amounts
+
+Free-text money fields (Move money, the plan sheet's per-fund amount, Pay from a fund's statement total, the Review card's amount) read what is typed with `parseTypedMoneyCents` (`lib/domain/financial/money.ts`). It accepts `$`, commas and spaces, a leading or trailing point (`.5`, `12.`) and at most two decimals, and nothing negative. Anything else is not read as a number: the field gets `aria-invalid` and shows `TYPED_MONEY_HINT` ("Enter an amount like 25 or 25.50."), and the action it feeds stays off, instead of quietly using a different amount. Stored amounts still go through the strict `parseMoneyCents`. The Add sheet's `AmountInput` takes digits only and needs neither.
+
 ## Color Themes
 
 The primary colour and the Needs, Wants and Savings colours follow the person's color theme ([settings.md](settings.md#color-theme)). The surfaces follow it too: page, cards, popovers, borders and text. In `app/globals.css`, Sage is the plain `:root` and `.dark` values. Each other theme is a `:root[data-accent="…"]` block and a `:root.dark[data-accent="…"]` block; the extra `.dark` makes sure light values never win in dark mode. A theme sets only base colours: the surfaces (`--background`, `--foreground`, `--card`, `--popover`, `--muted`, `--muted-foreground`, `--accent`, `--border`), `--primary`, `--primary-foreground`, two accent text tokens and `--needs`, `--wants` and `--savings`.

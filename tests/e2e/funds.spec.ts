@@ -327,7 +327,12 @@ test("Plan sheet splits the Savings budget across funds, from the list and from 
   sheet = page.getByRole("dialog", { name: "Plan December" })
   const planned = sheet.getByLabel("Planned for Emergency fund")
   await expect(planned).toHaveValue("75")
+  // Three decimals don't parse: the field shows red and the plan keeps $75 until a real amount arrives.
+  await planned.fill("50.125")
+  await expect(planned).toHaveAttribute("aria-invalid", "true")
+  await expect(sheet.getByRole("region", { name: "Savings budget" })).toContainText("$200 of $200 assigned")
   await planned.fill("50")
+  await expect(planned).toHaveAttribute("aria-invalid", "false")
   await expect(sheet.getByRole("region", { name: "Savings budget" })).toContainText("$175 of $200 assigned")
   await sheet.getByRole("button", { name: "Save plan" }).click()
   await expect(sheet).toHaveCount(0)
