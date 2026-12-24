@@ -19,7 +19,7 @@ const checks = [
   ["rejects a grace key that is not 32 bytes", grace.includes("GRACE_KEY_BYTES = 32") && grace.includes("UNLOCK_GRACE_KEY_INVALID")],
   ["redeem failure removes the stored grace", /catch \{\s*await clearStoredUnlockGrace\(stored\.grace_id\)\s*return null/.test(grace)],
   ["redeem checks account and vault before asking the server", grace.indexOf("UNLOCK_GRACE_ACCOUNT_MISMATCH") < grace.indexOf("api.redeemUnlockGrace") && grace.indexOf("UNLOCK_GRACE_VAULT_MISMATCH") < grace.indexOf("api.redeemUnlockGrace")],
-  ["grace starts after passphrase, recovery and Quick Unlock", (provider.match(/\bstartUnlockGrace\(/g) ?? []).length === 3],
+  ["grace starts after passphrase, recovery, Quick Unlock and a newly created Vault", (provider.match(/\bstartUnlockGrace\(/g) ?? []).length === 4],
   ["Quick Unlock keeps only the runtime key in the Vault manager", provider.includes("vaultManager.installRuntimeKey(runtimeKey)") && !provider.includes("installRuntimeKey(extractableKey)")],
   ["Quick Unlock unwraps the extractable copy only on request", quickUnlock.includes("unwrapVaultKeyWithQuickUnlock(result.wrapped_vault_key, prfOutput, true)") && quickUnlock.includes("extractable = false")],
   ["reload reopens from grace before the lock screen", provider.includes("if (!vaultManager.getRuntimeKey()) await reopenFromUnlockGrace()")],

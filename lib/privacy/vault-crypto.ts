@@ -1,5 +1,6 @@
 import { VAULT_CRYPTO_PROFILE } from "./crypto-profile"
 import { base64UrlToBytes, bytesToBase64Url } from "./encoding"
+import { recoverySecretCandidates } from "./recovery-key"
 
 export interface VaultInitializationPayload {
   crypto_profile_version: 1
@@ -149,20 +150,25 @@ export async function unlockWithPassphrase(passphrase: string, metadata: VaultIn
   return (await unlockWithPassphraseKeys(passphrase, metadata)).runtimeKey
 }
 
-export async function unlockWithRecoverySecretKeys(recoverySecret: string, metadata: VaultInitializationPayload): Promise<VaultUnlockKeys> {
-  try {
-    const recoveryBytes = base64UrlToBytes(recoverySecret)
-    if (recoveryBytes.length !== VAULT_CRYPTO_PROFILE.recoverySecretBytes) throw new Error("invalid recovery secret")
-    const key = await cryptoApi().subtle.importKey("raw", recoveryBytes, wrapAlgorithm, false, ["wrapKey", "unwrapKey"])
-    const wrapped = base64UrlToBytes(metadata.recovery_wrap.wrapped_vault_key)
-    const [runtimeKey, quickUnlockWrapKey] = await Promise.all([
-      unwrapVaultKey(wrapped, key, false),
-      unwrapVaultKey(wrapped, key, true),
-    ])
-    return { runtimeKey, quickUnlockWrapKey }
-  } catch {
-    throw new Error("VAULT_RECOVERY_FAILED")
+/**
+ * Unlocks with what someone entered as their recovery key: the key as shown today, the raw secret, or a
+ * code copied by hand from an older display (see `recoverySecretCandidates`). Each reading is tried
+ * against the recovery wrapper, whose integrity check rejects a wrong one.
+ */
+export async function unlockWithRecoverySecretKeys(recoveryInput: string, metadata: VaultInitializationPayload): Promise<VaultUnlockKeys> {
+  const wrapped = base64UrlToBytes(metadata.recovery_wrap.wrapped_vault_key)
+  for (const recoveryBytes of recoverySecretCandidates(recoveryInput)) {
+    if (recoveryBytes.length !== VAULT_CRYPTO_PROFILE.recoverySecretBytes) continue
+    try {
+      const key = await cryptoApi().subtle.importKey("raw", recoveryBytes, wrapAlgorithm, false, ["wrapKey", "unwrapKey"])
+      const runtimeKey = await unwrapVaultKey(wrapped, key, false)
+      const quickUnlockWrapKey = await unwrapVaultKey(wrapped, key, true)
+      return { runtimeKey, quickUnlockWrapKey }
+    } catch {
+      // Not this reading: try the next one.
+    }
   }
+  throw new Error("VAULT_RECOVERY_FAILED")
 }
 
 export async function unlockWithRecoverySecret(recoverySecret: string, metadata: VaultInitializationPayload): Promise<CryptoKey> {

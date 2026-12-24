@@ -46,5 +46,13 @@ export class VaultManager {
     catch (error) { this.lock(); this.state = "error"; throw error }
   }
 
+  /** Holds the keys of a Vault this browser just created, so it is unlocked without asking for the passphrase again. */
+  installCreatedKeys(runtimeKey: CryptoKey, quickUnlockWrapKey: CryptoKey) {
+    this.key = runtimeKey
+    this.quickUnlockWrapKey = quickUnlockWrapKey
+    this.state = "unlocked"
+    return runtimeKey
+  }
+
   lock() { this.key = null; this.quickUnlockWrapKey = null; this.state = "locked" }
 }

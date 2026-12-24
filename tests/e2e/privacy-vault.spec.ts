@@ -75,3 +75,29 @@ test("Privacy & Vault: Lock now, then Unlock from the status card", async ({ pag
   await sheet.getByRole("button", { name: /^Unlock/ }).click()
   await expect(status).toContainText("Unlocked on this device")
 })
+
+test("Privacy & Vault: a recovery code typed by hand, in any case and spacing, restores the Vault", async ({ page }) => {
+  const { recoveryCode } = await setupEncryptedFixture(page, false, { freshVault: true })
+  expect(recoveryCode).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){12}[0-9A-HJKMNP-TV-Z]{4}$/)
+  let newPassphraseWrap: unknown = null
+  await page.route("**/api/v1/me/vault/passphrase", async (route) => {
+    newPassphraseWrap = route.request().postDataJSON().passphrase_wrap
+    await route.fulfill({ json: {} })
+  })
+  await page.route("**/api/v1/me/devices", (route) => route.fulfill({ json: { items: [device("Safari on iPhone", { is_current: true })] } }))
+  await openSettings(page)
+  await page.locator("main").getByRole("link", { name: /^Privacy & Vault/ }).click()
+  const status = page.getByTestId("vault-status")
+  await status.getByRole("button", { name: "Lock now" }).click()
+  await status.getByRole("button", { name: "Unlock", exact: true }).click()
+  await page.getByRole("dialog", { name: "Unlock your Vault" }).getByRole("button", { name: /Use your recovery code/ }).click()
+
+  const sheet = page.getByRole("dialog", { name: "Recover your Vault" })
+  await sheet.getByLabel("Recovery code", { exact: true }).fill(recoveryCode!.toLowerCase().replace(/-/g, " "))
+  await sheet.getByRole("button", { name: "Continue" }).click()
+  await sheet.getByLabel("New Vault passphrase", { exact: true }).fill("a brand new passphrase 2026")
+  await sheet.getByLabel("Confirm new Vault passphrase").fill("a brand new passphrase 2026")
+  await sheet.getByRole("button", { name: "Restore Vault" }).click()
+  await expect(status).toContainText("Unlocked on this device")
+  expect(newPassphraseWrap).toMatchObject({ kdf: "PBKDF2", wrap_algorithm: "AES-KW" })
+})

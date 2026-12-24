@@ -58,7 +58,7 @@ async function reconcileRecurringMaterialization(authority: EncryptedFinancialAu
   try {
     return await postRecurringOccurrences(authority, month).catch(async (error: unknown): Promise<RecurringMaterializationResult> => {
       if (!(error instanceof ApiError) || error.status !== 409
-        || (error.error.code !== "ENCRYPTED_RECORD_ALREADY_EXISTS" && error.error.code !== "ENCRYPTED_BATCH_IDEMPOTENCY_CONFLICT")) {
+        || !["ENCRYPTED_RECORD_ALREADY_EXISTS", "ENCRYPTED_RECORD_TOMBSTONED", "ENCRYPTED_BATCH_IDEMPOTENCY_CONFLICT"].includes(error.error.code)) {
         throw error
       }
 

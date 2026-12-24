@@ -34,6 +34,7 @@ const checks = [
   ["Closeouts", "test:closeouts"],
   ["Quick Unlock recent auth", "test:quick-unlock-recent-auth"],
   ["Unlock grace", "test:unlock-grace"],
+  ["Recovery key", "test:recovery-key"],
   ["Backend proxy", "test:backend-proxy"],
   ["Shared transaction sheet", "test:shared-transaction-sheet"],
   ["Transaction sheet helpers", "test:log-sheet"],

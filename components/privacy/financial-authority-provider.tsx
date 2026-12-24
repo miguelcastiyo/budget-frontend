@@ -5,7 +5,7 @@ import { useAuth } from "@/components/auth/auth-provider"
 import { ApiError, apiClient } from "@/lib/api/client"
 import { EncryptedFinancialAuthority } from "@/lib/privacy/encrypted-authority"
 import { VaultManager } from "@/lib/privacy/vault-manager"
-import { createPassphraseWrapper, createRecoveryWrapper, generateRecoverySecret, type VaultInitializationPayload } from "@/lib/privacy/vault-crypto"
+import { createPassphraseWrapper, createRecoveryWrapper, generateRecoverySecret, type CreatedVault, type VaultInitializationPayload } from "@/lib/privacy/vault-crypto"
 import type { TransactionFilters, TransactionMark, Card, Context, CreateTransactionRequest, CreateFundEntryRequest, CreateFundRequest, DataRunItem, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Tag, Transaction, TransactionSuggestion, TransactionSuggestionsResponse, Category, UpdateFundEntryRequest, UpdateFundRequest, UpdateTransactionRequest, MonthCloseoutResponse, CloseMonthRequest, UpdateMonthCloseoutRequest, ReplaceSavingsPlanRequest, InsightsMetricsResponse, InsightsTagDetailResponse, CommitmentsResponse, BudgetSettingsResolvedResponse, BudgetSettingsVersionsResponse, MonthOverviewResponse, RecurringExpensesResponse, SavingsPlanResponse } from "@/lib/domain/financial/app-types"
 import { encryptedCommitments, encryptedInsights, encryptedInsightsTag, encryptedMonthOverview, encryptedRecurring } from "@/lib/privacy/encrypted-authority/derived"
 import { requireEncryptedAuthority, type EncryptedOperationDependencies } from "@/lib/privacy/encrypted-authority/authority-adapters"
@@ -42,6 +42,8 @@ interface FinancialAuthorityContextValue {
   refresh: () => Promise<void>
   authority: EncryptedFinancialAuthority | null
   unlock: (passphrase: string) => Promise<void>
+  /** Opens a Vault this browser just created and the server just stored, without asking for the passphrase again. */
+  adoptCreatedVault: (created: CreatedVault, vaultId: string) => Promise<void>
   unlockWithRecovery: (recoverySecret: string, newPassphrase: string) => Promise<void>
   changePassphrase: (newPassphrase: string) => Promise<void>
   rotateRecoverySecret: () => Promise<string>
@@ -302,6 +304,12 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     startUnlockGrace(vaultManager.getQuickUnlockWrapKey(), metadata.vault_id)
   }, [bootstrapAuthority, startUnlockGrace, vaultManager])
 
+  const adoptCreatedVault = useCallback(async (created: CreatedVault, vaultId: string) => {
+    const runtimeKey = vaultManager.installCreatedKeys(created.runtimeKey, created.quickUnlockWrapKey)
+    await bootstrapAuthority(runtimeKey, vaultId)
+    startUnlockGrace(created.quickUnlockWrapKey, vaultId)
+  }, [bootstrapAuthority, startUnlockGrace, vaultManager])
+
   const lock = useCallback((options?: { endServerGrace?: boolean }) => {
     endLocalGrace()
     if (options?.endServerGrace !== false) void apiClient.deleteUnlockGrace().catch(() => {})
@@ -491,6 +499,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     refresh,
     authority,
     unlock,
+    adoptCreatedVault,
     unlockWithRecovery,
     changePassphrase,
     rotateRecoverySecret,
@@ -517,7 +526,7 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
     resumeRecurringExpense: (id) => recurring ? recurring.resume(id) : unavailableFinancialOperation(),
     replaceSavingsPlan: (month, request) => runEncrypted((deps) => replaceEncryptedSavingsPlan(deps, month, request)),
     ...closeoutOperations,
-  }), [authority, financialState, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, graceId, graceIdleSeconds, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, rotateRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
+  }), [adoptCreatedVault, authority, financialState, captureEnabled, recoveryEnabled, runEncrypted, budgetOperations, changePassphrase, closeoutOperations, derivedOperations, enrollQuickUnlock, fundOperations, graceId, graceIdleSeconds, importOperations, isLoading, isVaultSetupRequired, lock, quickUnlockStatus, quickUnlockSupported, refresh, recurring, rotateRecoverySecret, taxonomyOperations, transactionOperations, unlock, unlockWithQuickUnlock, unlockWithRecovery, revokeQuickUnlock])
 
   // Keep the grace alive only while the page is visible. iOS suspends timers in
   // the background, which is what makes the server idle timeout measure time away.

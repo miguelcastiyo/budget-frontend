@@ -230,6 +230,7 @@ const currentData = {
   const acceptedBatches = new Map()
   const submissions = []
   let sequence = 0
+  let recordConflictCode = "ENCRYPTED_RECORD_ALREADY_EXISTS"
   const backend = {
     async request(route, options) {
       if (route.startsWith("/me/encrypted-records/sync?")) {
@@ -247,7 +248,7 @@ const currentData = {
         return { records: existing.records, idempotent: true }
       }
       if (ids.some((id) => saved.has(id))) {
-        throw new ApiError(409, { code: "ENCRYPTED_RECORD_ALREADY_EXISTS", message: "Record exists" })
+        throw new ApiError(409, { code: recordConflictCode, message: "Record identity conflict" })
       }
       const records = creates.map(({ envelope }) => ({ ...envelope, sync_sequence: String(++sequence) }))
       for (const envelope of records) saved.set(envelope.record_id, envelope)
@@ -274,6 +275,7 @@ const currentData = {
   equal(materializeEncryptedRecurring(first, currentMonth), firstPost, "the same device shares pending materialization")
   deepEqual(await firstPost, { status: "completed", month: currentMonth, created_count: 1 })
   deepEqual(await materializeEncryptedRecurring(partial, currentMonth), { status: "conflict_retried", month: currentMonth, created_count: 1 })
+  recordConflictCode = "ENCRYPTED_RECORD_TOMBSTONED"
   deepEqual(await materializeEncryptedRecurring(stale, currentMonth), { status: "conflict_retried", month: currentMonth, created_count: 0 })
 
   deepEqual(submissions.map(({ ids }) => ids.length), [2, 4, 2, 2], "retry writes only the missing occurrence and its transaction")

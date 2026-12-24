@@ -300,6 +300,7 @@ export function problemLine(error: { row: number; field: string; message: string
   const name = row?.expense.trim() ? `, “${row.expense.trim()}”` : ""
   const reason = error.field === "amount" && /decimal/.test(error.message) ? `the amount “${row?.amount ?? ""}” isn’t a number`
     : error.field === "amount" && /greater than 0/.test(error.message) ? "the amount needs to be more than $0"
+    : error.field === "expense" ? "the description is required"
     : error.field === "date" ? `the date “${row?.date ?? ""}” can’t be read`
     : error.field === "category" ? `“${row?.externalCategory ?? "this label"}” needs Needs, Wants or Savings`
     : error.field === "split_total" || error.field === "split_paid_back" ? `the split ${error.message.replace(/^your /, "")}`

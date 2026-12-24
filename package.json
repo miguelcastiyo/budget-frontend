@@ -60,6 +60,7 @@
     "test:closeouts": "node scripts/test-closeouts.cjs",
     "test:quick-unlock-recent-auth": "node scripts/test-quick-unlock-recent-auth.cjs",
     "test:unlock-grace": "node scripts/test-unlock-grace.cjs",
+    "test:recovery-key": "node scripts/test-recovery-key.cjs",
     "test:backend-proxy": "node scripts/test-backend-proxy.cjs",
     "test:shared-transaction-sheet": "node scripts/test-shared-transaction-sheet.cjs",
     "test:log-sheet": "node scripts/test-log-sheet.cjs",

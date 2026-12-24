@@ -50,12 +50,15 @@ let preparedVault: Record<string, unknown> | null = null
  * `unlockGrace: true` mocks the unlock-grace endpoints. Without it they answer
  * 404 like a server with the feature disabled. `role` sets the signed-in account's role (member by default).
  * `accent` is the stored accent preset; without it the profile has none, like a backend that predates accents.
+ * `freshVault: true` runs the setup screens even when this worker already has a Vault, and returns
+ * the recovery code they showed as `recoveryCode`.
  */
-export async function setupEncryptedFixture(page: Page, capture: boolean, options: { unlockGrace?: boolean; role?: "owner" | "admin" | "member"; accent?: string } = {}) {
+export async function setupEncryptedFixture(page: Page, capture: boolean, options: { unlockGrace?: boolean; role?: "owner" | "admin" | "member"; accent?: string; freshVault?: boolean } = {}) {
   const grace = { calls: [] as string[], current: null as { id: string; key: string } | null, lastKey: null as string | null, sequence: 0 }
   const graceUnavailable = { status: 404, json: { error: { code: "UNLOCK_GRACE_UNAVAILABLE", message: "Unlock grace is unavailable." } } }
   const graceBody = (current: { id: string; key: string }) => ({ grace_id: current.id, grace_key: current.key, idle_timeout_seconds: 600, expires_at: "2099-01-01T00:00:00Z" })
-  let metadata: Record<string, unknown> | null = preparedVault ? structuredClone(preparedVault) : null
+  let metadata: Record<string, unknown> | null = preparedVault && !options.freshVault ? structuredClone(preparedVault) : null
+  let recoveryCode: string | null = null
   let sequence = 0
   const records: Record<string, unknown>[] = []
   const bodies: string[] = []
@@ -132,13 +135,28 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
     await page.getByLabel("Confirm Vault passphrase").fill(VAULT_PASSPHRASE)
     await page.getByRole("button", { name: "Continue", exact: true }).click()
     const recovery = await page.getByLabel("Recovery code", { exact: true }).innerText()
+    recoveryCode = recovery
     await page.getByText("I've saved my recovery code somewhere safe.").click()
     await page.getByLabel("Enter the last 4 characters of your recovery code.").fill(recovery.replace(/-/g, "").slice(-4))
+    const graceRequest = (method: string) => page.waitForResponse((response) => response.url().endsWith("/api/v1/me/vault/unlock-grace") && response.request().method() === method)
+    const graceStarted = graceRequest("POST")
     await page.getByRole("button", { name: "Continue", exact: true }).click()
-    await expect(page.getByRole("heading", { name: "Vault status" })).toBeVisible()
+    // The new Vault opens straight away, without asking for the passphrase it was just given.
+    await expect(page.getByTestId("vault-status")).toContainText("Unlocked on this device")
+    // Lock it, so each test starts from the lock screen with no unlock grace left over from setup.
+    await graceStarted
+    // Only a grace that started is ended on lock.
+    const graceEnded = options.unlockGrace ? graceRequest("DELETE") : null
+    await page.getByRole("button", { name: "Lock now" }).click()
+    await expect(page.getByTestId("vault-status")).toContainText("Locked")
+    await graceEnded
+    grace.calls.length = 0
+    grace.current = null
+    grace.lastKey = null
+    grace.sequence = 0
     await page.goto("/settings", { waitUntil: "domcontentloaded" })
     await expect(page.getByText("Appearance", { exact: true })).toBeVisible({ timeout: 20000 })
-    preparedVault = structuredClone(metadata)
+    preparedVault ??= structuredClone(metadata)
   }
   await page.goto("/")
   await page.getByRole("button", { name: "Use Vault passphrase" }).click()
@@ -146,5 +164,5 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
   await page.getByRole("button", { name: "Unlock Vault" }).click()
   await expect(page.getByRole("link", { name: "Overview", exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 20000 })
   const unlockGrace: UnlockGraceServer = { calls: grace.calls, expire: () => { grace.current = null }, lastGraceKey: () => grace.lastKey }
-  return { records, bodies, unlockGrace, failNext: (count: number) => { failRequests = count }, failBeforeNext: (count: number) => { failBeforeCommit = count } }
+  return { records, bodies, recoveryCode, unlockGrace, failNext: (count: number) => { failRequests = count }, failBeforeNext: (count: number) => { failBeforeCommit = count } }
 }

@@ -58,7 +58,9 @@ export function PrivacySetupFlow() {
     setError(null)
     setRequiresRecentAuth(false)
     try {
-      await apiClient.initializeVault(created.payload)
+      const metadata = await apiClient.initializeVault(created.payload)
+      // The browser already holds the new Vault's keys: open it now instead of asking for the passphrase again.
+      await authority.adoptCreatedVault(created, metadata.vault_id)
       await authority.refresh()
       setStep("success")
       return true

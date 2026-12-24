@@ -131,4 +131,45 @@ assert.equal(flow.exportFileName({ date_from: "2026-01-01", date_to: "2026-12-14
   assert.equal(otherCard.accepted.length, 1, "a different card is a different purchase")
 }
 
+// Distinct labels stay distinct, even when punctuation or non-Latin text used to produce the same key.
+{
+  const row = { row: 2, date: "2026-11-02", expense: "Ramen", amount: "18.50", externalCategory: "wants" }
+  const options = { year: 2026, userId: "u", batchId: "b" }
+  const labels = planCsvImport([
+    { ...row, tag: "Food & Drink", card: "現金", context: "A/B" },
+    { ...row, row: 3, amount: "19.50", tag: "Food / Drink", card: "銀行", context: "A+B" },
+    { ...row, row: 4, amount: "20.50", tag: " FOOD & DRINK ", card: " 現金 ", context: "a/b" },
+  ], [], options)
+  assert.deepEqual(labels.newTags, ["Food & Drink", "Food / Drink"])
+  assert.deepEqual(labels.newCards, ["現金", "銀行"])
+  assert.deepEqual(labels.newContexts, ["A/B", "A+B"])
+  for (const key of ["tagId", "cardId", "contextId"]) {
+    assert.notEqual(labels.accepted[0][key], labels.accepted[1][key])
+    assert.equal(labels.accepted[0][key], labels.accepted[2][key])
+  }
+
+  const stored = { ...labels.accepted[0], tagId: null, cardId: null }
+  const skipped = planCsvImport([
+    { ...row, context: "Only on duplicate" },
+    { ...row, row: 3, tag: "Invalid tag", card: "Invalid card", context: "Invalid context", splitTotal: "4.00" },
+  ], [{ ...stored, importFingerprint: null }], options)
+  assert.equal(skipped.duplicates.length, 1)
+  assert.equal(skipped.errors.length, 1)
+  assert.deepEqual(skipped.taxonomyCreates, [])
+  const missingDescription = planCsvImport([{ ...row, expense: " " }], [], options)
+  assert.equal(flow.problemLine(missingDescription.errors[0], { ...row, expense: " " }), "Row 2: the description is required.")
+
+  const [original] = planCsvImport([row], [], options).accepted
+  const reimport = planCsvImport([row, { ...row, row: 3 }], [{ ...original, isDeleted: true }], options)
+  assert.equal(reimport.accepted.length, 1, "a deleted transaction does not block reimport")
+  assert.equal(reimport.duplicates.length, 1, "duplicates within the same file are still skipped")
+
+  const mapped = planCsvImport([{ ...row, tag: " Dining " }], [], {
+    ...options, tags: [{ id: "mapped", name: "Restaurants" }],
+    tagValueMap: { Dining: { mode: "existing", tag_id: "mapped" } },
+  })
+  assert.equal(mapped.accepted[0].tagId, "mapped")
+  assert.deepEqual(mapped.taxonomyCreates, [])
+}
+
 console.log("import flow ok")

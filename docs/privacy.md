@@ -31,7 +31,10 @@ legacy financial mutations cannot bypass the privacy boundary.
    the user to confirm that it was saved, and verifies the last four
    characters before continuing.
 3. The backend receives wrapped-key material and safe profile metadata, never
-   the raw Vault key, passphrase, or recovery code.
+   the raw Vault key, passphrase, or recovery code. Once the backend accepts
+   the Vault, the browser opens it with the keys it just made
+   (`adoptCreatedVault` in the authority provider): the user isn't asked for
+   the passphrase they just chose, and unlock grace starts as after any unlock.
 4. An encrypted account unlocks with the passphrase or recovery code. Recovery
    unlock requires a new passphrase, replacing the passphrase wrapper around
    the same Vault key.
@@ -197,6 +200,24 @@ reopen the Vault without Quick Unlock. That is the same exposure as the page
 still being in memory. If the server has the feature disabled, creation fails
 silently and reloads use the normal lock screen. Grace calls never raise the
 global error dialog.
+
+## Recovery code format
+
+The recovery secret is 32 random bytes. The user sees it as 52 Crockford
+base32 characters (`0-9` and `A-Z` without `I`, `L`, `O` and `U`) in 13 groups
+of 4, for example `7K2M-QX9P-…`; `lib/privacy/recovery-key.ts` converts both
+ways. Copy copies that same text.
+
+Reading it back forgives what people do when they type it: any case, spaces or
+dashes in any place, `O` for `0`, and `I` or `L` for `1`. The raw base64url
+secret (43 characters) is also accepted.
+
+Codes saved before this format were the base64url secret with its own `-`
+characters removed and display dashes added, so a hand-copied one lost real
+characters. For those, unlock tries the reading with up to 3 `-` put back
+(`LEGACY_MAX_MISSING_DASHES`, about 99.6% of old codes) and lets the AES-KW
+integrity check pick the right one. The worst case is about 12,000 tries,
+under half a second. A pasted old code still works directly.
 
 ## Recovery and cross-device behavior
 
