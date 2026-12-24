@@ -54,7 +54,9 @@ flow.writeOnboardingProgress({ setItem: () => { throw new Error("QuotaExceededEr
 // Device names.
 const name = (userAgent, maxTouchPoints = 0) => flow.quickUnlockName({ userAgent, maxTouchPoints }).title
 assert.equal(name("Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Version/18.2 Mobile/15E148 Safari/604.1"), "Face ID")
-assert.equal(name("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.2 Safari/605.1.15", 5), "Face ID", "iPad Safari, which says it is a Mac")
+assert.equal(name("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.2 Safari/605.1.15", 5), "Face ID or Touch ID", "iPad Safari, which says it is a Mac")
+assert.equal(name("Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X) AppleWebKit/605.1.15 CriOS/131.0 Mobile/15E148 Safari/604.1", 5), "Face ID or Touch ID", "an iPad browser that says so")
+assert.equal(flow.quickUnlockName({ userAgent: "Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X)", maxTouchPoints: 5 }).inline, "Face ID or Touch ID")
 assert.equal(name("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.2 Safari/605.1.15"), "Touch ID")
 assert.equal(name("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"), "Windows Hello")
 assert.equal(name("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"), "Fingerprint or face unlock")

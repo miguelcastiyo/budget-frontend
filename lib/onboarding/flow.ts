@@ -91,7 +91,9 @@ export function quickUnlockName(device: { userAgent: string; maxTouchPoints?: nu
   const ua = device.userAgent
   // iPadOS Safari describes itself as a Mac; only the touch screen tells them apart.
   const iPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && (device.maxTouchPoints ?? 0) > 1)
-  if (/iPhone|iPod/.test(ua) || iPad) return { title: "Face ID", inline: "Face ID" }
+  if (/iPhone|iPod/.test(ua)) return { title: "Face ID", inline: "Face ID" }
+  // iPads come with either, and the browser doesn't say which.
+  if (iPad) return { title: "Face ID or Touch ID", inline: "Face ID or Touch ID" }
   if (/Android/.test(ua)) return { title: "Fingerprint or face unlock", inline: "fingerprint or face unlock" }
   if (/Macintosh|Mac OS X/.test(ua)) return { title: "Touch ID", inline: "Touch ID" }
   if (/Windows/.test(ua)) return { title: "Windows Hello", inline: "Windows Hello" }

@@ -78,4 +78,4 @@ The rules are in `lib/onboarding/flow.ts` (`resolveOnboardingStep`), checked by 
 
 ## Device names
 
-`quickUnlockName` guesses from the browser's description of itself: iPhone and iPad "Face ID", Mac "Touch ID", Windows "Windows Hello", Android "fingerprint or face unlock", anything else "Quick Unlock". iPadOS Safari reports itself as a Mac, so a Mac with a touch screen counts as an iPad. Face ID is wrong on an iPhone SE, which has Touch ID; there's no reliable way to tell from the browser.
+`quickUnlockName` guesses from the browser's description of itself: iPhone "Face ID", iPad "Face ID or Touch ID" (iPads come with either), Mac "Touch ID", Windows "Windows Hello", Android "fingerprint or face unlock", anything else "Quick Unlock". iPadOS Safari reports itself as a Mac, so a Mac with a touch screen counts as an iPad. Face ID is wrong on an iPhone SE, which has Touch ID; there's no reliable way to tell from the browser.
