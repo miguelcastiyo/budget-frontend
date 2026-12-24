@@ -19,6 +19,8 @@ interface PeriodStepperProps {
   as?: "h1" | "h2" | "span"
   className?: string
   labelTestId?: string
+  /** Arrows only, for a page whose title already names the period: the label stays for screen readers. */
+  hideLabel?: boolean
 }
 
 const arrowClass =
@@ -28,7 +30,7 @@ const arrowClass =
  * The app's one way of stepping through months (or periods): ‹ label ›, bare arrows with 44px targets,
  * the label in a fixed width so the arrows never move, and the forward arrow off past the last period.
  */
-export function PeriodStepper({ label, onPrevious, onNext, canGoNext, unit = "month", size = "page", as: Label = "h2", className, labelTestId }: PeriodStepperProps) {
+export function PeriodStepper({ label, onPrevious, onNext, canGoNext, unit = "month", size = "page", as: Label = "h2", className, labelTestId, hideLabel = false }: PeriodStepperProps) {
   return (
     <div data-period-stepper={size} className={cn("flex items-center", size === "page" ? "justify-center gap-1" : "gap-0", className)}>
       <button type="button" className={arrowClass} onClick={onPrevious} aria-label={`Previous ${unit}`}>
@@ -36,7 +38,7 @@ export function PeriodStepper({ label, onPrevious, onNext, canGoNext, unit = "mo
       </button>
       <Label
         data-testid={labelTestId}
-        className={cn("truncate text-center text-[17px] font-semibold tabular-nums", size === "page" ? "min-w-[180px]" : "min-w-[84px] text-[15px]")}
+        className={hideLabel ? "sr-only" : cn("truncate text-center text-[17px] font-semibold tabular-nums", size === "page" ? "min-w-[180px]" : "min-w-[84px] text-[15px]")}
       >
         {label}
       </Label>
@@ -57,10 +59,11 @@ interface MonthSelectorProps {
   as?: "h1" | "h2" | "span"
   className?: string
   labelTestId?: string
+  hideLabel?: boolean
 }
 
 /** `PeriodStepper` for a month key: "December 2026" at the top of a page, "Dec 2026" beside a title. */
-export function MonthSelector({ currentMonth, onChange, allowFuture = false, maxMonth, size = "page", as, className, labelTestId }: MonthSelectorProps) {
+export function MonthSelector({ currentMonth, onChange, allowFuture = false, maxMonth, size = "page", as, className, labelTestId, hideLabel }: MonthSelectorProps) {
   const lastMonth = maxMonth ?? getCurrentMonthKey()
   const nextMonth = addMonths(currentMonth, 1)
   const canGoForward = (allowFuture && !maxMonth) || compareMonthKeys(nextMonth, lastMonth) <= 0
@@ -78,6 +81,7 @@ export function MonthSelector({ currentMonth, onChange, allowFuture = false, max
       as={as ?? (size === "inline" ? "span" : "h2")}
       className={className}
       labelTestId={labelTestId}
+      hideLabel={hideLabel}
     />
   )
 }

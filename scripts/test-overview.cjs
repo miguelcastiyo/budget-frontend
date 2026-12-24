@@ -103,6 +103,9 @@ assert.equal(all.length, view.TODO_LIMIT)
 assert.deepEqual(view.todoItems({ ...none, pendingCount: 3, reviewEnabled: false }), [], "review needs pending capture")
 assert.deepEqual(view.todoItems({ ...none, owed: { totalCents: 45620, count: 2, oldestDays: 14 } }), [{ kind: "owed", totalCents: 45620, count: 2 }], "money owed on splits is a to-do")
 assert.deepEqual(view.todoItems({ ...none, owed: { totalCents: 0, count: 0, oldestDays: 0 } }), [], "nothing owed, no to-do")
+assert.deepEqual(view.todoItems({ ...none, oldSplits: 28 }), [{ kind: "old_splits", count: 28 }], "old splits needing a share are a to-do")
+assert.deepEqual(view.todoItems({ ...none, oldSplits: 0 }), [], "none waiting, no to-do")
+assert.equal(view.todoItems({ ...none, owed: { totalCents: 100, count: 1, oldestDays: 1 }, oldSplits: 2 }).at(-1).kind, "old_splits", "old splits come last")
 assert.deepEqual(view.todoItems({ ...none, previousCloseout: { month: "2026-11", status: "closed", is_closeable: false, computed, closeout: saved } }), [])
 
 // Funds: active funds only.

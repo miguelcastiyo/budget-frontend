@@ -92,12 +92,13 @@ Savings is never shown as over budget. Each row is a link to Activity filtered b
 
 ## To do
 
-`todoItems` returns up to four items, most urgent first. The card is not rendered when the list is empty.
+`todoItems` returns up to four items, most urgent first; old splits come last, so they show only while fewer than four others do. The card is not rendered when the list is empty.
 
 1. **Review N transactions**, when pending capture is on and items are pending. Links to `/review`.
 2. **Close [previous month]**, when the previous month is `ready_to_close` or `reopened`. Switches the page to that month.
 3. **Recurring items couldn't post**, when posting this month's recurring items failed. Retry reloads the month. The failure covers the whole run and does not name the item that failed.
 4. **Owed to you**, when split purchases have money owed back. Links to `/transactions/owed`.
+5. **N old splits need a share**, when purchases marked Split before shares still need one and the item has not been dismissed (it comes back once there are more than when it was dismissed). Links to `/transactions/splits`; its X dismisses it. Shared with Owed to you through `components/budget/use-old-splits.ts`.
 
 First steps for a new account are on the Get started card, not here.
 

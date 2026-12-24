@@ -1,34 +1,16 @@
 "use client"
 
-import { Search, SlidersHorizontal, SquareCheck, X } from "lucide-react"
-import { CATEGORIES, CATEGORY_LABELS, type FilterChip } from "@/lib/domain/financial/activity"
+import { Search, SlidersHorizontal, X } from "lucide-react"
+import type { FilterChip } from "@/lib/domain/financial/activity"
 import type { Category } from "@/lib/domain/financial/app-types"
 import { cn } from "@/lib/utils"
 
 const DOTS: Record<Category, string> = { needs: "bg-needs", wants: "bg-wants", savings: "bg-savings" }
 
-const chipClass = (on: boolean) => cn(
-  "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors",
-  on ? "bg-foreground text-background" : "border border-border bg-card text-foreground hover:bg-accent",
-)
-
-/** Search, and beside it the way into selecting several. */
-export function SearchField({ value, onChange, onSelectMany }: { value: string; onChange: (value: string) => void; onSelectMany?: () => void }) {
+/** Search, with the Filters button inside it showing how many are on. */
+export function SearchField({ value, onChange, filterCount, onFilters }: { value: string; onChange: (value: string) => void; filterCount: number; onFilters: () => void }) {
   return (
-    <div className="flex gap-2">
-      <SearchInput value={value} onChange={onChange} />
-      {onSelectMany && (
-        <button type="button" onClick={onSelectMany} aria-label="Select transactions" title="Select transactions" className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card transition-colors hover:bg-accent">
-          <SquareCheck className="size-[18px]" aria-hidden="true" />
-        </button>
-      )}
-    </div>
-  )
-}
-
-function SearchInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return (
-    <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-card pl-3 pr-1.5 text-muted-foreground focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+    <label className="flex h-11 min-w-0 items-center gap-2 rounded-full border border-border bg-card pl-3.5 pr-1 text-muted-foreground focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
       <Search className="size-[18px] shrink-0" aria-hidden="true" />
       <span className="sr-only">Search all activity</span>
       <input
@@ -39,44 +21,34 @@ function SearchInput({ value, onChange }: { value: string; onChange: (value: str
         className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
-        <button type="button" onClick={() => onChange("")} aria-label="Clear search" className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-secondary text-muted-foreground">
+        <button type="button" onClick={() => onChange("")} aria-label="Clear search" className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-secondary text-muted-foreground">
           <X className="size-3.5" aria-hidden="true" />
         </button>
       )}
+      <button
+        type="button"
+        onClick={(event) => { event.preventDefault(); onFilters() }}
+        aria-label={filterCount ? `Filters, ${filterCount} on` : "Filters"}
+        title="Filters"
+        className={cn("relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-accent", filterCount ? "text-foreground" : "text-muted-foreground")}
+      >
+        <SlidersHorizontal className="size-[18px]" aria-hidden="true" />
+        {filterCount > 0 && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold tabular-nums text-primary-foreground">{filterCount}</span>}
+      </button>
     </label>
   )
 }
 
-/**
- * Under search: the Filters button with how many are on, a removable chip for each filter, then quick
- * category chips for the parts not picked yet.
- */
-export function FilterChips({ count, chips, categories, onOpen, onRemove, onCategory }: {
-  count: number
-  chips: FilterChip[]
-  categories: Category[]
-  onOpen: () => void
-  onRemove: (key: string) => void
-  onCategory: (category: Category) => void
-}) {
+/** While filters are on: a chip for each, which removes it. Nothing when no filter is on. */
+export function FilterChips({ chips, onRemove }: { chips: FilterChip[]; onRemove: (key: string) => void }) {
+  if (chips.length === 0) return null
   return (
-    <div role="toolbar" aria-label="Filter activity" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
-      <button type="button" onClick={onOpen} className={chipClass(false)} aria-label={count ? `Filters, ${count} on` : "Filters"}>
-        <SlidersHorizontal className="size-[15px]" aria-hidden="true" />
-        Filters
-        {count > 0 && <span aria-hidden="true" className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] text-primary-foreground">{count}</span>}
-      </button>
+    <div role="toolbar" aria-label="Filters on" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
       {chips.map((chip) => (
-        <button key={chip.key} type="button" onClick={() => onRemove(chip.key)} className={chipClass(true)} aria-label={`Remove ${chip.label}`}>
+        <button key={chip.key} type="button" onClick={() => onRemove(chip.key)} className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium text-background transition-colors" aria-label={`Remove ${chip.label}`}>
           {chip.category && <span aria-hidden="true" className={cn("size-2 rounded-[2px]", DOTS[chip.category])} />}
           {chip.label}
           <X className="size-[13px]" aria-hidden="true" />
-        </button>
-      ))}
-      {CATEGORIES.filter((category) => !categories.includes(category)).map((category) => (
-        <button key={category} type="button" onClick={() => onCategory(category)} className={chipClass(false)} aria-pressed="false">
-          <span aria-hidden="true" className={cn("size-2 rounded-[2px]", DOTS[category])} />
-          {CATEGORY_LABELS[category]}
         </button>
       ))}
     </div>

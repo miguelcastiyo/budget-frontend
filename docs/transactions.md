@@ -1,7 +1,7 @@
 # Activity (transactions)
 
 Status: Current
-Last reviewed: 2026-12-14
+Last reviewed: 2026-12-23
 
 `/transactions` (named **Activity** in the nav) lists what was spent, one month at a time, with search, one filter sheet and a detail sheet for each transaction. Adding and editing go through the shared transaction sheet (`useTransactionSheet`, see `docs/ui-patterns.md`); Activity only lists, filters and deletes. A transaction just added from the sheet is tinted in the list for a moment.
 
@@ -27,20 +27,23 @@ Last reviewed: 2026-12-14
 
 ## The page
 
-One column on every screen size (`max-w-lg`, `lg:max-w-2xl`). From the top:
+One column on every screen size (`max-w-lg`, `lg:max-w-2xl`). The page keeps boxes to a minimum: the summary, Coming up and the list sit straight on the background, with no outlines, so the first screen reaches the transactions. From the top:
 
-1. **Title and month**: "Activity" and the month arrows ("Dec 2026"). Forward stops at the current month. With a When other than the month, the arrows give way to its label ("Last 30 days"). While searching, the title is "Search" and a **Done** button clears the search.
-2. **Search**: "Search all activity". It matches the description and the note.
+1. **Title**: the month ("December", or "December 2025" in another year; `activityTitle`), then the month arrows (their "Dec 2026" label is for screen readers only), the **Review** inbox and Hide amounts. Forward stops at the current month. With a When other than the month, the title is its label ("Last 30 days") and the arrows go. While searching, the title is "Search" and a **Done** button clears the search.
+2. **Search**: "Search all activity", matching the description and the note. **Filters** sits inside the field, on the right, with how many are on as a badge (named "Filters, 2 on"); it opens the sheet.
 3. **Search in** (only while searching the month): the month or **All time**. All time is the default, so search is the one place that crosses months. Another When keeps its own range while searching.
-4. **Filter chips**: **Filters** (with how many are on, named "Filters, 2 on") opens the sheet; one chip for each filter that is on removes it ("Remove Dining out"); then quick Needs, Wants and Savings chips for the parts not picked.
+4. **Filter chips**, only while a filter is on: one per filter, which removes it ("Remove Dining out").
 5. **Summary**, one of:
-   - Month view: "Spent in December", the count, the total, a bar split by part, and Needs, Wants and Savings with what was logged and "of $1,400" (the part's budget with any rollover, from `getMonthOverview`; left out without a plan). A part filters to itself ("Show Wants only"). The total and the parts are what reached the budget: each purchase less what a fund paid for it (`budget_total`, `budget_by_category`). When funds paid for any of the month's purchases, a **Paid from funds** row follows ("2 purchases · not in December’s budget", the amount); it filters to the "Paid from a fund" mark.
-   - With a filter on: the narrowest filter and the range ("Dining out in December"), the total, "6 transactions · 39% of Wants this month" (the share shows for the month, when everything that matched is in one part), **Clear**, and "How this compares in Insights". Filtered to exactly one context, with no other filter and no search, the card also shows the fund side: "All of it counts toward your budget" with **Pay from a fund**, or what a fund paid and what is in the budget with "N paid from <fund> · Change". See `docs/funds.md` (Paid from a fund).
-   - While searching: "23 matches · $412.60" and, across months, "since March 2025 · about $20 a month".
-6. **Review** row (`_components/review-entry-row.tsx`), not while searching.
-7. **Coming up** (month view only): "Coming up this month", the first bills ("Electric, Car payment, Rent and 3 more") and their total. It opens into the bills; one opens the detail, which says it posts on its due date. For a past month it reads "Not logged in [month]".
-8. **List** (`_components/activity-list.tsx`, rows from the shared `components/budget/transaction-row.tsx`): by day ("Today · Fri, Dec 11") with the day's total, or, searching all time, by month with "3 · $41.30". A row shows the tag colour and icon, the description, tag · card · context (with the date first in search), mark icons, and the amount **without a minus sign**: everything here is spending.
-9. **More**: "Earlier in December · 14 more" loads the next 50.
+   - Month view (`MonthSummary`): the total, "spent of $4,970" (the parts' budgets added up, with any rollover, from `getMonthOverview`; just "spent" unless every part has a budget, `budgetTotal`), a thin bar split by part, and one line with Needs, Wants and Savings and what was logged in each. A part filters to itself ("Show Wants only"). The total and the parts are what reached the budget: each purchase less what a fund paid for it (`budget_total`, `budget_by_category`). When funds paid for any of the month's purchases, a quiet link follows ("$380.00 from funds · 2 purchases · not in December’s budget"); it filters to the "Paid from a fund" mark. Each part's own budget is on Overview, not here.
+   - With a filter on: a card with the narrowest filter and the range ("Dining out in December"), the total, "6 transactions · 39% of Wants this month" (the share shows for the month, when everything that matched is in one part), **Clear**, and "How this compares in Insights". Filtered to exactly one context, with no other filter and no search, the card also shows the fund side: "All of it counts toward your budget" with **Pay from a fund**, or what a fund paid and what is in the budget with "N paid from <fund> · Change". See `docs/funds.md` (Paid from a fund).
+   - While searching: none; the line above the list says it instead.
+6. **Above the list**: the count ("35 transactions"; left out with a filter on, since the card says it), or while searching "23 matches · $412.60" and, across months, "since March 2025 · about $20 a month"; and **Select** (named "Select transactions"), which starts Select several.
+7. **Coming up** (month view only), the list's first group: "Coming up" with the bills' total, then one row drawn as not logged yet (a dashed tile): the first bills ("Electric, Car payment, Rent and 3 more") and "6 bills not logged yet". It opens into the bills; one opens the detail, which says it posts on its due date. For a past month the group reads "Not logged in [month]".
+8. **Owed to you** (month view only, when anything is owed): a row with "2 splits waiting · oldest 27 days" and the total across months, opening Owed to you.
+9. **List** (`_components/activity-list.tsx`, rows from the shared `components/budget/transaction-row.tsx`): by day ("Today · Fri, Dec 11") with the day's total, or, searching all time, by month with "3 · $41.30". Rows run to the column's edges, with hairlines between rows of a group starting at the text. A row shows the tag colour and icon, the description, tag · card · context (with the date first in search), mark icons, and the amount **without a minus sign**: everything here is spending.
+10. **More**: "Earlier in December · 14 more" loads the next 50.
+
+The **Review** inbox (`_components/review-entry-button.tsx`) opens Review: it has a dot and is named "Review 3 pending transactions" while captures wait, and is named "Open Review" while capturing is on and nothing waits. It is hidden when Review has nothing to offer.
 
 Empty states: "No transactions yet" with Add Transaction when nothing has been logged at all; "No matches" with **Clear filters** (clears filters and search); "Nothing logged in [month] yet".
 
@@ -75,7 +78,7 @@ Totals by day, month and part come from the page's summary over every match (`tr
 
 `_components/select-several.tsx`, with the rules in `lib/domain/financial/bulk-edit.ts`. For fixing imports and mistakes in one go.
 
-- **Select transactions** (the button beside search) starts it. The title row becomes **Cancel**, "4 selected" and **Select all**; the nav and the Add button give way to an action bar: "4 transactions · $86.20", then **Tag**, **Category**, **Card**, **Context** and **Delete**. Rows become checkboxes; the summary, chips, Review and Coming up are hidden.
+- **Select** above the list ("Select transactions") starts it. The title row becomes **Cancel**, "4 selected" and **Select all**; the nav and the Add button give way to an action bar: "4 transactions · $86.20", then **Tag**, **Category**, **Card**, **Context** and **Delete**. Rows become checkboxes; the summary, chips, the line above the list, Owed to you and Coming up are hidden.
 - Search and the filters still apply, and **Select all** takes every match, not only the loaded rows: "uber", Select all, Tag fixes every ride. With everything selected it reads **Select none**.
 - Each action opens a sheet: "Change tag" (or category, card, context) with one choice, then **Apply to 4**. Card and Context offer "No card" and "No context". Delete asks "Delete 4 transactions?" with **Delete 4**; when some were paid from a fund, it also asks whether that money came back (see `docs/funds.md`).
 - Changes are saved one transaction at a time, newest first, with "Changing 2 of 4…". A transaction that already has what was picked is not written again. The first failure stops the run: the ones before it stay changed and the rest are untouched. The message says so ("Changed 2 of 4, then stopped: …"), and the ones not changed stay selected so the change can be retried. When all succeed, select mode ends with "Changed the tag on 4 transactions." or "Deleted 4 transactions."
@@ -92,7 +95,7 @@ The model, in `lib/domain/financial/split.ts`:
 
 **Adding one.** The Split row in the sheet's details (a switch named **Split it**; `components/budget/split-field.tsx` holds the rest) has **Your share** (Half · $456.20, or Other amount) and **The rest** (They’ll pay me back, the default, or Already settled), with a line such as "Your $456.20 share counts toward December. $456.20 is owed to you." While split, the amount field reads **Amount you paid**; the sheet sends the share as `amount` and `split: { total, settle }`. A suggestion that was split turns Split on at Half. Editing an old-style split shows the switch on with no share picked until you pick one.
 
-**On screen.** A split row shows the share, "of $912.40" under it, and an amber **Owed $456.20** chip, or a green **Paid back Dec 9** chip once it all came back. In the month view, an **Owed to you** row ("2 splits waiting · oldest 27 days", the total across months) links to the Owed to you page; Overview's To do adds "Owed to you · $X" when anything is owed.
+**On screen.** A split row shows the share, "of $912.40" under it, and an amber **Owed $456.20** chip, or a green **Paid back Dec 9** chip once it all came back. In the month view, an **Owed to you** row above the list ("2 splits waiting · oldest 27 days", the total across months) links to the Owed to you page; Overview's To do adds "Owed to you · $X" when anything is owed.
 
 **Mark paid back** (`components/budget/mark-paid-back-sheet.tsx`): how much (the amount owed, or part of it: the rest stays owed), when (Today, Yesterday, Pick a date), and, for a purchase a fund paid, where it went (see `docs/funds.md`). One write (`markEncryptedSplitPaidBack`).
 
@@ -107,7 +110,7 @@ Older app versions: `CLIENT_VERSION` is 3 since split recurring rules (2 was spl
 - **Already my share**: the amount stays and the purchase is marked checked (`split_legacy_checked`), so it leaves the list. It stays an old split: no total is made up.
 - **Mark the N with no note as already my share** does all the ones with no note at once.
 
-Every choice, and the bulk button, is one write (`finishEncryptedOldSplits`). A fund that paid keeps its withdrawal, because what you paid doesn't change. On Activity's month view, a banner ("12 old splits need a share · Finish") links there; dismissing it hides it until there are more than when it was dismissed (`budget.old-splits-dismissed:<user>`). Owed to you links there too.
+Every choice, and the bulk button, is one write (`finishEncryptedOldSplits`). A fund that paid keeps its withdrawal, because what you paid doesn't change. Overview's To do lists "12 old splits need a share" and links there; dismissing it hides it until there are more than when it was dismissed (`oldSplitsWaiting`, `components/budget/use-old-splits.ts`, key `budget.old-splits-dismissed:<user>`). Owed to you links there too.
 
 **CSV.** Export adds `split_total`, `split_settle`, `split_paid_back` and `split_paid_back_on` after `notes` (blank when not split); `amount` stays your share, so a file re-imports as the same split. Import maps those columns by name; **What you paid** and **Paid back** also appear in Map columns. A row with what you paid is a split; `is_split=true` alone is an old split. A share above what you paid, or a payback above what's owed, is a row error.
 

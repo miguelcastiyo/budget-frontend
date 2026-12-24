@@ -145,6 +145,7 @@ export type TodoItem =
   | { kind: "close_previous"; month: string; result: MonthResult | null }
   | { kind: "recurring_failed" }
   | { kind: "owed"; totalCents: number; count: number }
+  | { kind: "old_splits"; count: number }
 
 export interface TodoInput {
   pendingCount: number
@@ -154,6 +155,8 @@ export interface TodoInput {
   recurringFailed: boolean
   /** Money owed to you on split purchases, across months. */
   owed?: OwedSummary | null
+  /** Old splits (Split before shares) still needing a share and not dismissed: `oldSplitsWaiting`. */
+  oldSplits?: number
 }
 
 export const TODO_LIMIT = 4
@@ -168,6 +171,7 @@ export function todoItems(input: TodoInput): TodoItem[] {
   }
   if (input.recurringFailed) items.push({ kind: "recurring_failed" })
   if (input.owed && input.owed.count > 0) items.push({ kind: "owed", totalCents: input.owed.totalCents, count: input.owed.count })
+  if (input.oldSplits && input.oldSplits > 0) items.push({ kind: "old_splits", count: input.oldSplits })
   return items.slice(0, TODO_LIMIT)
 }
 

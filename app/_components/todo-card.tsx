@@ -1,7 +1,7 @@
 "use client"
 
 import type { ComponentType } from "react"
-import { CalendarCheck, ChevronRight, HandCoins, ListChecks, Repeat } from "lucide-react"
+import { CalendarCheck, ChevronRight, HandCoins, ListChecks, Repeat, Split, X } from "lucide-react"
 import Link from "next/link"
 import { withFrom } from "@/lib/navigation/origin"
 import { Button } from "@/components/ui/button"
@@ -11,16 +11,19 @@ import { Amount } from "@/components/privacy/amount"
 import { formatCurrencyCents, formatSavingsCurrency } from "@/lib/formatters"
 import type { TodoItem } from "../_lib/overview-view"
 import { monthName } from "@/lib/month-labels"
+import { oldSplitsLine } from "@/lib/domain/financial/split"
+import { cn } from "@/lib/utils"
 
 interface TodoCardProps {
   items: TodoItem[]
   isRetrying: boolean
   onOpenMonth: (month: string) => void
   onRetryRecurring: () => void
+  onDismissOldSplits: () => void
 }
 
 /** Things that need the user, most urgent first. Renders nothing when there are none. */
-export function TodoCard({ items, isRetrying, onOpenMonth, onRetryRecurring }: TodoCardProps) {
+export function TodoCard({ items, isRetrying, onOpenMonth, onRetryRecurring, onDismissOldSplits }: TodoCardProps) {
   if (items.length === 0) return null
   return (
     <Card className="gap-0 overflow-hidden border-0 py-0" role="region" aria-label="To do">
@@ -47,6 +50,15 @@ export function TodoCard({ items, isRetrying, onOpenMonth, onRetryRecurring }: T
               <Link href={withFrom("/transactions/owed", "overview")} className={ROW}>
                 <Row icon={HandCoins} title={`Owed to you · ${formatCurrencyCents(item.totalCents)}`} detail={`From ${item.count} ${item.count === 1 ? "split" : "splits"}`} chevron />
               </Link>
+            ) : item.kind === "old_splits" ? (
+              <div className="flex items-center pr-2">
+                <Link href={withFrom("/transactions/splits", "overview")} className={cn(ROW, "flex-1 pr-2")}>
+                  <Row icon={Split} title={oldSplitsLine(item.count)} detail="Marked Split before shares · Finish" chevron />
+                </Link>
+                <button type="button" onClick={onDismissOldSplits} aria-label="Dismiss old splits" className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent/60">
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </div>
             ) : (
               <div className={ROW}>
                 <Row icon={Repeat} title="Recurring items couldn't post" detail="Showing the last saved totals" />

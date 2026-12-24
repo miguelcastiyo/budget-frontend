@@ -8,6 +8,7 @@ import { BottomNav, FloatingAddButton } from "@/components/layout/bottom-nav"
 import { MonthSelector } from "@/components/budget/month-selector"
 import { MonthCloseoutTray, type MonthCloseoutTrayMode } from "@/components/budget/month-closeout-tray"
 import { TransactionList } from "@/components/budget/transaction-list"
+import { useOldSplits } from "@/components/budget/use-old-splits"
 import { useTransactionCreated, useTransactionSheet } from "@/components/budget/transaction-sheet-provider"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
@@ -74,12 +75,15 @@ export default function OverviewPage() {
     authority.getOwedSplits().then((result) => { if (current) setOwed(result.summary) }).catch(() => { if (current) setOwed(null) })
     return () => { current = false }
   }, [authority, vaultReady, overview])
+  // Old splits needing a share: a dismissible To do, read with each load of the month.
+  const oldSplits = useOldSplits(vaultReady, overview)
   const todo = todoItems({
     pendingCount: authority.pendingGlobalCount,
     reviewEnabled,
     previousCloseout: data.previousCloseout,
     recurringFailed: data.recurringFailed,
     owed: vaultReady ? owed : null,
+    oldSplits: oldSplits.waiting,
   })
   // Read from the unlocked Vault on each render; the provider re-renders this page when it changes.
   const vaultState = vaultReady ? authority.authority?.getState() ?? null : null
@@ -182,6 +186,7 @@ export default function OverviewPage() {
               <TodoCard
                 items={todo}
                 isRetrying={isLoading}
+                onDismissOldSplits={oldSplits.dismiss}
                 onOpenMonth={(month) => {
                   setCurrentMonth(month)
                   window.scrollTo({ top: 0, behavior: "smooth" })

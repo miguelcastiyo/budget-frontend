@@ -54,7 +54,8 @@ const checks = [
     ["app/settings/page.tsx", 'withFrom("/recurring", "settings")'],
     ["app/insights/commitments/page.tsx", 'withFrom("/recurring", "insights")'],
     ["app/_components/todo-card.tsx", 'withFrom("/review", "overview")'],
-    ["app/transactions/_components/review-entry-row.tsx", 'withFrom("/review", "activity")'],
+    ["app/_components/todo-card.tsx", 'withFrom("/transactions/splits", "overview")'],
+    ["app/transactions/_components/review-entry-button.tsx", 'withFrom("/review", "activity")'],
   ].every(([file, text]) => read(file).includes(text))],
   ["the old /settings/recurring link belongs to Settings", read("next.config.mjs").includes('destination: "/recurring?from=settings"')],
 ]

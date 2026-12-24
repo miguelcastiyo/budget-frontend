@@ -40,11 +40,14 @@ test("the month view sums the month by day and part, and a part filters to itsel
   await addTransaction(page, "Coffee", "6.50", "Dining out", "Wants")
 
   const main = page.getByRole("main")
+  // The title is the month; the arrows step through months and their label is for screen readers.
+  await expect(page.getByRole("heading", { level: 1, name: "December" })).toBeVisible()
   await expect(page.getByTestId("activity-month")).toHaveText("Dec 2026")
   await expect(page.getByRole("button", { name: "Next month" })).toBeDisabled()
-  const summary = page.getByTestId("activity-month-summary")
-  await expect(summary).toContainText("Spent in December")
-  await expect(summary).toContainText("2 transactions")
+  await expect(page.getByRole("region", { name: "Spent in December" })).toBeVisible()
+  await expect(page.getByTestId("activity-count")).toHaveText("2 transactions")
+  // Filters sit inside search; no chips show until a filter is on.
+  await expect(page.getByRole("toolbar", { name: "Filters on" })).toHaveCount(0)
   await expect(page.getByTestId("activity-month-total")).toHaveText("$68.60")
   await expect(page.getByTestId("activity-part-wants")).toContainText("$6.50")
 
@@ -62,6 +65,7 @@ test("the month view sums the month by day and part, and a part filters to itsel
   await expect(matching).toContainText("$6.50")
   await expect(matching).toContainText("1 transaction · 100% of Wants this month")
   await expect(page.getByRole("button", { name: "Filters, 1 on" })).toBeVisible()
+  await expect(page.getByRole("toolbar", { name: "Filters on" }).getByRole("button")).toHaveText(["Wants"])
   await expect(list.getByRole("button", { name: /Groceries/ })).toHaveCount(0)
   await page.getByRole("button", { name: "Remove Wants" }).click()
   await expect(list.getByRole("button", { name: /Groceries/ })).toBeVisible()
@@ -69,6 +73,7 @@ test("the month view sums the month by day and part, and a part filters to itsel
   // Last month is empty; the arrow comes back.
   await page.getByRole("button", { name: "Previous month" }).click()
   await expect(page.getByTestId("activity-month")).toHaveText("Nov 2026")
+  await expect(page.getByRole("heading", { level: 1, name: "November" })).toBeVisible()
   await expect(main).toContainText("Nothing logged in November yet")
   await page.getByRole("button", { name: "Next month" }).click()
   await expect(list.getByRole("button", { name: /Coffee/ })).toBeVisible()
@@ -137,7 +142,7 @@ test("search looks across all time by month, and the detail links to more like i
   await expect(line).toHaveText("1 match · $18.40")
   await page.getByRole("button", { name: "Done" }).click()
   await expect(page.getByPlaceholder("Search all activity")).toHaveValue("")
-  await expect(page.getByRole("heading", { name: "Activity", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "December" })).toBeVisible()
 
   // The detail: Tag links to its filter; More like this shows the tag for the month.
   const list = page.getByRole("main").getByRole("region", { name: "Transactions" })
@@ -203,5 +208,5 @@ test("select several changes or deletes every pick, across the whole search", as
   await page.getByRole("checkbox", { name: /Coffee/ }).click()
   await page.getByRole("button", { name: "Cancel" }).click()
   await expect(page.getByRole("checkbox")).toHaveCount(0)
-  await expect(page.getByRole("heading", { name: "Activity", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "December" })).toBeVisible()
 })

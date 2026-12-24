@@ -109,6 +109,13 @@ const references = { tags: [{ id: "dining", name: "Dining out" }, { id: "food", 
   const rows = activity.partRows([{ key: "needs", count: 1, total: "75.00" }, { key: "wants", count: 2, total: "25.00" }], { needs: "1400.00", wants: "600.00", savings: "500.00" })
   assert.deepEqual(rows.map((row) => [row.label, row.spent, row.budget, row.share]), [["Needs", "75.00", "1400.00", 75], ["Wants", "25.00", "600.00", 25], ["Savings", "0.00", "500.00", 0]])
   assert.equal(activity.partRows(undefined, null)[0].budget, null, "no budgets without a plan")
+  assert.equal(activity.budgetTotal(rows), "2500.00", "the month's budget is the parts added up")
+  assert.equal(activity.budgetTotal(activity.partRows(undefined, null)), null, "no total without a plan")
+  assert.equal(activity.budgetTotal(activity.partRows(undefined, { needs: "1400.00", wants: "600.00" })), null, "no total while a part has no budget")
+  assert.equal(activity.activityTitle("month", "2026-12", null, "2026-12-11"), "December", "the title is the month")
+  assert.equal(activity.activityTitle("month", "2025-12", null, "2026-12-11"), "December 2025", "with the year in another year")
+  assert.equal(activity.activityTitle("last_30_days", "2026-12", null, "2026-12-11"), "Last 30 days", "or the range")
+  assert.equal(activity.activityTitle("all", "2026-12", null, "2026-12-11"), "All time")
 
   assert.equal(activity.filteredTitle({ ...F, categories: ["wants"], tagIds: ["dining"] }, references, "2026-12", TODAY), "Dining out in December", "the narrowest filter names the result")
   assert.equal(activity.filteredTitle({ ...F, categories: ["wants"] }, references, "2026-12", TODAY), "Wants in December")

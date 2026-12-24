@@ -19,7 +19,10 @@ import { readTransactionViewState, writeTransactionViewState } from "@/lib/trans
 import {
   EMPTY_ACTIVITY_FILTERS,
   activeFilterCount,
+  activityTitle,
   activityTransactionFilters,
+  budgetTotal,
+  countLabel,
   filterChips,
   filteredLine,
   filteredTitle,
@@ -32,15 +35,14 @@ import {
   removeFilterChip,
   searchLine,
   searchesAllTime,
-  whenLabel,
   type ActivityFilters,
   type SearchScope,
 } from "@/lib/domain/financial/activity"
 import { monthInYear } from "@/lib/month-labels"
 import type { Card, Category, Context, RecurringExpense, Tag, Transaction, TransactionSummary, TransactionsPage as TransactionsPageResult } from "@/lib/domain/financial/app-types"
-import { ReviewEntryRow } from "./_components/review-entry-row"
+import { ReviewEntryButton } from "./_components/review-entry-button"
 import { ActivityList } from "./_components/activity-list"
-import { ContextFundBlock, FilteredSummaryCard, FundPaidRow, MonthSummaryCard, OldSplitsBanner, OwedRow } from "./_components/activity-summary"
+import { ContextFundBlock, FilteredSummaryCard, MonthSummary, OwedRow } from "./_components/activity-summary"
 import { MarkPaidBackSheet } from "@/components/budget/mark-paid-back-sheet"
 import type { OwedSummary } from "@/lib/domain/financial/split"
 import { PayFromFundSheet } from "./_components/pay-from-fund-sheet"
@@ -121,9 +123,6 @@ export default function TransactionsPage() {
   // Split purchases: what is owed across months, and the purchase being marked paid back.
   const [owed, setOwed] = useState<OwedSummary | null>(null)
   const [paidBackFor, setPaidBackFor] = useState<Transaction | null>(null)
-  // Old splits needing a share; the banner stays dismissed until there are more than when it was dismissed.
-  const [oldSplitCount, setOldSplitCount] = useState(0)
-  const [oldSplitsDismissedAt, setOldSplitsDismissedAt] = useState<number | null>(null)
 
   // One materialization per month and session of the page; cleared after a change so the next load writes due bills.
   const materialized = useRef(new Map<string, Promise<void>>())
@@ -273,18 +272,8 @@ export default function TransactionsPage() {
     if (!ready) return
     let current = true
     financialAuthority.getOwedSplits().then((result) => { if (current) setOwed(result.summary) }).catch(() => { if (current) setOwed(null) })
-    financialAuthority.getOldSplits().then((items) => { if (current) setOldSplitCount(items.length) }).catch(() => { if (current) setOldSplitCount(0) })
     return () => { current = false }
   }, [contextReload, financialAuthority, ready])
-  useEffect(() => {
-    if (!userId) return
-    const stored = Number(window.localStorage.getItem(`budget.old-splits-dismissed:${userId}`))
-    setOldSplitsDismissedAt(Number.isFinite(stored) && stored > 0 ? stored : null)
-  }, [userId])
-  const dismissOldSplits = () => {
-    window.localStorage.setItem(`budget.old-splits-dismissed:${userId}`, String(oldSplitCount))
-    setOldSplitsDismissedAt(oldSplitCount)
-  }
 
   const refreshAll = useCallback(async () => {
     materialized.current.clear()
@@ -461,6 +450,7 @@ export default function TransactionsPage() {
   const isCurrentMonth = month === currentMonth
   const monthWord = monthInYear(month, today)
   const showMonthStepper = filters.when === "month" && !allTime
+  const parts = partRows(summary.budget_by_category ?? summary.by_category, context?.budgets ?? null)
   const remaining = Math.max(totalItems - transactions.length, 0)
   const recurringRule = selectedTransaction?.recurring_expense_id
     ? context?.recurring.find((item) => item.id === selectedTransaction.recurring_expense_id || item.series_id === selectedTransaction.recurring_expense_id)
@@ -482,28 +472,25 @@ export default function TransactionsPage() {
       <Header />
       <ErrorDialog error={error} onOpenChange={(open) => { if (!open) setError(null) }} onRetry={() => void refreshAll()} />
 
-      <main className="mx-auto max-w-lg space-y-3 px-5 pt-standalone-safe-top lg:max-w-2xl lg:px-8">
+      <main className="mx-auto max-w-lg space-y-4 px-5 pt-standalone-safe-top lg:max-w-2xl lg:px-8">
         {selecting ? (
           <SelectHeader count={selected.size} allSelected={allSelected} selectingAll={selectingAll} onCancel={stopSelecting} onSelectAll={() => void selectAll()} />
         ) : (
-        <div className="flex min-h-11 items-center justify-between gap-3 pt-1">
-          <h1 className="text-[28px] font-bold leading-[34px] tracking-tight">{isSearching ? "Search" : "Activity"}</h1>
+        <div className="flex min-h-11 items-center justify-between gap-2 pt-1">
+          <h1 className="min-w-0 truncate text-[28px] font-bold leading-[34px] tracking-tight">{isSearching ? "Search" : activityTitle(filters.when, month, filters.custom, today)}</h1>
           {isSearching ? (
             <button type="button" onClick={() => { setSearchQuery(""); setDebouncedSearchQuery("") }} className="h-11 cursor-pointer px-1 text-[15px] font-semibold">Done</button>
           ) : (
-            <div className="-mr-2 flex items-center gap-1">
-              {showMonthStepper ? (
-                <MonthSelector currentMonth={month} onChange={changeMonth} size="inline" labelTestId="activity-month" />
-              ) : (
-                <span className="text-sm font-semibold text-muted-foreground">{whenLabel(filters.when, month, filters.custom, today)}</span>
-              )}
+            <div className="-mr-2.5 flex shrink-0 items-center">
+              {showMonthStepper && <MonthSelector currentMonth={month} onChange={changeMonth} size="inline" hideLabel labelTestId="activity-month" />}
+              <ReviewEntryButton />
               <HideAmountsButton />
             </div>
           )}
         </div>
         )}
 
-        <SearchField value={searchQuery} onChange={setSearchQuery} onSelectMany={selecting || transactions.length === 0 ? undefined : startSelecting} />
+        <SearchField value={searchQuery} onChange={setSearchQuery} filterCount={activeFilterCount(filters)} onFilters={() => setFiltersOpen(true)} />
 
         {bulkMessage && (
           <div role={bulkMessage.failed ? "alert" : "status"} className={`flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm ${bulkMessage.failed ? "border-destructive/30 bg-destructive/5" : "border-border/70 bg-card"}`} data-testid="activity-bulk-message">
@@ -517,21 +504,9 @@ export default function TransactionsPage() {
           <SearchScopeToggle monthLabel={monthWord} scope={searchScope} onChange={setSearchScope} />
         )}
 
-        <FilterChips
-          count={activeFilterCount(filters)}
-          chips={filterChips(filters, references, month, today)}
-          categories={filters.categories}
-          onOpen={() => setFiltersOpen(true)}
-          onRemove={(key) => setFilters((current) => removeFilterChip(current, key))}
-          onCategory={(category) => setFilters((current) => ({ ...current, categories: [...current.categories, category] }))}
-        />
+        <FilterChips chips={filterChips(filters, references, month, today)} onRemove={(key) => setFilters((current) => removeFilterChip(current, key))} />
 
-        {isSearching ? (
-          <p role="status" className="mx-1 text-sm" data-testid="activity-search-line">
-            <span className="font-bold tabular-nums">{search.lead}</span>
-            {search.detail && <span className="text-muted-foreground"> {search.detail}</span>}
-          </p>
-        ) : filtered ? (
+        {isSearching ? null : filtered ? (
           <FilteredSummaryCard
             title={filteredTitle(filters, references, month, today)}
             total={summary.total_spent}
@@ -550,26 +525,41 @@ export default function TransactionsPage() {
           </FilteredSummaryCard>
         ) : (
           (hasAnyTransactions || summary.count > 0) && (
-            <MonthSummaryCard
-              title={`Spent in ${monthWord}`}
+            <MonthSummary
+              monthWord={monthWord}
               total={summary.budget_total ?? summary.total_spent}
-              count={summary.count}
-              parts={partRows(summary.budget_by_category ?? summary.by_category, context?.budgets ?? null)}
+              budget={budgetTotal(parts)}
+              parts={parts}
+              fundPaid={plainMonth && (summary.fund_paid_count ?? 0) > 0 ? { total: summary.fund_paid_total ?? "0.00", count: summary.fund_paid_count ?? 0 } : null}
               onPart={(category) => setFilters((current) => ({ ...current, categories: [category] }))}
+              onFundPaid={() => setFilters((current) => ({ ...current, marks: ["fund"] }))}
             />
           )
         )}
-        {plainMonth && owed && owed.count > 0 && <OwedRow summary={owed} />}
-        {plainMonth && oldSplitCount > 0 && (oldSplitsDismissedAt === null || oldSplitCount > oldSplitsDismissedAt) && <OldSplitsBanner count={oldSplitCount} onDismiss={dismissOldSplits} />}
-        {plainMonth && (summary.fund_paid_count ?? 0) > 0 && (
-          <FundPaidRow total={summary.fund_paid_total ?? "0.00"} count={summary.fund_paid_count ?? 0} monthWord={monthWord} onSelect={() => setFilters((current) => ({ ...current, marks: ["fund"] }))} />
+        </>)}
+
+        {!selecting && (isSearching || transactions.length > 0) && (
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            {isSearching ? (
+              <p role="status" className="min-w-0 text-sm" data-testid="activity-search-line">
+                <span className="font-bold tabular-nums">{search.lead}</span>
+                {search.detail && <span className="text-muted-foreground"> {search.detail}</span>}
+              </p>
+            ) : filtered ? <span /> : (
+              <h2 className="text-[15px] font-semibold tabular-nums" data-testid="activity-count">{countLabel(summary.count)}</h2>
+            )}
+            {transactions.length > 0 && (
+              <button type="button" onClick={startSelecting} aria-label="Select transactions" className="-mr-1 h-11 shrink-0 cursor-pointer px-1 text-[15px] font-semibold text-primary-strong">Select</button>
+            )}
+          </div>
         )}
 
-        {!isSearching && <ReviewEntryRow />}
-        {plainMonth && context && (
-          <ComingUpRow items={context.comingUp} total={context.comingUpTotal} month={month} isCurrentMonth={isCurrentMonth} onSelect={setSelectedTransaction} />
+        {!selecting && plainMonth && ((owed && owed.count > 0) || (context && context.comingUp.length > 0)) && (
+          <div className="-mx-4 grid gap-3.5">
+            {context && <ComingUpRow items={context.comingUp} total={context.comingUpTotal} month={month} isCurrentMonth={isCurrentMonth} onSelect={setSelectedTransaction} />}
+            {owed && owed.count > 0 && <OwedRow summary={owed} />}
+          </div>
         )}
-        </>)}
 
         {transactions.length > 0 ? (
           <ActivityList

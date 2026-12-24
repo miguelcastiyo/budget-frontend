@@ -175,6 +175,14 @@ export function needsShare(record: SplitFields): boolean {
   return splitState(record) === "legacy" && record.splitLegacyChecked !== true
 }
 
+/**
+ * How many old splits to bring up, or 0: they show until dismissed, and again once there are more than when
+ * they were dismissed.
+ */
+export function oldSplitsWaiting(count: number, dismissedAt: number | null): number {
+  return count > 0 && (dismissedAt === null || count > dismissedAt) ? count : 0
+}
+
 /** "12 old splits need a share". */
 export function oldSplitsLine(count: number): string {
   return `${count} old ${count === 1 ? "split needs" : "splits need"} a share`

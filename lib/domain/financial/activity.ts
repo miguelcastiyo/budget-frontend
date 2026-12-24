@@ -178,6 +178,17 @@ export function partRows(byCategory: TransactionGroupTotal[] | undefined, budget
   }))
 }
 
+/** The month's whole budget: the parts' budgets added up, or null unless every part has one. */
+export function budgetTotal(parts: PartRow[]): string | null {
+  if (parts.length === 0 || parts.some((part) => part.budget === null)) return null
+  return (parts.reduce((sum, part) => sum + cents(part.budget!), 0) / 100).toFixed(2)
+}
+
+/** Activity's title: the month ("December", "December 2025" in another year), or the range ("Last 30 days"). */
+export function activityTitle(when: ActivityWhen, month: string, custom: ActivityFilters["custom"], today: string): string {
+  return when === "month" ? monthInYear(month, today) : whenLabel(when, month, custom, today)
+}
+
 /** "23 transactions". */
 export function countLabel(count: number): string {
   return `${count.toLocaleString("en-US")} ${count === 1 ? "transaction" : "transactions"}`

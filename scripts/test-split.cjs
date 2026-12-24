@@ -130,5 +130,10 @@ assert.equal(split.needsShare({ amountCents: 500, isSplit: true, splitLegacyChec
 assert.equal(split.needsShare(hotel()), false)
 assert.equal(split.oldSplitsLine(1), "1 old split needs a share")
 assert.equal(split.oldSplitsLine(12), "12 old splits need a share")
+assert.equal(split.oldSplitsWaiting(3, null), 3)
+assert.equal(split.oldSplitsWaiting(0, null), 0)
+assert.equal(split.oldSplitsWaiting(3, 3), 0, "dismissed at 3: hidden")
+assert.equal(split.oldSplitsWaiting(2, 3), 0, "fewer than when dismissed: still hidden")
+assert.equal(split.oldSplitsWaiting(4, 3), 4, "more than when dismissed: back")
 
 console.log("Split purchase tests passed")
