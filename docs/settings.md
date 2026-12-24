@@ -54,7 +54,7 @@ Under Appearance, a Color theme row (`components/settings/accent-picker.tsx`) of
 
 | id | Name | Mood | Page (light / dark) | Primary | Needs | Wants | Savings |
 |---|---|---|---|---|---|---|---|
-| `sage` (default) | Sage | Default | warm paper / charcoal | sage | fig | amber | slate |
+| `sage` (default) | Sage | Default | warm paper / charcoal | sage | mauve | amber | eucalyptus |
 | `ocean` | Ocean | Cool | cool mist / deep navy | sea blue | periwinkle | apricot | sea green |
 | `plum` | Plum | Dusk | lilac / aubergine | plum | denim | rose | old gold |
 | `ink` | Midnight | Sleek | grouped grey / true black | black / white | blue | orange | green |

@@ -42,8 +42,8 @@ export interface AccentOption {
 export const ACCENTS: readonly AccentOption[] = [
   {
     id: "sage", label: "Sage", mood: "Default",
-    light: { background: "#F6F2EA", card: "#FFFFFF", border: "#DED8CC", primary: "#687A5D", needs: "#5B3F5E", wants: "#B88A3D", savings: "#6F8191" },
-    dark: { background: "#0F1113", card: "#171A1D", border: "#2A3036", primary: "#7A8C6F", needs: "#D0B2CC", wants: "#B88A3D", savings: "#6F8191" },
+    light: { background: "#F6F2EA", card: "#FFFFFF", border: "#DED8CC", primary: "#687A5D", needs: "#4F3552", wants: "#B88A3D", savings: "#3A8A85" },
+    dark: { background: "#0F1113", card: "#171A1D", border: "#2A3036", primary: "#7A8C6F", needs: "#8E6A8C", wants: "#B88A3D", savings: "#A8DCCA" },
   },
   {
     id: "ocean", label: "Ocean", mood: "Cool",

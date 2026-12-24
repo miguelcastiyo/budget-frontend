@@ -30,9 +30,9 @@
   --success: #6F9772;
   --warning: #B88D4A;
 
-  --needs: #5B3F5E;
+  --needs: #4F3552;
   --wants: #B88A3D;
-  --savings: #6F8191;
+  --savings: #3A8A85;
 
   /* The first three chart colours follow the theme's Needs, Wants and Savings. */
   --chart-1: var(--needs);
@@ -109,9 +109,9 @@
   --success: #6F9772;
   --warning: #C59B57;
 
-  --needs: #D0B2CC;
+  --needs: #8E6A8C;
   --wants: #B88A3D;
-  --savings: #6F8191;
+  --savings: #A8DCCA;
 
   /* The first three chart colours follow the theme's Needs, Wants and Savings. */
   --chart-1: var(--needs);
