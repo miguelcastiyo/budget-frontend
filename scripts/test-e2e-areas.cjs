@@ -8,7 +8,7 @@ const specDir = "tests/e2e"
 const scripts = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts
 
 // Skipped by default; each must gate itself on an environment variable.
-const backendOnly = ["encrypted-by-default.spec.ts", "real-backend-acceptance.spec.ts", "quick-capture-review.spec.ts"]
+const backendOnly = ["encrypted-by-default.spec.ts", "real-backend-acceptance.spec.ts", "quick-capture-review.spec.ts", "session-hardening.spec.ts"]
 
 const specs = fs.readdirSync(path.join(root, specDir)).filter((name) => name.endsWith(".spec.ts")).sort()
 const areaScripts = Object.entries(scripts).filter(([name]) => name.startsWith("test:e2e:") && name !== "test:e2e:quick")
