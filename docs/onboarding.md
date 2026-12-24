@@ -32,26 +32,45 @@ An account in `vault_setup_required` is sent to `/onboarding`:
 ## Screens
 
 1. **Only you can see your budget** (intro). What you see next to what the server stores, then three points: the server can't see the numbers, there's no bank connection, and it's easy to open. The third names this device's Quick Unlock ("After setup, Face ID unlocks it in a glance"), or says one passphrase opens it where Quick Unlock isn't available. **Get started**.
-2. **Save your recovery kit** (1 of 2). Opening this screen creates the Vault on the device with a random placeholder passphrase that nobody sees (`createVault`). Nothing is sent yet. The kit card shows the email, today's date and the recovery key in 13 groups of 4.
+2. **Save your recovery kit** (1 of 3). Opening this screen creates the Vault on the device with a random placeholder passphrase that nobody sees (`createVault`). Nothing is sent yet. The kit card shows the email, today's date and the recovery key in 13 groups of 4.
    - **Download kit** saves `Budget recovery kit.pdf` (`lib/privacy/recovery-kit.ts`, a one-page PDF built by hand, with no library). On a phone or tablet it opens the share sheet (`navigator.share`) so the file can go to Files, Drive and so on; elsewhere it downloads.
    - **Print** prints a plain kit page (shown only in print).
    - **Copy key** copies the key.
    - Any of the three shows a "Kit saved" / "Kit sent to print" / "Key copied" line with **Save again** (which repeats that action), and **Continue** replaces the three buttons. Back returns to the intro and throws the Vault away, so the next visit shows a new key.
    - **Continue** stores the Vault (`POST /me/vault`), then opens it with the keys already in memory (`adoptCreatedVault`). The kit only works from this point.
-3. **How do you want to unlock?** (2 of 2). Two cards: Quick Unlock, named for the device and marked Recommended, or **A passphrase**. There's no Back here, because the Vault already exists.
-   - **Turn on Face ID** (or Touch ID and so on) enrolls Quick Unlock (`enrollQuickUnlock`) and goes to Overview. A cancelled prompt says it wasn't turned on and stays here.
+3. **How do you want to unlock?** (2 of 3). Two cards: Quick Unlock, named for the device and marked Recommended, or **A passphrase**. There's no Back here, because the Vault already exists.
+   - **Turn on Face ID** (or Touch ID and so on) enrolls Quick Unlock (`enrollQuickUnlock`) and goes on to income. A cancelled prompt says it wasn't turned on and stays here.
    - With **A passphrase** selected, **Continue** goes to the next screen.
    - Where Quick Unlock isn't available, this screen is skipped.
-4. **Create a passphrase** (2 of 2). One field, shown as typed, with a Hide button and two live checks: "12 or more characters" and "Not a common word or pattern" (`newPassphraseChecks`). **Save passphrase** replaces the placeholder's wrapper with one for their passphrase (`changePassphrase`) and goes to Overview. **Use Face ID instead** goes back to the choice where Quick Unlock is available.
+4. **Create a passphrase** (2 of 3). One field, shown as typed, with a Hide button and two live checks: "12 or more characters" and "Not a common word or pattern" (`newPassphraseChecks`). **Save passphrase** replaces the placeholder's wrapper with one for their passphrase (`changePassphrase`) and goes on to income. **Use Face ID instead** goes back to the choice where Quick Unlock is available.
 
-The progress bar counts the kit and the unlock choice; the intro comes before it.
+5. **What do you take home each month?** (3 of 3). One big **Monthly take-home pay** field, and **Your starting plan**: a 50 / 30 / 20 split of it into Needs, Wants and Savings, with the amounts. **Paid by the hour?** opens the full income form from Settings > Budget (`IncomeBreakdownForm`: hourly pay, extra income); **Change the split** opens the split (`BudgetAllocationForm`). **Finish setup** saves the plan as this month's budget (`saveBudget`) and goes to Overview; **Skip for now** goes to Overview without one.
+
+The progress bar counts the kit, the unlock choice and income; the intro comes before it.
+
+## Arriving on Overview
+
+Finishing setup (either button on the income step) sets `budget.onboarding.finished` in `sessionStorage`. Overview clears it and says "You're all set. Your budget is private." once, in the snackbar.
+
+### Get started
+
+Overview's **Get started** card (under the month summary) lists four first steps: **Set your monthly budget**, **Log a purchase**, **Add bills that repeat** and **Bring in past spending**, with "N of 4 done". Each is worked out on the device from the Vault's records (`lib/onboarding/get-started.ts`), since the server can't see them:
+
+- budget: any budget plan;
+- purchase: a transaction they entered (not a posted bill or an import), or a capture waiting in Review;
+- bills: any recurring item;
+- past spending: an import that completed (not one that was undone), or an imported transaction.
+
+A done step stays in the list, ticked and struck through. The others open the budget editor, the transaction sheet, Recurring (`?start=1`) and Import (`?start_import=1`).
+
+It shows only to a new account by its own records: one whose first budget starts this month or last month, or that has no budget yet. Someone who has budgeted here for a while never sees it. It's hidden once all four are done, and for good by ×, which sets `onboarding_dismissed` (`PATCH /me/onboarding-state`) and the `budget-first-month-progress-dismissed` flag on this device. That flag was set by the first-run card Overview used to show, so people who dismissed that one don't see this one.
 
 Choosing Quick Unlock leaves the placeholder passphrase in place. On another device, or if Quick Unlock stops working, the recovery kit opens the Vault and sets a passphrase (the recovery flow).
 
 ## Leaving partway
 
 - Before **Continue** on the kit: nothing was stored. The next visit starts at the intro with a new key.
-- After it: the flow saves `{ step: "unlock" }` in `localStorage` under `budget.onboarding.v1:<account id>`, and nothing else. A reload while the Vault is still open (unlock grace) comes back to the unlock choice. Once it's locked, `/onboarding` clears that entry and goes to Overview, where the lock screen takes over.
+- After it: the flow saves `{ step: "unlock" }` in `localStorage` under `budget.onboarding.v1:<account id>`, and nothing else; after the unlock choice, `{ step: "income" }`. A reload while the Vault is still open (unlock grace) comes back to that screen. Saving a passphrase ends unlock grace, so on that path a reload at the income step finds the Vault locked. Once it's locked, `/onboarding` clears that entry and goes to Overview, where the lock screen takes over.
 
 The rules are in `lib/onboarding/flow.ts` (`resolveOnboardingStep`), checked by `npm run test:onboarding-flow`. The screens are in `components/onboarding/`. Browser tests: `tests/e2e/onboarding.spec.ts`.
 

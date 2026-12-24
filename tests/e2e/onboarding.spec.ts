@@ -15,8 +15,8 @@ function watchVaultWrites(page: Page) {
   return writes
 }
 
-test("a new account is sent to setup, saves its kit and sets a passphrase", async ({ page }) => {
-  await setupEncryptedFixture(page, false, { skipSetup: true })
+test("a new account is sent to setup, saves its kit, sets a passphrase and its income", async ({ page }) => {
+  await setupEncryptedFixture(page, false, { skipSetup: true, showGetStarted: true })
   const writes = watchVaultWrites(page)
   await page.goto("/")
   await expect(page).toHaveURL(/\/onboarding$/)
@@ -56,6 +56,7 @@ test("a new account is sent to setup, saves its kit and sets a passphrase", asyn
   await expect(create.getByRole("heading", { name: "Create a passphrase" })).toBeVisible({ timeout: 20000 })
   expect(writes).toEqual(["POST /api/v1/me/vault"])
   await expect(create.getByRole("progressbar", { name: "Setup progress" })).toHaveAttribute("aria-valuenow", "2")
+  await expect(create.getByText("2 of 3")).toBeVisible()
   await expect(create.getByRole("button", { name: /instead$/ })).toHaveCount(0)
   const field = create.getByLabel("Passphrase", { exact: true })
   await field.fill("short")
@@ -70,10 +71,35 @@ test("a new account is sent to setup, saves its kit and sets a passphrase", asyn
   await expect(field).toHaveAttribute("type", "password")
   await create.getByRole("button", { name: "Save passphrase" }).click()
 
-  // Overview, unlocked, and the passphrase they chose is the one that opens the Vault.
+  // Income: one number, and a 50/30/20 plan from it.
+  const income = page.getByTestId("onboarding-income")
+  await expect(income.getByRole("heading", { name: "What do you take home each month?" })).toBeVisible({ timeout: 20000 })
+  await expect(income.getByText("3 of 3")).toBeVisible()
+  expect(writes).toEqual(["POST /api/v1/me/vault", "PUT /api/v1/me/vault/passphrase"])
+  await expect(income.getByRole("button", { name: "Finish setup" })).toBeDisabled()
+  await income.getByLabel("Monthly take-home pay").fill("4,200")
+  const plan = income.getByRole("region", { name: "Your starting plan" })
+  await expect(plan).toContainText("50 / 30 / 20")
+  await expect(plan.getByRole("listitem").filter({ hasText: "Needs" })).toContainText("$2,100")
+  await expect(plan.getByRole("listitem").filter({ hasText: "Wants" })).toContainText("$1,260")
+  await expect(plan.getByRole("listitem").filter({ hasText: "Savings" })).toContainText("$840")
+  await income.getByRole("button", { name: "Finish setup" }).click()
+
+  // Overview, unlocked, says so once, and Get started has the budget ticked.
   await expect(page).toHaveURL(/\/$/, { timeout: 20000 })
   await expect(page.getByTestId("encrypted-vault-locked-boundary")).toHaveCount(0)
-  expect(writes).toEqual(["POST /api/v1/me/vault", "PUT /api/v1/me/vault/passphrase"])
+  await expect(page.getByText("You’re all set. Your budget is private.")).toBeVisible()
+  const getStarted = page.getByRole("region", { name: "Get started" })
+  await expect(getStarted).toContainText("1 of 4 done")
+  await expect(getStarted.getByRole("listitem").filter({ hasText: "Set your monthly budget" })).toContainText("(done)")
+  await expect(getStarted.getByRole("button", { name: /Log a purchase/ })).toBeVisible()
+  await expect(getStarted.getByRole("button", { name: /Add bills that repeat/ })).toBeVisible()
+  await expect(getStarted.getByRole("button", { name: /Bring in past spending/ })).toBeVisible()
+  await expect(page.getByRole("region", { name: "To do" })).toHaveCount(0)
+  const dismissed = page.waitForRequest((request) => request.url().endsWith("/api/v1/me/onboarding-state") && request.method() === "PATCH")
+  await getStarted.getByRole("button", { name: "Hide Get started" }).click()
+  expect((await dismissed).postDataJSON()).toEqual({ onboarding_dismissed: true })
+  await expect(getStarted).toHaveCount(0)
   expect(await page.evaluate(() => Object.keys(localStorage).filter((name) => name.startsWith("budget.onboarding")))).toEqual([])
   // Without unlock grace, a reload locks it.
   await page.goto("/settings/vault")
@@ -89,8 +115,8 @@ test("a new account is sent to setup, saves its kit and sets a passphrase", asyn
 test.describe("on an iPhone", () => {
   test.use({ userAgent: IPHONE })
 
-  test("Face ID is the recommended way in, and turning it on finishes setup", async ({ page }) => {
-    await setupEncryptedFixture(page, false, { skipSetup: true })
+  test("Face ID is the recommended way in, and turning it on moves on to income", async ({ page }) => {
+    await setupEncryptedFixture(page, false, { skipSetup: true, unlockGrace: true })
     // A stand-in for the phone's share sheet and Face ID: this test is about the flow, not WebAuthn.
     await page.addInitScript(() => {
       const state = window as unknown as { __shared?: string[] }
@@ -140,6 +166,17 @@ test.describe("on an iPhone", () => {
     await expect(choice.getByRole("radio", { name: /Face ID/ })).toBeChecked()
 
     await choice.getByRole("button", { name: "Turn on Face ID" }).click()
+    const income = page.getByTestId("onboarding-income")
+    await expect(income).toBeVisible({ timeout: 20000 })
+    // A reload while the Vault is still open comes back to the income step.
+    await page.reload()
+    await expect(income).toBeVisible({ timeout: 20000 })
+    // The full income form and the split are there when asked for.
+    await income.getByRole("button", { name: "Paid by the hour?" }).click()
+    await expect(income.getByLabel("Hourly rate")).toBeVisible()
+    await income.getByRole("button", { name: "Change the split" }).click()
+    await expect(income.getByRole("region", { name: "Your starting plan" }).getByRole("button", { name: "Change the split" })).toHaveCount(0)
+    await income.getByRole("button", { name: "Skip for now" }).click()
     await expect(page).toHaveURL(/\/$/, { timeout: 20000 })
     await expect(page.getByTestId("encrypted-vault-locked-boundary")).toHaveCount(0)
     expect(enrolled).toMatchObject({ challenge_id: "challenge-1", wrapped_vault_key: expect.any(String), prf_input: expect.any(String) })

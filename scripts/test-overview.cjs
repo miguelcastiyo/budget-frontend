@@ -95,19 +95,11 @@ assert.deepEqual(rolledIn.rollover, { amountCents: 30000, fromMonth: "2026-11" }
 assert.equal(rolledIn.budgetCents, 180000, "the rollover is part of the row's budget")
 
 // To do: most urgent first, at most four, empty when there is nothing to do.
-const setupStatus = { budget_profile_complete: true, onboarding_dismissed: false, setup_tasks: [
-  { key: "add_first_transaction", label: "Add your first transaction", status: "available", completed: false },
-  { key: "add_recurring_expenses", label: "Add recurring bills", status: "available", completed: false },
-  { key: "import_transactions", label: "Import a CSV", status: "completed", completed: true },
-] }
-const none = { pendingCount: 0, reviewEnabled: true, previousCloseout: null, recurringFailed: false, setupStatus: null, setupDismissed: false }
+const none = { pendingCount: 0, reviewEnabled: true, previousCloseout: null, recurringFailed: false }
 assert.deepEqual(view.todoItems(none), [])
-const all = view.todoItems({ ...none, pendingCount: 3, previousCloseout: { month: "2026-11", status: "ready_to_close", is_closeable: true, computed, closeout: null }, recurringFailed: true, setupStatus })
-assert.deepEqual(all.map((item) => item.kind), ["review", "close_previous", "recurring_failed", "setup"])
+const all = view.todoItems({ ...none, pendingCount: 3, previousCloseout: { month: "2026-11", status: "ready_to_close", is_closeable: true, computed, closeout: null }, recurringFailed: true, owed: { totalCents: 100, count: 1, oldestDays: 1 } })
+assert.deepEqual(all.map((item) => item.kind), ["review", "close_previous", "recurring_failed", "owed"])
 assert.equal(all.length, view.TODO_LIMIT)
-assert.deepEqual(view.todoItems({ ...none, setupStatus }).map((item) => item.task.key), ["add_first_transaction", "add_recurring_expenses"], "completed setup steps drop out")
-assert.deepEqual(view.todoItems({ ...none, setupStatus, setupDismissed: true }), [], "the old progress-card dismissal still hides setup")
-assert.deepEqual(view.todoItems({ ...none, setupStatus: { ...setupStatus, onboarding_dismissed: true } }), [])
 assert.deepEqual(view.todoItems({ ...none, pendingCount: 3, reviewEnabled: false }), [], "review needs pending capture")
 assert.deepEqual(view.todoItems({ ...none, owed: { totalCents: 45620, count: 2, oldestDays: 14 } }), [{ kind: "owed", totalCents: 45620, count: 2 }], "money owed on splits is a to-do")
 assert.deepEqual(view.todoItems({ ...none, owed: { totalCents: 0, count: 0, oldestDays: 0 } }), [], "nothing owed, no to-do")

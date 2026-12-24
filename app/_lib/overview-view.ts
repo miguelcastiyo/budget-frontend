@@ -1,4 +1,3 @@
-import type { SetupStatus, SetupTask } from "@/lib/api/types"
 import type { Category, FundListItem, MonthCloseoutAllocation, MonthCloseoutResponse, MonthCloseoutResultType, MonthOverviewCategoryItem, MonthOverviewResponse } from "@/lib/domain/financial/app-types"
 import { monthPace, type PaceResult } from "@/lib/domain/financial/pace"
 import { parseDisplayMoney } from "@/lib/domain/financial/money"
@@ -146,7 +145,6 @@ export type TodoItem =
   | { kind: "close_previous"; month: string; result: MonthResult | null }
   | { kind: "recurring_failed" }
   | { kind: "owed"; totalCents: number; count: number }
-  | { kind: "setup"; task: SetupTask }
 
 export interface TodoInput {
   pendingCount: number
@@ -154,8 +152,6 @@ export interface TodoInput {
   /** The month before the one shown, when the one shown is the current month. */
   previousCloseout: MonthCloseoutResponse | null
   recurringFailed: boolean
-  setupStatus: SetupStatus | null
-  setupDismissed: boolean
   /** Money owed to you on split purchases, across months. */
   owed?: OwedSummary | null
 }
@@ -172,10 +168,6 @@ export function todoItems(input: TodoInput): TodoItem[] {
   }
   if (input.recurringFailed) items.push({ kind: "recurring_failed" })
   if (input.owed && input.owed.count > 0) items.push({ kind: "owed", totalCents: input.owed.totalCents, count: input.owed.count })
-  const setup = input.setupStatus
-  if (setup?.budget_profile_complete && !setup.onboarding_dismissed && !input.setupDismissed) {
-    for (const task of setup.setup_tasks) if (!task.completed) items.push({ kind: "setup", task })
-  }
   return items.slice(0, TODO_LIMIT)
 }
 

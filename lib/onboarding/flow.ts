@@ -3,17 +3,18 @@
  * along the progress bar is, and what this device's Quick Unlock is called.
  *
  * Screens: `intro` (private by design) → `kit` (save the recovery kit) →
- * `unlock` (choose Quick Unlock or a passphrase) → `passphrase` (create one).
+ * `unlock` (choose Quick Unlock or a passphrase) → `passphrase` (create one) →
+ * `income` (monthly take-home pay and a starting plan, which can be skipped).
  * The Vault is stored when the kit screen's Continue is pressed, so from
  * `unlock` on the account no longer needs setup; saved progress is what tells
  * the page to keep showing the flow.
  */
 
-export type OnboardingStep = "intro" | "kit" | "unlock" | "passphrase"
+export type OnboardingStep = "intro" | "kit" | "unlock" | "passphrase" | "income"
 
 /** What a reload needs to pick up again: never anything secret. */
 export interface OnboardingProgress {
-  step: "unlock"
+  step: "unlock" | "income"
 }
 
 export interface OnboardingState {
@@ -35,12 +36,13 @@ export function resolveOnboardingStep(state: OnboardingState, current: Onboardin
   // The Vault is stored. Only an unlocked account with saved progress still has a choice to make;
   // a locked one goes to the lock screen, where the passphrase or the kit opens it.
   if (!state.unlocked || !state.progress) return "done"
+  if (state.progress.step === "income") return "income"
   return current === "passphrase" ? "passphrase" : "unlock"
 }
 
 /** The steps the progress bar counts. The intro screen comes before it. */
-const COUNTED: Record<OnboardingStep, number | null> = { intro: null, kit: 1, unlock: 2, passphrase: 2 }
-export const ONBOARDING_STEP_COUNT = 2
+const COUNTED: Record<OnboardingStep, number | null> = { intro: null, kit: 1, unlock: 2, passphrase: 2, income: 3 }
+export const ONBOARDING_STEP_COUNT = 3
 
 export function onboardingProgressStep(step: OnboardingStep): number | null {
   return COUNTED[step]
@@ -57,7 +59,8 @@ export function parseOnboardingProgress(raw: string | null): OnboardingProgress 
   if (!raw) return null
   try {
     const value: unknown = JSON.parse(raw)
-    return value && typeof value === "object" && (value as { step?: unknown }).step === "unlock" ? { step: "unlock" } : null
+    const step = value && typeof value === "object" ? (value as { step?: unknown }).step : null
+    return step === "unlock" || step === "income" ? { step } : null
   } catch {
     return null
   }
@@ -94,3 +97,6 @@ export function quickUnlockName(device: { userAgent: string; maxTouchPoints?: nu
   if (/Windows/.test(ua)) return { title: "Windows Hello", inline: "Windows Hello" }
   return { title: "Quick Unlock", inline: "Quick Unlock" }
 }
+
+/** Set when setup finishes, so Overview says "You're all set" once on arrival. Session only. */
+export const ONBOARDING_FINISHED_KEY = "budget.onboarding.finished"

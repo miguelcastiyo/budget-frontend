@@ -22,13 +22,19 @@ assert.equal(resolve(state({ setupRequired: false, unlocked: true, progress: sav
 assert.equal(resolve(state({ setupRequired: false, unlocked: true, progress: saved }), "passphrase"), "passphrase")
 assert.equal(resolve(state({ setupRequired: false, unlocked: false, progress: saved }), null), "done", "locked: the lock screen takes over")
 assert.equal(resolve(state({ setupRequired: false, unlocked: true, progress: null }), null), "done", "an existing account has nothing to set up")
+const atIncome = { step: "income" }
+assert.equal(resolve(state({ setupRequired: false, unlocked: true, progress: atIncome }), "unlock"), "income", "after choosing how to unlock comes the income step")
+assert.equal(resolve(state({ setupRequired: false, unlocked: true, progress: atIncome }), "passphrase"), "income")
+assert.equal(resolve(state({ setupRequired: false, unlocked: true, progress: atIncome }), null), "income", "a reload while unlocked picks up at the income step")
+assert.equal(resolve(state({ setupRequired: false, unlocked: false, progress: atIncome }), null), "done", "locked: the income step is skipped")
 
 // Progress bar.
 assert.equal(flow.onboardingProgressStep("intro"), null)
 assert.equal(flow.onboardingProgressStep("kit"), 1)
 assert.equal(flow.onboardingProgressStep("unlock"), 2)
 assert.equal(flow.onboardingProgressStep("passphrase"), 2)
-assert.equal(flow.ONBOARDING_STEP_COUNT, 2)
+assert.equal(flow.onboardingProgressStep("income"), 3)
+assert.equal(flow.ONBOARDING_STEP_COUNT, 3)
 
 // Saved progress: per account, and nothing else gets read back.
 const store = new Map()
@@ -39,7 +45,8 @@ assert.equal(storage.getItem(flow.onboardingProgressKey("account-2")), null, "an
 assert.deepEqual(JSON.parse(store.get(flow.onboardingProgressKey("account-1"))), { step: "unlock" }, "only the step is stored")
 flow.clearOnboardingProgress(storage, "account-1")
 assert.equal(store.size, 0)
-for (const raw of [null, "", "not json", "{}", '{"step":"kit"}', "[]", "null"]) assert.equal(flow.parseOnboardingProgress(raw), null, `ignores ${raw}`)
+assert.deepEqual(flow.parseOnboardingProgress('{"step":"income"}'), { step: "income" })
+for (const raw of [null, "", "not json", "{}", '{"step":"kit"}', '{"step":"passphrase"}', "[]", "null"]) assert.equal(flow.parseOnboardingProgress(raw), null, `ignores ${raw}`)
 flow.writeOnboardingProgress(storage, "", saved)
 assert.equal(store.size, 0, "nothing is saved without an account")
 flow.writeOnboardingProgress({ setItem: () => { throw new Error("QuotaExceededError") } }, "account-1", saved)
@@ -79,5 +86,32 @@ const streamStart = stream.index + stream[0].length
 assert.ok(pdf.startsWith("\nendstream", streamStart + Number(stream[1])), "the content stream's length is exact")
 const accented = Buffer.from(buildRecoveryKitPdf({ recoveryKey, email: "zoë@example.com", date: "Dec 23, 2026" })).toString("latin1")
 assert.ok(accented.includes("(zo?@example.com - Dec 23, 2026) Tj"), "characters outside ASCII don't break the file")
+
+// Get started: each step from the person's own records.
+const { getStartedItems, showGetStarted } = require("../lib/onboarding/get-started.ts")
+const empty = { transactions: [], pendingTransactions: [], budgets: [], recurringRules: [], importRuns: [] }
+const doneKeys = (records) => getStartedItems({ ...empty, ...records }).filter((item) => item.done).map((item) => item.key)
+assert.deepEqual(getStartedItems(empty).map((item) => item.key), ["budget", "purchase", "recurring", "import"])
+assert.deepEqual(doneKeys({}), [])
+assert.deepEqual(doneKeys({ budgets: [{ effectiveMonth: "2026-12" }] }), ["budget"])
+assert.deepEqual(doneKeys({ transactions: [{ source: "manual", isDeleted: false }] }), ["purchase"])
+assert.deepEqual(doneKeys({ transactions: [{ source: "manual", isDeleted: true }] }), [], "a deleted purchase doesn't count")
+assert.deepEqual(doneKeys({ pendingTransactions: [{}] }), ["purchase"], "a capture waiting for Review counts")
+assert.deepEqual(doneKeys({ transactions: [{ source: "recurring", isDeleted: false }] }), [], "a posted bill isn't a purchase they logged")
+assert.deepEqual(doneKeys({ recurringRules: [{}] }), ["recurring"])
+assert.deepEqual(doneKeys({ importRuns: [{ status: "completed" }] }), ["import"])
+assert.deepEqual(doneKeys({ importRuns: [{ status: "rolled_back" }] }), [], "an undone import doesn't count")
+assert.deepEqual(doneKeys({ transactions: [{ source: "import", isDeleted: false }] }), ["import"])
+
+const items = (records) => getStartedItems({ ...empty, ...records })
+const show = (input) => showGetStarted({ dismissed: false, currentMonth: "2026-12", budgets: [], ...input })
+assert.equal(show({ items: items({}) }), true, "a brand new account sees it")
+assert.equal(show({ items: items({ budgets: [{ effectiveMonth: "2026-12" }] }), budgets: [{ effectiveMonth: "2026-12" }] }), true, "first budget this month")
+assert.equal(show({ items: items({}), budgets: [{ effectiveMonth: "2026-11" }] }), true, "first budget last month")
+assert.equal(show({ items: items({}), budgets: [{ effectiveMonth: "2026-10" }, { effectiveMonth: "2026-12" }] }), false, "budgeting here for a while: never shown")
+assert.equal(show({ items: items({}), currentMonth: "2027-01", budgets: [{ effectiveMonth: "2026-12" }] }), true, "across a year end")
+assert.equal(show({ items: items({}), dismissed: true }), false)
+const everything = items({ budgets: [{ effectiveMonth: "2026-12" }], transactions: [{ source: "manual", isDeleted: false }], recurringRules: [{}], importRuns: [{ status: "partial" }] })
+assert.equal(show({ items: everything, budgets: [{ effectiveMonth: "2026-12" }] }), false, "all done: hidden")
 
 console.log("Onboarding flow checks passed")

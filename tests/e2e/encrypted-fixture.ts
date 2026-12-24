@@ -53,8 +53,9 @@ let preparedVault: Record<string, unknown> | null = null
  * `freshVault: true` runs the setup screens even when this worker already has a Vault, and returns
  * the recovery code they showed as `recoveryCode`. `skipSetup: true` mocks the backend for an account
  * that still needs setup and returns at once, for a test that drives the setup flow itself.
+ * `showGetStarted: true` reports Get started as not dismissed, so Overview can show it.
  */
-export async function setupEncryptedFixture(page: Page, capture: boolean, options: { unlockGrace?: boolean; role?: "owner" | "admin" | "member"; accent?: string; freshVault?: boolean; skipSetup?: boolean } = {}) {
+export async function setupEncryptedFixture(page: Page, capture: boolean, options: { unlockGrace?: boolean; role?: "owner" | "admin" | "member"; accent?: string; freshVault?: boolean; skipSetup?: boolean; showGetStarted?: boolean } = {}) {
   const grace = { calls: [] as string[], current: null as { id: string; key: string } | null, lastKey: null as string | null, sequence: 0 }
   const graceUnavailable = { status: 404, json: { error: { code: "UNLOCK_GRACE_UNAVAILABLE", message: "Unlock grace is unavailable." } } }
   const graceBody = (current: { id: string; key: string }) => ({ grace_id: current.id, grace_key: current.key, idle_timeout_seconds: 600, expires_at: "2099-01-01T00:00:00Z" })
@@ -73,7 +74,7 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
     const pathname = new URL(req.url()).pathname
     if (pathname === "/api/v1/me") return route.fulfill({ json: { id: "test-v2", email: "test@example.test", display_name: "Tester", avatar_url: null, role: options.role ?? "member", onboarding_complete: true, email_verified: true, user_preferences: { appearance: { theme: "light", ...(options.accent ? { accent: options.accent } : {}) }, onboarding: { dismissed: true } } } })
     if (pathname === "/api/v1/me/auth-methods") return route.fulfill({ json: { methods: [] } })
-    if (pathname === "/api/v1/me/setup-status") return route.fulfill({ json: { budget_profile_complete: false, onboarding_dismissed: true, setup_tasks: [] } })
+    if (pathname === "/api/v1/me/setup-status") return route.fulfill({ json: { budget_profile_complete: false, onboarding_dismissed: !options.showGetStarted, setup_tasks: [] } })
     if (pathname === "/api/v1/me/privacy") return route.fulfill({ json: { financial_privacy_state: metadata ? "encrypted" : "vault_setup_required" } })
     if (pathname === "/api/v1/me/vault/quick-unlock") return route.fulfill({ json: { status: "not_enrolled" } })
     if (pathname.startsWith("/api/v1/me/vault/unlock-grace")) {
@@ -160,7 +161,8 @@ export async function setupEncryptedFixture(page: Page, capture: boolean, option
 
 /**
  * From the setup flow's first screen to Overview on the passphrase path: Get started, download the kit,
- * Continue, then the passphrase (choosing it first where the device offers Quick Unlock).
+ * Continue, then the passphrase (choosing it first where the device offers Quick Unlock), then Skip for now
+ * on the income step.
  * Returns the recovery key the kit showed.
  */
 export async function completeOnboarding(page: Page, passphrase: string): Promise<string> {
@@ -181,6 +183,7 @@ export async function completeOnboarding(page: Page, passphrase: string): Promis
   }
   await create.getByLabel("Passphrase", { exact: true }).fill(passphrase)
   await create.getByRole("button", { name: "Save passphrase" }).click()
+  await page.getByTestId("onboarding-income").getByRole("button", { name: "Skip for now" }).click()
   await expect(page).toHaveURL(/\/$/, { timeout: 20000 })
   return recoveryKey
 }

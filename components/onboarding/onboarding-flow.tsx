@@ -8,9 +8,10 @@ import { Spinner } from "@/components/ui/spinner"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
 import { apiClient } from "@/lib/api/client"
-import { clearOnboardingProgress, onboardingProgressKey, parseOnboardingProgress, quickUnlockName, resolveOnboardingStep, writeOnboardingProgress, type OnboardingStep, type QuickUnlockName } from "@/lib/onboarding/flow"
+import { ONBOARDING_FINISHED_KEY, clearOnboardingProgress, onboardingProgressKey, parseOnboardingProgress, quickUnlockName, resolveOnboardingStep, writeOnboardingProgress, type OnboardingStep, type QuickUnlockName } from "@/lib/onboarding/flow"
 import type { CreatedVault } from "@/lib/privacy/vault-crypto"
 import { OnboardingHeading, OnboardingScreen, PRIMARY_ACTION } from "./onboarding-shell"
+import { IncomeStep } from "./income-step"
 import { RecoveryKitStep } from "./recovery-kit-step"
 import { CreatePassphraseStep, UnlockChoiceStep } from "./unlock-steps"
 
@@ -20,7 +21,7 @@ function storage(): Storage | null {
   try { return window.localStorage } catch { return null }
 }
 
-/** The new-account setup flow: private by design → recovery kit → how to unlock. */
+/** The new-account setup flow: private by design → recovery kit → how to unlock → monthly income. */
 export function OnboardingFlow() {
   const authority = useFinancialAuthority()
   const { profile, signOut } = useAuth()
@@ -51,8 +52,15 @@ export function OnboardingFlow() {
 
   const finish = useCallback(() => {
     clearOnboardingProgress(storage(), accountId)
+    try { window.sessionStorage.setItem(ONBOARDING_FINISHED_KEY, "1") } catch { /* No welcome line, then. */ }
     router.replace("/")
   }, [accountId, router])
+
+  /** Unlocking is sorted: on to the income step, which a reload while unlocked comes back to. */
+  const toIncome = useCallback(() => {
+    writeOnboardingProgress(storage(), accountId, { step: "income" })
+    setScreen("income")
+  }, [accountId])
 
   const signInAgain = useCallback(async () => {
     await signOut()
@@ -75,8 +83,9 @@ export function OnboardingFlow() {
   }
   if (shown === "intro") return <IntroStep quickName={quickSupported ? name : null} onStart={() => setScreen("kit")} />
   if (shown === "kit") return <RecoveryKitStep email={email} onBack={() => setScreen("intro")} onStore={storeVault} onSignInAgain={() => void signInAgain()} />
-  if (shown === "unlock") return <UnlockChoiceStep name={name} onDone={finish} onPassphrase={() => setScreen("passphrase")} onSignInAgain={() => void signInAgain()} />
-  return <CreatePassphraseStep email={email} quickUnlockName={quickSupported ? name : null} onBack={quickSupported ? () => setScreen("unlock") : undefined} onDone={finish} />
+  if (shown === "unlock") return <UnlockChoiceStep name={name} onDone={toIncome} onPassphrase={() => setScreen("passphrase")} onSignInAgain={() => void signInAgain()} />
+  if (shown === "income") return <IncomeStep onDone={finish} />
+  return <CreatePassphraseStep email={email} quickUnlockName={quickSupported ? name : null} onBack={quickSupported ? () => setScreen("unlock") : undefined} onDone={toIncome} />
 }
 
 const POINTS = [

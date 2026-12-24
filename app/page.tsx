@@ -15,13 +15,17 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
 import { getCurrentMonthKey } from "@/lib/date-filters"
-import type { SetupTask } from "@/lib/api/types"
+import { apiClient } from "@/lib/api/client"
+import { useSnackbar } from "@/components/common/snackbar"
+import { ONBOARDING_FINISHED_KEY } from "@/lib/onboarding/flow"
+import { getStartedItems, showGetStarted, type GetStartedKey } from "@/lib/onboarding/get-started"
 import type { MonthCloseoutResponse, Transaction } from "@/lib/domain/financial/app-types"
 import { useOverviewData } from "./_hooks/use-overview-data"
 import { budgetRows, fundsSummary, summaryView, todoItems } from "./_lib/overview-view"
 import { MonthSummaryCard } from "./_components/month-summary-card"
 import { BudgetRows } from "./_components/budget-rows"
 import { TodoCard } from "./_components/todo-card"
+import { GetStartedCard } from "./_components/get-started-card"
 import { FundsRow } from "./_components/funds-row"
 import { RecurringRow } from "./_components/recurring-row"
 import { OverviewSkeleton } from "./_components/overview-skeleton"
@@ -31,17 +35,21 @@ import { withFrom } from "@/lib/navigation/origin"
 import type { OwedSummary } from "@/lib/domain/financial/split"
 import { monthName } from "@/lib/month-labels"
 
-/** Set by the first-run progress card this page used to show; it still hides the setup steps. */
+/**
+ * Hides Get started on this device. First set by the progress card this page used to show, so
+ * people who dismissed that one don't see this one; × sets it too, besides telling the server.
+ */
 const FIRST_MONTH_PROGRESS_DISMISSED_KEY = "budget-first-month-progress-dismissed"
 const noSubscription = () => () => {}
 
 export default function OverviewPage() {
   const router = useRouter()
-  const { setupStatus } = useAuth()
+  const { setupStatus, setSetupStatus } = useAuth()
+  const snackbar = useSnackbar()
   const authority = useFinancialAuthority()
   const [currentMonth, setCurrentMonth] = useState(getCurrentMonthKey())
-  // Set by a dismiss button that no longer exists; still honoured for the people who used it.
-  const setupDismissed = useSyncExternalStore(noSubscription, () => window.localStorage.getItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY) === "1", () => false)
+  const dismissedHere = useSyncExternalStore(noSubscription, () => window.localStorage.getItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY) === "1", () => false)
+  const [getStartedHidden, setGetStartedHidden] = useState(false)
   const [owed, setOwed] = useState<OwedSummary | null>(null)
   const [isCloseoutTrayOpen, setIsCloseoutTrayOpen] = useState(false)
   const [closeoutTrayMode, setCloseoutTrayMode] = useState<MonthCloseoutTrayMode>("close")
@@ -71,10 +79,24 @@ export default function OverviewPage() {
     reviewEnabled,
     previousCloseout: data.previousCloseout,
     recurringFailed: data.recurringFailed,
-    setupStatus: setupStatus ?? null,
-    setupDismissed,
     owed: vaultReady ? owed : null,
   })
+  // Read from the unlocked Vault on each render; the provider re-renders this page when it changes.
+  const vaultState = vaultReady ? authority.authority?.getState() ?? null : null
+  const getStarted = vaultState ? getStartedItems(vaultState) : null
+  const getStartedShown = getStarted !== null && setupStatus != null && showGetStarted({
+    items: getStarted,
+    budgets: vaultState!.budgets,
+    dismissed: setupStatus.onboarding_dismissed || dismissedHere || getStartedHidden,
+    currentMonth: getCurrentMonthKey(),
+  })
+
+  // Straight from finishing setup: say so, once.
+  useEffect(() => {
+    let finished = false
+    try { finished = window.sessionStorage.getItem(ONBOARDING_FINISHED_KEY) === "1"; window.sessionStorage.removeItem(ONBOARDING_FINISHED_KEY) } catch { /* Nothing to say. */ }
+    if (finished) snackbar.show({ text: "You’re all set. Your budget is private.", icon: "check" })
+  }, [snackbar])
   const pendingMonth = reviewEnabled ? authority.getPendingMonthSummary(currentMonth) : null
   const marker = summary?.kind === "current" && summary.pace ? summary.elapsedPercent : null
 
@@ -91,10 +113,18 @@ export default function OverviewPage() {
     if (transaction) data.replaceRecentTransaction(transaction)
     void reload()
   }
-  const handleSetupTask = (key: SetupTask["key"]) => {
-    if (key === "add_first_transaction") openCreate()
-    else if (key === "add_recurring_expenses") router.push(withFrom("/recurring?start=1", "overview"))
+  const openGetStarted = (key: GetStartedKey) => {
+    if (key === "budget") router.push(`/settings/budget?${monthQuery({ edit: "1" })}`)
+    else if (key === "purchase") openCreate()
+    else if (key === "recurring") router.push(withFrom("/recurring?start=1", "overview"))
     else router.push("/settings/data?start_import=1")
+  }
+  const dismissGetStarted = () => {
+    setGetStartedHidden(true)
+    try { window.localStorage.setItem(FIRST_MONTH_PROGRESS_DISMISSED_KEY, "1") } catch { /* The server's flag still hides it. */ }
+    void apiClient.updateOnboardingState({ onboarding_dismissed: true })
+      .then(() => { if (setupStatus) setSetupStatus({ ...setupStatus, onboarding_dismissed: true }) })
+      .catch(() => {})
   }
 
   return (
@@ -137,6 +167,7 @@ export default function OverviewPage() {
                 onViewCloseout={() => openCloseoutTray("view")}
                 onReviewCloseout={() => openCloseoutTray("review")}
               />
+              {getStartedShown && <GetStartedCard items={getStarted!} onOpen={openGetStarted} onDismiss={dismissGetStarted} />}
               {summary.kind !== "no_budget" && (
                 <BudgetRows
                   rows={rows}
@@ -156,7 +187,6 @@ export default function OverviewPage() {
                   window.scrollTo({ top: 0, behavior: "smooth" })
                 }}
                 onRetryRecurring={() => void reload()}
-                onSetupTask={handleSetupTask}
               />
               <TransactionList
                 transactions={overview.recent_transactions}

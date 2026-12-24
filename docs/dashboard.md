@@ -1,7 +1,7 @@
 # Overview (dashboard)
 
 Status: Active  
-Last reviewed: 2026-12-11
+Last reviewed: 2026-12-23
 
 ## UX Overview
 
@@ -9,13 +9,14 @@ Overview (`/`) is the monthly home screen, designed phone-first. From top to bot
 
 1. Month selector
 2. Month summary card
-3. Budgets: Needs, Wants and Savings as bars
-4. To do, shown only when something needs the user
-5. Recent transactions, the last five
-6. Funds row
-7. Recurring row
+3. Get started, for a new account only (see [onboarding.md](onboarding.md#get-started))
+4. Budgets: Needs, Wants and Savings as bars
+5. To do, shown only when something needs the user
+6. Recent transactions, the last five
+7. Funds row
+8. Recurring row
 
-On `lg` and wider the page uses two columns: summary and budgets on the left; To do, Recent, Funds and Recurring on the right.
+On `lg` and wider the page uses two columns: summary, Get started and budgets on the left; To do, Recent, Funds and Recurring on the right.
 
 On an iPhone the month selector, the summary and all three budget rows fit on the first screen above the floating nav.
 
@@ -96,7 +97,9 @@ Savings is never shown as over budget. Each row is a link to Activity filtered b
 1. **Review N transactions**, when pending capture is on and items are pending. Links to `/review`.
 2. **Close [previous month]**, when the previous month is `ready_to_close` or `reopened`. Switches the page to that month.
 3. **Recurring items couldn't post**, when posting this month's recurring items failed. Retry reloads the month. The failure covers the whole run and does not name the item that failed.
-4. **Setup steps**: each incomplete setup task, shown while the budget profile is complete and onboarding is not dismissed. A completed step drops out. The old `budget-first-month-progress-dismissed` localStorage flag still hides them.
+4. **Owed to you**, when split purchases have money owed back. Links to `/transactions/owed`.
+
+First steps for a new account are on the Get started card, not here.
 
 ## Recent, Funds and Recurring
 
