@@ -71,7 +71,6 @@ test("Quick Capture and Review persist, skip, finalize, and undo", async ({ page
   await review.getByRole("button", { name: "Wants" }).focus()
   await page.keyboard.press("Space")
   await expect(review.getByRole("button", { name: "Wants" })).toHaveAttribute("aria-pressed", "true")
-  await page.emulateMedia({ reducedMotion: "reduce" })
   await expect(swipe).toHaveCSS("transition-duration", "0s")
   await review.getByRole("button", { name: "Finalize" }).click()
   await expect(page.getByText("Choose and confirm an active tag.")).toBeVisible()

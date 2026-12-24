@@ -95,7 +95,7 @@ BUDGET_REAL_BACKEND_E2E=1 PRIVACY_PARITY_TEST=1 DB_DSN='mysql:host=127.0.0.1;por
   DB_USER=… DB_PASS=… BACKEND_ORIGIN=http://127.0.0.1:18080 npx playwright test tests/e2e/real-backend-acceptance.spec.ts --project=chromium
 ```
 
-The spec refuses to run unless the database name ends in `_privacy_parity_test`, the host is `127.0.0.1` and `BACKEND_ORIGIN` is local.
+The spec refuses to run unless the database name ends in `_privacy_parity_test`, the host is `127.0.0.1` and `BACKEND_ORIGIN` is local. To rerun it without a rebuild each time, start the server with the backend set, `BACKEND_ORIGIN=http://127.0.0.1:18080 npm run e2e:serve`, and add `PW_REUSE=1` to the run.
 
 By default every Playwright run builds the app into `.next-playwright` and starts its own server on port 3100. To rerun specs quickly, start that server once and reuse it:
 

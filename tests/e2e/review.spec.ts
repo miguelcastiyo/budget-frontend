@@ -1,9 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { openActivity, openOverview, openSettings, setupEncryptedFixture } from "./encrypted-fixture"
 
-// Reduced motion makes the card move without transitions, so gestures land on settled cards.
+// Reduced motion (on for every spec, in playwright.config.ts) makes the card move without transitions, so gestures land on settled cards.
 test.use({ actionTimeout: 12000 })
-test.beforeEach(async ({ page }) => { await page.emulateMedia({ reducedMotion: "reduce" }) })
 
 const DEC_11 = new Date("2026-12-11T09:00:00")
 const JAN_5 = new Date("2027-01-05T12:00:00")

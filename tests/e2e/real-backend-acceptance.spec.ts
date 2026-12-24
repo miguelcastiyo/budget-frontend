@@ -18,7 +18,6 @@ import { chooseCsv, importAll, openData, toCheck, undoDialog } from "./import-he
 
 test.skip(process.env.BUDGET_REAL_BACKEND_E2E !== "1", "Requires an isolated PHP backend and database")
 test.use({ actionTimeout: 15000 })
-test.beforeEach(async ({ page }) => { await page.emulateMedia({ reducedMotion: "reduce" }) })
 
 const PASSPHRASE = "isolated acceptance vault password"
 
