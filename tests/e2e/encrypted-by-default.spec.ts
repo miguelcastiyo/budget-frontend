@@ -5,7 +5,7 @@ import path from "node:path"
 
 const backendRoot = path.resolve(process.cwd(), "../budget-backend")
 test.skip(process.env.BUDGET_REAL_BACKEND_E2E !== "1", "Requires the local PHP backend and the MySQL parity database on :3307")
-type SeededAccount = { email: string; password: string; session_token: string; csrf_token: string }
+type SeededAccount = { email: string; password: string; session_token: string; csrf_token: string; recent_auth_token: string }
 
 function seed(testInfo: TestInfo) {
   const suffix = `${testInfo.project.name}${randomBytes(8).toString("hex")}`
@@ -19,7 +19,10 @@ async function signIn(page: Page, account: SeededAccount) {
   await page.locator("#email").fill(account.email)
   await page.locator("#password").fill(account.password)
   await page.getByRole("button", { name: "Sign In", exact: true }).click()
-  await page.context().addCookies([{ name: "sid", value: account.session_token, domain: "127.0.0.1", path: "/" }])
+  await page.context().addCookies([
+    { name: "sid", value: account.session_token, domain: "127.0.0.1", path: "/", httpOnly: true },
+    { name: "sid_recent", value: account.recent_auth_token, domain: "127.0.0.1", path: "/", httpOnly: true },
+  ])
   await page.evaluate((csrf) => window.localStorage.setItem("budget.csrf_token", csrf), account.csrf_token)
 }
 

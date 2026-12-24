@@ -13,8 +13,11 @@ test.use({ actionTimeout: 12000 })
 test("real encrypted authority supports budget, capture, review, edit, delete, import and rollback", async ({ page }) => {
   test.setTimeout(180000)
   if (process.env.PRIVACY_PARITY_TEST !== "1" || !process.env.DB_DSN?.includes("host=127.0.0.1;port=3307;dbname=budget_privacy_parity_test") || process.env.BACKEND_ORIGIN !== "http://127.0.0.1:18080") throw new Error("Refusing non-isolated backend fixture")
-  const account = JSON.parse(execFileSync("php", ["scripts/seed_encrypted_default_browser_account.php"], { cwd: path.resolve(process.cwd(), "../budget-backend"), env: { ...process.env, ENCRYPTED_DEFAULT_BROWSER_SUFFIX: randomBytes(8).toString("hex") }, encoding: "utf8" })) as { session_token: string; csrf_token: string }
-  await page.context().addCookies([{ name: "sid", value: account.session_token, domain: "127.0.0.1", path: "/" }])
+  const account = JSON.parse(execFileSync("php", ["scripts/seed_encrypted_default_browser_account.php"], { cwd: path.resolve(process.cwd(), "../budget-backend"), env: { ...process.env, ENCRYPTED_DEFAULT_BROWSER_SUFFIX: randomBytes(8).toString("hex") }, encoding: "utf8" })) as { session_token: string; csrf_token: string; recent_auth_token: string }
+  await page.context().addCookies([
+    { name: "sid", value: account.session_token, domain: "127.0.0.1", path: "/", httpOnly: true },
+    { name: "sid_recent", value: account.recent_auth_token, domain: "127.0.0.1", path: "/", httpOnly: true },
+  ])
   await page.addInitScript(csrf => { localStorage.setItem("budget.csrf_token", csrf) }, account.csrf_token)
   await page.goto("/settings/vault")
   await page.getByTestId("privacy-setup-start").click()

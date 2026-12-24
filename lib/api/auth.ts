@@ -1,4 +1,4 @@
-import type { AcceptInviteGoogleRequest, AcceptInvitePasswordRequest, AuthSessionResponse, CreateInviteRequest, GoogleSignInRequest, InvitePreviewResponse, InviteResponse, InvitesResponse, PasswordResetConfirmRequest, PasswordResetConfirmedResponse, PasswordResetRequest, PasswordResetRequestedResponse, PasswordSignInRequest, ReauthenticationRequest } from "./types"
+import type { AcceptInviteGoogleRequest, AcceptInvitePasswordRequest, AuthSessionResponse, CreateInviteRequest, GoogleSignInRequest, GoogleSessionChallenge, PasskeyReauthOptions, InvitePreviewResponse, InviteResponse, InvitesResponse, PasswordResetConfirmRequest, PasswordResetConfirmedResponse, PasswordResetRequest, PasswordResetRequestedResponse, PasswordSignInRequest, ReauthenticationRequest } from "./types"
 import type { ApiClientCore } from "./core"
 import { getBudgetDeviceId } from "../auth/device-id"
 
@@ -24,6 +24,19 @@ export function createAuthApi(core: ApiClientCore) {
       })
       core.setCsrfToken(result.session.csrf_token)
       return result
+    },
+
+    googleSessionOptions(reauthenticate: boolean): Promise<GoogleSessionChallenge> {
+      const endpoint = reauthenticate ? "/auth/sessions/reauth/google/options" : "/auth/sessions/google/options"
+      return core.request<GoogleSessionChallenge>(endpoint, { method: "POST", body: "{}", suppressGlobalError: true })
+    },
+
+    getPasskeyReauthOptions(): Promise<PasskeyReauthOptions> {
+      return core.request<PasskeyReauthOptions>("/me/passkeys/reauth/options", { method: "POST", body: "{}" })
+    },
+
+    listAccountPasskeys(): Promise<{ passkeys: { passkey_id: string }[] }> {
+      return core.request("/me/passkeys", { suppressGlobalError: true })
     },
 
     async reauthenticate(data: ReauthenticationRequest): Promise<{ status: "reauthenticated" }> {

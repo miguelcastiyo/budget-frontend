@@ -8,6 +8,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
+import { useGoogleSessionChallenge } from "./use-google-session-challenge"
+import type { ReauthenticationRequest } from "@/lib/api/types"
+import { base64UrlToBytes } from "@/lib/privacy/encoding"
+import { serializeAssertionCredential } from "@/lib/privacy/quick-unlock"
 
 interface RecentAuthDialogProps {
   open: boolean
@@ -36,6 +40,19 @@ export function RecentAuthDialog({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const googleClientIdConfigured = !!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+  const useGoogle = authMethods.some((method) => method.type === "google") && googleClientIdConfigured
+  const google = useGoogleSessionChallenge(open && useGoogle, true)
+  const [hasPasskey, setHasPasskey] = useState(false)
+
+  useEffect(() => {
+    if (!open || !window.isSecureContext || !navigator.credentials?.get || typeof PublicKeyCredential === "undefined") return
+    let active = true
+    void apiClient.listAccountPasskeys().then(
+      (result) => { if (active) setHasPasskey(result.passkeys.length > 0) },
+      () => { if (active) setHasPasskey(false) },
+    )
+    return () => { active = false }
+  }, [open])
 
   useEffect(() => {
     if (!open) {
@@ -45,15 +62,16 @@ export function RecentAuthDialog({
     }
   }, [open])
 
-  const complete = async (credential: { method: "password"; password: string } | { method: "google"; google_id_token: string }) => {
+  const complete = async (getProof: () => Promise<ReauthenticationRequest>) => {
     setBusy(true)
     setError(null)
     try {
-      await apiClient.reauthenticate(credential)
+      await apiClient.reauthenticate(await getProof())
       await onSuccess()
       onOpenChange(false)
     } catch (cause) {
       if (cause instanceof ApiError) {
+        if (cause.error.code === "GOOGLE_REAUTH_REQUIRED") google.refresh()
         setError(cause.error.message || "We couldn't verify your sign-in.")
       } else if (cause instanceof Error && cause.message) {
         setError(cause.message)
@@ -68,7 +86,7 @@ export function RecentAuthDialog({
   const submitPassword = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!password || busy) return
-    void complete({ method: "password", password })
+    void complete(async () => ({ method: "password", password }))
   }
 
   const handleGoogleSuccess = (response: CredentialResponse) => {
@@ -78,7 +96,32 @@ export function RecentAuthDialog({
       setError("Google did not return an ID token.")
       return
     }
-    void complete({ method: "google", google_id_token: token })
+    if (google.challenge && Date.parse(google.challenge.expires_at) <= Date.now()) {
+      google.refresh()
+      setError("Google confirmation expired. Select the Google button again.")
+      return
+    }
+    void complete(async () => ({ method: "google", google_id_token: token, challenge_id: google.challenge?.challenge_id }))
+  }
+
+  const confirmWithPasskey = () => {
+    void complete(async () => {
+      const { challenge_id, ...options } = await apiClient.getPasskeyReauthOptions()
+      const publicKey: PublicKeyCredentialRequestOptions = typeof PublicKeyCredential.parseRequestOptionsFromJSON === "function"
+        ? PublicKeyCredential.parseRequestOptionsFromJSON(options)
+        : {
+            challenge: new Uint8Array(base64UrlToBytes(options.challenge)),
+            timeout: options.timeout,
+            rpId: options.rpId,
+            userVerification: "required",
+            allowCredentials: options.allowCredentials?.map(({ id }) => ({
+              type: "public-key", id: new Uint8Array(base64UrlToBytes(id)),
+            })),
+          }
+      const credential = await navigator.credentials.get({ publicKey })
+      if (!(credential instanceof PublicKeyCredential)) throw new Error("Passkey confirmation was canceled.")
+      return { method: "passkey", challenge_id, credential: serializeAssertionCredential(credential) }
+    })
   }
 
   const runFallback = async () => {
@@ -125,10 +168,18 @@ export function RecentAuthDialog({
             </Button>
           </form>
         )}
-        {authMethods.some((method) => method.type === "google") && googleClientIdConfigured ? (
+        {hasPasskey && <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={confirmWithPasskey}>Use a passkey</Button>}
+        {useGoogle ? (
+          google.loading ? <p role="status">Preparing Google confirmation…</p> :
+            google.error ? <Button type="button" variant="outline" onClick={google.refresh}>Retry Google confirmation</Button> : (
           <div className="space-y-3">
             <div className="flex justify-center">
               <GoogleLogin
+                key={google.challenge?.challenge_id ?? "google-confirmation"}
+                nonce={google.challenge?.nonce}
+                {...{ essential_claims: "auth_time" }}
+                auto_select={false}
+                {...{ button_auto_select: false }}
                 onSuccess={handleGoogleSuccess}
                 onError={() => setError("Google sign-in was canceled or failed.")}
                 theme="outline"
@@ -144,7 +195,7 @@ export function RecentAuthDialog({
             </div>
             <p className="text-center text-xs text-muted-foreground">Use the same Google account as this Budget account.</p>
           </div>
-        ) : !hasPasswordMethod && (
+        )) : !hasPasswordMethod && !hasPasskey && (
           <p className="text-sm text-destructive">Google sign-in is not available on this device. Sign in again from the main sign-in screen.</p>
         )}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

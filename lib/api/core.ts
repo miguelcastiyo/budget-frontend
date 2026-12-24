@@ -35,6 +35,7 @@ function notifyGlobalApiError(error: ApiError) {
 
 export class ApiClientCore {
   private csrfToken: string | null = null
+  private csrfRefresh: Promise<string> | null = null
 
   constructor() {
     if (typeof window !== "undefined") {
@@ -71,7 +72,7 @@ export class ApiClientCore {
       },
       requestId
     )
-    if (apiError.status === 401 && typeof window !== "undefined") {
+    if (apiError.status === 401 && apiError.error.code !== "REAUTH_VERIFICATION_FAILED" && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent<ApiError>(GLOBAL_AUTH_ERROR_EVENT, { detail: apiError }))
     }
     if (notifyServerError) notifyGlobalApiError(apiError)
@@ -132,6 +133,13 @@ export class ApiClientCore {
       return this.csrfToken as string
     }
 
+    if (this.csrfRefresh === null) {
+      this.csrfRefresh = this.fetchCsrfToken().finally(() => { this.csrfRefresh = null })
+    }
+    return this.csrfRefresh
+  }
+
+  private async fetchCsrfToken(): Promise<string> {
     const response = await fetch(`${API_BASE}/auth/sessions/current`, {
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -179,10 +187,10 @@ export class ApiClientCore {
     })
 
     if (!response.ok) {
-      if (response.status === 401) {
+      const error = await this.apiErrorFromResponse(response, !suppressGlobalError)
+      if (error.status === 401 && error.error.code !== "REAUTH_VERIFICATION_FAILED") {
         this.setCsrfToken(null)
       }
-      const error = await this.apiErrorFromResponse(response, !suppressGlobalError)
       if (allowCsrfRetry && this.isCsrfFailure(error, method)) {
         try {
           await this.refreshCsrfToken(true)

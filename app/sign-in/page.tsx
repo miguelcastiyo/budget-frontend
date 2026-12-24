@@ -6,6 +6,7 @@ import Link from "next/link"
 import { safeReturnTo } from "@/lib/auth-routes"
 import { useRouter, useSearchParams } from "next/navigation"
 import { CredentialResponse, GoogleLogin } from "@react-oauth/google"
+import { useGoogleSessionChallenge } from "@/components/auth/use-google-session-challenge"
 import { useTheme } from "next-themes"
 import { AlertCircle, ArrowRight, LockKeyhole } from "lucide-react"
 import { useAuth } from "@/components/auth/auth-provider"
@@ -146,6 +147,8 @@ function SignInPageContent() {
   const invitePrimaryAuthProvider = invitePreview?.preferred_auth_provider ?? "password"
   const isGooglePrimaryInvitePath = invitePrimaryAuthProvider === "google"
   const googleButtonTheme = resolvedTheme === "dark" ? "filled_black" : "outline"
+  const google = useGoogleSessionChallenge(googleClientIdConfigured &&
+    (!isInviteFlow || (invitePreview !== null && showSecondaryInvitePath)))
 
   useEffect(() => {
     const updateGoogleButtonWidth = () => {
@@ -276,6 +279,11 @@ function SignInPageContent() {
   }
 
   const handleGoogleSignIn = async (credentialResponse: CredentialResponse) => {
+    if (google.challenge && Date.parse(google.challenge.expires_at) <= Date.now()) {
+      google.refresh()
+      setError("Google confirmation expired. Select Continue with Google again.")
+      return
+    }
     const googleIdToken = credentialResponse.credential
     if (!googleIdToken) {
       setError("Google did not return an ID token.")
@@ -297,17 +305,24 @@ function SignInPageContent() {
         ? await apiClient.acceptInviteGoogle({
             invite_token: inviteToken,
             google_id_token: googleIdToken,
+            challenge_id: google.challenge?.challenge_id,
             display_name: displayName.trim(),
             client_type: "web",
           })
         : await apiClient.signInWithGoogle({
             google_id_token: googleIdToken,
+            challenge_id: google.challenge?.challenge_id,
             client_type: "web",
           })
 
       await completeAuth(result)
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.error.code === "GOOGLE_REAUTH_REQUIRED") {
+          google.refresh()
+          setError("Google confirmation expired. Select Continue with Google again.")
+          return
+        }
         if (isInviteFlow) {
           setInviteError(getInviteErrorState(err))
         }
@@ -328,6 +343,9 @@ function SignInPageContent() {
       {googleClientIdConfigured && displayName.trim() !== "" ? (
         <div className="flex justify-center">
           <GoogleLogin
+            key={google.challenge?.challenge_id ?? "google-session"}
+            nonce={google.challenge?.nonce}
+            {...{ essential_claims: "auth_time" }}
             onSuccess={(credentialResponse) => void handleGoogleSignIn(credentialResponse)}
             onError={() => {
               setInviteError("generic")
@@ -568,6 +586,9 @@ function SignInPageContent() {
         {googleClientIdConfigured ? (
           <div className="flex justify-center">
             <GoogleLogin
+            key={google.challenge?.challenge_id ?? "google-session"}
+            nonce={google.challenge?.nonce}
+            {...{ essential_claims: "auth_time" }}
               onSuccess={(credentialResponse) => void handleGoogleSignIn(credentialResponse)}
               onError={() => setError("Google sign-in was canceled or failed.")}
               theme={googleButtonTheme}

@@ -9,8 +9,11 @@ test("Quick Capture and Review persist, skip, finalize, and undo", async ({ page
   test.skip(process.env.PENDING_UI_E2E !== "1", "Requires the isolated pending development backend")
   const backend = path.resolve(process.cwd(), "../budget-backend")
   const raw = execFileSync("php", ["scripts/seed_encrypted_default_browser_account.php"], { cwd: backend, env: { ...process.env, PRIVACY_PARITY_TEST: "1", ENCRYPTED_DEFAULT_BROWSER_SUFFIX: randomBytes(8).toString("hex") }, encoding: "utf8" })
-  const account = JSON.parse(raw) as { session_token: string; csrf_token: string }
-  await page.context().addCookies([{ name: "sid", value: account.session_token, domain: "127.0.0.1", path: "/" }])
+  const account = JSON.parse(raw) as { session_token: string; csrf_token: string; recent_auth_token: string }
+  await page.context().addCookies([
+    { name: "sid", value: account.session_token, domain: "127.0.0.1", path: "/", httpOnly: true },
+    { name: "sid_recent", value: account.recent_auth_token, domain: "127.0.0.1", path: "/", httpOnly: true },
+  ])
   await page.goto("/sign-in")
   await page.evaluate((csrf) => window.localStorage.setItem("budget.csrf_token", csrf), account.csrf_token)
   await page.goto("/settings/vault")

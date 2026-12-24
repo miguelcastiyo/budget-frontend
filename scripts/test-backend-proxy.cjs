@@ -43,12 +43,12 @@ const check = (label, passed) => checks.push([label, Boolean(passed)])
 check("matcher covers exactly /api/v1/*", config.matcher === "/api/v1/:path*")
 
 withEnv({ BACKEND_ORIGIN: "https://api.example.test", TRUSTED_PROXY_SECRET: SECRET, VERCEL: "1" }, () => {
-  const { destination, sent } = forward("https://app.example.test/api/v1/me/encrypted-records/sync?after=42&limit=10", { "x-real-ip": "203.0.113.9", "x-forwarded-for": "198.51.100.1, 10.0.0.1", cookie: "sid=abc", "x-csrf-token": "t" })
+  const { destination, sent } = forward("https://app.example.test/api/v1/me/encrypted-records/sync?after=42&limit=10", { "x-real-ip": "203.0.113.9", "x-forwarded-for": "198.51.100.1, 10.0.0.1", cookie: "sid=abc; sid_recent=proof", origin: "https://app.example.test", "x-csrf-token": "t" })
   check("forwards path and query to BACKEND_ORIGIN unchanged", destination === "https://api.example.test/api/v1/me/encrypted-records/sync?after=42&limit=10")
   check("on Vercel with a secret, sends the secret", sent["x-budget-proxy-secret"] === SECRET)
   check("client IP comes from x-real-ip first", sent["x-budget-client-ip"] === "203.0.113.9")
   check("protocol is reported as https", sent["x-budget-client-proto"] === "https")
-  check("cookie and CSRF headers still reach the backend", sent.cookie === "sid=abc" && sent["x-csrf-token"] === "t")
+  check("cookie and CSRF headers still reach the backend", sent.cookie === "sid=abc; sid_recent=proof" && sent.origin === "https://app.example.test" && sent["x-csrf-token"] === "t")
 
   const fallback = forward("https://app.example.test/api/v1/me", { "x-forwarded-for": " 198.51.100.1 , 10.0.0.1" })
   check("falls back to the first x-forwarded-for entry", fallback.sent["x-budget-client-ip"] === "198.51.100.1")

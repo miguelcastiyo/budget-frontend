@@ -128,6 +128,7 @@ export interface SessionInfo {
   expires_at: string
   csrf_token: string
   session_token?: string
+  recent_auth_token?: string
 }
 
 export interface AuthSessionResponse {
@@ -141,7 +142,18 @@ export interface PasswordSignInRequest {
   client_type: "web" | "native"
 }
 
+export interface GoogleSessionChallenge {
+  challenge_id: string
+  nonce: string
+  expires_at: string
+}
+
+export interface PasskeyReauthOptions extends PublicKeyCredentialRequestOptionsJSON {
+  challenge_id: string
+}
+
 export interface GoogleSignInRequest {
+  challenge_id?: string
   google_id_token: string
   invite_token?: string
   client_type: "web" | "native"
@@ -149,7 +161,8 @@ export interface GoogleSignInRequest {
 
 export type ReauthenticationRequest =
   | { method: "password"; password: string }
-  | { method: "google"; google_id_token: string }
+  | { method: "google"; google_id_token: string; challenge_id?: string }
+  | { method: "passkey"; challenge_id: string; credential: Record<string, unknown> }
 
 export interface PasswordResetRequest {
   email: string
@@ -230,6 +243,7 @@ export interface AcceptInvitePasswordRequest {
 }
 
 export interface AcceptInviteGoogleRequest {
+  challenge_id?: string
   invite_token: string
   google_id_token: string
   display_name: string

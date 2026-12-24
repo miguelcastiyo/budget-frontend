@@ -59,6 +59,11 @@ async function mockDeviceApi(page: Page, extraDevices: DeviceSession[] = []) {
       return
     }
 
+    if (path === "/api/v1/me/passkeys" && request.method() === "GET") {
+      await route.fulfill({ json: { passkeys: [] } })
+      return
+    }
+
     if (path === "/api/v1/me/devices" && request.method() === "GET") {
       await route.fulfill({
         json: {
@@ -92,7 +97,11 @@ async function mockDeviceApi(page: Page, extraDevices: DeviceSession[] = []) {
 
     if (path === "/api/v1/auth/sessions/reauth" && request.method() === "POST") {
       reauthenticationAttempts += 1
-      await route.fulfill({ json: { status: "reauthenticated" } })
+      if (request.postDataJSON()?.password === "incorrect-password") {
+        await route.fulfill({ status: 401, json: { error: { code: "REAUTH_VERIFICATION_FAILED", message: "Account verification failed" } } })
+      } else {
+        await route.fulfill({ json: { status: "reauthenticated" } })
+      }
       return
     }
 
@@ -117,13 +126,17 @@ test("device removal reauthenticates without signing out", async ({ page }) => {
   await sheet.getByRole("button", { name: "Remove Old iPhone" }).click()
 
   await expect(page.getByText("Confirm before removing")).toBeVisible()
+  await page.getByLabel("Account password").fill("incorrect-password")
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByText("Account verification failed")).toBeVisible()
+  await expect(page).toHaveURL(/settings\/vault\/devices/)
   await page.getByLabel("Account password").fill("correct-password")
   await page.getByRole("button", { name: "Continue" }).click()
 
   await expect(page.getByTestId("snackbar")).toHaveText("Removed Old iPhone")
   await expect(page.getByText("You're not signed in anywhere else.")).toBeVisible()
   expect(calls.removalAttempts).toBe(2)
-  expect(calls.reauthenticationAttempts).toBe(1)
+  expect(calls.reauthenticationAttempts).toBe(2)
 })
 
 test("expired devices with Quick Unlock remain removable", async ({ page }) => {
