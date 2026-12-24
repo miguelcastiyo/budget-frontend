@@ -99,6 +99,19 @@ test("Settings: Appearance saves System, Light or Dark and rolls back when the s
   await expect(appearance.getByRole("button", { name: "System", pressed: true })).toBeVisible()
 })
 
+test("Settings: an account on System follows the device into dark mode and back", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" })
+  await setupEncryptedFixture(page, false)
+  // The fixture's account is on Light; this one stays on the default, System.
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { id: "test-v2", email: "test@example.test", display_name: "Tester", avatar_url: null, role: "member", onboarding_complete: true, email_verified: true, user_preferences: { appearance: { theme: "system" }, onboarding: { dismissed: true } } } }))
+  await page.evaluate(() => localStorage.setItem("theme", "system"))
+  await page.goto("/settings")
+  await expect(page.getByRole("group", { name: "Appearance" }).getByRole("button", { name: "System", pressed: true })).toBeVisible()
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/)
+  await page.emulateMedia({ colorScheme: "light" })
+  await expect(page.locator("html")).not.toHaveClass(/\bdark\b/)
+})
+
 test("Settings: People shows for the owner only", async ({ page }) => {
   await start(page)
   await expect(row(page, /^People/)).toHaveCount(0)

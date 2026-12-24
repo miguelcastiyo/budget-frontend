@@ -6,7 +6,7 @@ import { ApiError, apiClient, GLOBAL_AUTH_ERROR_EVENT } from "@/lib/api/client"
 import { clearTransactionViewStates } from "@/lib/transaction-view-state"
 import { clearStoredUnlockGrace } from "@/lib/privacy/unlock-grace"
 import { applyAccent, clearAccent, DEFAULT_ACCENT, isAccent } from "@/lib/theme/accents"
-import type { AuthMethod, AuthUser, Profile, SetupStatus, ThemePreference } from "@/lib/api/types"
+import type { AuthMethod, AuthUser, Profile, SetupStatus } from "@/lib/api/types"
 
 interface AuthContextValue {
   profile: Profile | null
@@ -26,28 +26,6 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
-
-function applyThemePreference(theme: ThemePreference) {
-  if (typeof document === "undefined") {
-    return
-  }
-
-  const root = document.documentElement
-  if (theme === "dark") {
-    root.classList.add("dark")
-    root.style.colorScheme = "dark"
-    return
-  }
-
-  if (theme === "light") {
-    root.classList.remove("dark")
-    root.style.colorScheme = "light"
-    return
-  }
-
-  root.classList.remove("dark")
-  root.style.removeProperty("color-scheme")
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { setTheme } = useTheme()
@@ -151,10 +129,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const theme = profile?.user_preferences?.appearance?.theme
-    if (theme) {
-      applyThemePreference(theme)
-      setTheme(theme)
-    }
+    // next-themes applies it, including "system" following the device, light or dark.
+    if (theme) setTheme(theme)
   }, [profile?.user_preferences?.appearance?.theme, setTheme])
 
   const accent = profile?.user_preferences?.appearance?.accent
