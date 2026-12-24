@@ -208,6 +208,32 @@ test("a reload picks up at the unlock choice while unlocked, and the lock screen
   expect(await page.evaluate(() => Object.keys(localStorage).filter((name) => name.startsWith("budget.onboarding")))).toEqual([])
 })
 
+test("after saving a passphrase in setup, a reload comes back to the income step", async ({ page }) => {
+  await setupEncryptedFixture(page, false, { skipSetup: true, unlockGrace: true })
+  await page.goto("/onboarding")
+  await page.getByRole("button", { name: "Get started" }).click()
+  const kit = page.getByTestId("onboarding-kit")
+  await expect(kit.getByLabel("Recovery key", { exact: true })).toBeVisible({ timeout: 20000 })
+  const downloading = page.waitForEvent("download")
+  await kit.getByRole("button", { name: "Download kit" }).click()
+  await downloading
+  const graceCreated = () => page.waitForResponse((response) => response.url().endsWith("/api/v1/me/vault/unlock-grace") && response.request().method() === "POST")
+  const setupGrace = graceCreated()
+  await kit.getByRole("button", { name: "Continue" }).click()
+  const create = page.getByTestId("onboarding-passphrase")
+  await create.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE)
+  await setupGrace
+  // Saving the passphrase ends the setup grace and starts a new one.
+  const graceRestarted = graceCreated()
+  await create.getByRole("button", { name: "Save passphrase" }).click()
+  const income = page.getByTestId("onboarding-income")
+  await expect(income).toBeVisible({ timeout: 20000 })
+  await graceRestarted
+  await page.reload()
+  await expect(page).toHaveURL(/\/onboarding$/)
+  await expect(income).toBeVisible({ timeout: 20000 })
+})
+
 test("Settings and Privacy & Vault send an account without a Vault to setup", async ({ page }) => {
   await setupEncryptedFixture(page, false, { skipSetup: true })
   await page.goto("/settings")

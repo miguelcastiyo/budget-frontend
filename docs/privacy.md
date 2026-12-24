@@ -165,8 +165,9 @@ unlock was less than its maximum age ago (default 12 hours).
 
 It is a split key (`lib/privacy/unlock-grace.ts`):
 
-- After a successful passphrase, recovery key, or Quick Unlock unlock, the
-  client asks the server for a per-session `grace_key`, wraps the Vault key with
+- After a successful passphrase, recovery key, or Quick Unlock unlock, and
+  after a new passphrase is saved (setup or Change passphrase), the client
+  asks the server for a per-session `grace_key`, wraps the Vault key with
   it (AES-KW), stores `{account_id, vault_id, grace_id, wrapped_vault_key}` in
   IndexedDB (`budget-vault` / `unlock-grace`), and discards `grace_key`.
   Wrapping needs an extractable copy of the Vault key for that one call: the
@@ -187,6 +188,8 @@ The device never stores `grace_key` and the server never receives the wrapped
 Vault key, so neither half alone recovers the Vault key. The device half is
 removed on Lock now, sign-out, session loss (401), account switch, and Vault
 passphrase change or a new recovery kit; Lock now also ends the server grace.
+A passphrase change then starts a new grace on the device that made it, since
+saving the passphrase counts as an unlock; a new recovery kit does not.
 A page load that cannot reach the server (no network, a server error) is not a
 sign-out: the app shows "Can’t reach Budget right now" with **Try again**, keeps
 the session and the device half, and reopens the Vault from grace once the retry

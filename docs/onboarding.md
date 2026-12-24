@@ -71,7 +71,7 @@ Choosing Quick Unlock leaves the placeholder passphrase in place. On another dev
 ## Leaving partway
 
 - Before **Continue** on the kit: nothing was stored. The next visit starts at the intro with a new key.
-- After it: the flow saves `{ step: "unlock" }` in `localStorage` under `budget.onboarding.v1:<account id>`, and nothing else; after the unlock choice, `{ step: "income" }`. A reload while the Vault is still open (unlock grace) comes back to that screen. Saving a passphrase ends unlock grace, so on that path a reload at the income step finds the Vault locked. Once it's locked, `/onboarding` clears that entry and goes to Overview, where the lock screen takes over.
+- After it: the flow saves `{ step: "unlock" }` in `localStorage` under `budget.onboarding.v1:<account id>`, and nothing else; after the unlock choice, `{ step: "income" }`. A reload while the Vault is still open (unlock grace) comes back to that screen. Saving a passphrase replaces the grace with a new one, so a reload at the income step comes back to income on that path too. Once it's locked, `/onboarding` clears that entry and goes to Overview, where the lock screen takes over.
 
 The rules are in `lib/onboarding/flow.ts` (`resolveOnboardingStep`), checked by `npm run test:onboarding-flow`. The screens are in `components/onboarding/`. Browser tests: `tests/e2e/onboarding.spec.ts`.
 

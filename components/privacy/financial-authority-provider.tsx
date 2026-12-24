@@ -358,10 +358,12 @@ export function FinancialAuthorityProvider({ children }: { children: React.React
 
   const changePassphrase = useCallback(async (newPassphrase: string, options?: { confirmWithQuickUnlock?: boolean }) => {
     const wrappingKey = await wrappingKeyForChange(options?.confirmWithQuickUnlock)
-    await apiClient.replacePassphraseWrapper(await createPassphraseWrapper(wrappingKey, newPassphrase))
+    const metadata = await apiClient.replacePassphraseWrapper(await createPassphraseWrapper(wrappingKey, newPassphrase))
     // The server ends the grace when the passphrase wrapper changes.
     endLocalGrace()
-  }, [endLocalGrace, wrappingKeyForChange])
+    // Saving the passphrase counts as an unlock here: a reload right after it reopens the Vault.
+    startUnlockGrace(wrappingKey, metadata.vault_id)
+  }, [endLocalGrace, startUnlockGrace, wrappingKeyForChange])
 
   const unlockWithRecovery = useCallback(async (recoverySecret: string, newPassphrase: string) => {
     const status = await apiClient.getPrivacyStatus()
