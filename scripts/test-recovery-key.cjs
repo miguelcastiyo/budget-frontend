@@ -70,7 +70,9 @@ async function opensWith(vault, input) {
   const worst = secretWithDashes(LEGACY_MAX_MISSING_DASHES)
   const started = Date.now()
   assert.ok(await opensWith(await vaultFor(worst), oldDisplay(worst)), "an old code at the limit")
-  assert.ok(Date.now() - started < 5000, `the rescue stays quick (${Date.now() - started} ms)`)
+  // About 0.3 s on an idle machine, over 6 s on a busy one. The limit is only for work that got far slower per
+  // reading, such as a passphrase-style hash for each; the number of readings is checked above.
+  assert.ok(Date.now() - started < 30000, `the rescue stays quick (${Date.now() - started} ms)`)
 
   await assert.rejects(unlockWithRecoverySecretKeys(recoveryKeyFromSecret(toSecret(randomBytes(32))), vault.metadata), /VAULT_RECOVERY_FAILED/, "another key is refused")
   await assert.rejects(unlockWithRecoverySecretKeys("nonsense", vault.metadata), /VAULT_RECOVERY_FAILED/)
