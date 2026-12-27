@@ -39,6 +39,7 @@ const checks = [
   ["Vault passphrase", "test:vault-passphrase"],
   ["Vault key confirmation", "test:vault-key-confirm"],
   ["Onboarding flow", "test:onboarding-flow"],
+  ["API client", "test:api-client"],
   ["Backend proxy", "test:backend-proxy"],
   ["Shared transaction sheet", "test:shared-transaction-sheet"],
   ["Transaction sheet helpers", "test:log-sheet"],

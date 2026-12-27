@@ -4,10 +4,6 @@ import { getBudgetDeviceId } from "../auth/device-id"
 
 export function createAuthApi(core: ApiClientCore) {
   return {
-    async refreshCsrfToken(): Promise<string> {
-      return core.refreshCsrfToken()
-    },
-
     async signInWithPassword(data: PasswordSignInRequest): Promise<AuthSessionResponse> {
       const result = await core.request<AuthSessionResponse>("/auth/sessions/password", {
         method: "POST",

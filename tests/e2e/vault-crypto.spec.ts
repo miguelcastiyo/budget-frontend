@@ -155,7 +155,8 @@ test("Quick Unlock on the lock screen asks for this device's authenticator and e
     const api = window.PublicKeyCredential as unknown as Record<string, unknown>
     api.isUserVerifyingPlatformAuthenticatorAvailable = async () => true
     api.getClientCapabilities = async () => ({ prf: true })
-    navigator.credentials.get = async (options?: CredentialRequestOptions) => {
+    // On the prototype: WebKit can drop a function set on navigator.credentials itself, and the real one would run.
+    CredentialsContainer.prototype.get = async (options?: CredentialRequestOptions) => {
       ;(window as unknown as { quickUnlockRequest: unknown }).quickUnlockRequest = options?.publicKey
       throw new DOMException("No passkey for this site on this device", "NotAllowedError")
     }

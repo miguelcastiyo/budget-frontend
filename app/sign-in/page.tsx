@@ -4,12 +4,12 @@ import { Suspense, useEffect, useMemo, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { safeReturnTo } from "@/lib/auth-routes"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { CredentialResponse, GoogleLogin } from "@react-oauth/google"
+import { GoogleOauthProvider } from "@/components/auth/google-oauth-provider"
 import { useGoogleSessionChallenge } from "@/components/auth/use-google-session-challenge"
 import { useTheme } from "next-themes"
 import { AlertCircle, ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react"
-import { useAuth } from "@/components/auth/auth-provider"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -124,10 +124,8 @@ function inviteErrorCopy(errorState: InviteErrorState, fallback: string | null) 
 }
 
 function SignInPageContent() {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const { resolvedTheme } = useTheme()
-  const { setAuthenticatedUser, refreshProfile } = useAuth()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showEmailForm, setShowEmailForm] = useState(false)
@@ -137,12 +135,14 @@ function SignInPageContent() {
   const [error, setError] = useState<string | null>(null)
   const [inviteError, setInviteError] = useState<InviteErrorState>(null)
   const [invitePreview, setInvitePreview] = useState<InvitePreviewResponse | null>(null)
-  const [isInvitePreviewLoading, setIsInvitePreviewLoading] = useState(false)
+  // The invite whose preview has been answered, loaded or not.
+  const [previewedToken, setPreviewedToken] = useState("")
   const [showInvitePassword, setShowInvitePassword] = useState(false)
   const [googleButtonWidth, setGoogleButtonWidth] = useState(320)
   const googleClientIdConfigured = !!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
   const inviteToken = searchParams.get("invite_token")?.trim() || ""
   const isInviteFlow = inviteToken.length > 0
+  const isInvitePreviewLoading = isInviteFlow && previewedToken !== inviteToken
   const invitedEmail = invitePreview?.email ?? ""
   const googleButtonTheme = resolvedTheme === "dark" ? "filled_black" : "outline"
   const google = useGoogleSessionChallenge(googleClientIdConfigured && (!isInviteFlow || invitePreview !== null))
@@ -164,23 +164,17 @@ function SignInPageContent() {
   }, [])
 
   useEffect(() => {
-    if (!isInviteFlow) {
-      setInvitePreview(null)
-      setIsInvitePreviewLoading(false)
-      return
-    }
+    if (!isInviteFlow) return
 
     let isActive = true
-    setIsInvitePreviewLoading(true)
-    setInviteError(null)
-    setError(null)
-
     void apiClient.getInvitePreview(inviteToken)
       .then((preview) => {
         if (!isActive) {
           return
         }
 
+        setInviteError(null)
+        setError(null)
         setInvitePreview(preview)
         setDisplayName((previous) => (previous.trim() === "" ? preview.invitee_name : previous))
       })
@@ -201,7 +195,7 @@ function SignInPageContent() {
       })
       .finally(() => {
         if (isActive) {
-          setIsInvitePreviewLoading(false)
+          setPreviewedToken(inviteToken)
         }
       })
 
@@ -215,13 +209,11 @@ function SignInPageContent() {
     [error, inviteError]
   )
 
-  const completeAuth = async (result: Awaited<ReturnType<typeof apiClient.signInWithPassword>>) => {
-    setAuthenticatedUser(result.user)
-    // Signed in now. The rest (setup status, sign-in methods) only fills in details,
-    // so a failure here must not report the sign-in as failed.
-    await refreshProfile().catch(() => {})
+  // Signed in. A full page load, not in-app navigation: it clears Google's script from memory before the Vault
+  // opens, and loads the account afresh. The form stays busy until this page is gone.
+  const completeAuth = () => {
     // A new account from an invite goes straight on to setting up its Vault.
-    router.push(isInviteFlow ? "/onboarding" : safeReturnTo(searchParams.get("returnTo")) ?? "/")
+    window.location.replace(isInviteFlow ? "/onboarding" : safeReturnTo(searchParams.get("returnTo")) ?? "/")
   }
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
@@ -230,20 +222,19 @@ function SignInPageContent() {
     setError(null)
 
     try {
-      const result = await apiClient.signInWithPassword({
+      await apiClient.signInWithPassword({
         email,
         password,
         client_type: "web",
       })
-      await completeAuth(result)
+      completeAuth()
     } catch (err) {
+      setIsLoading(false)
       if (err instanceof ApiError) {
         setError(err.error.message || "Unable to sign in")
       } else {
         setError("Unable to sign in")
       }
-    } finally {
-      setIsLoading(false)
     }
   }
 
@@ -254,14 +245,15 @@ function SignInPageContent() {
     setInviteError(null)
 
     try {
-      const result = await apiClient.acceptInvitePassword({
+      await apiClient.acceptInvitePassword({
         invite_token: inviteToken,
         display_name: displayName.trim(),
         password: invitePassword,
         client_type: "web",
       })
-      await completeAuth(result)
+      completeAuth()
     } catch (err) {
+      setIsLoading(false)
       if (err instanceof ApiError) {
         setInviteError(getInviteErrorState(err))
         setError(err.error.message || "Unable to finish account setup")
@@ -269,8 +261,6 @@ function SignInPageContent() {
         setInviteError("generic")
         setError("Unable to finish account setup")
       }
-    } finally {
-      setIsLoading(false)
     }
   }
 
@@ -297,22 +287,23 @@ function SignInPageContent() {
     setInviteError(null)
 
     try {
-      const result = isInviteFlow
-        ? await apiClient.acceptInviteGoogle({
+      await (isInviteFlow
+        ? apiClient.acceptInviteGoogle({
             invite_token: inviteToken,
             google_id_token: googleIdToken,
             challenge_id: google.challenge?.challenge_id,
             display_name: displayName.trim(),
             client_type: "web",
           })
-        : await apiClient.signInWithGoogle({
+        : apiClient.signInWithGoogle({
             google_id_token: googleIdToken,
             challenge_id: google.challenge?.challenge_id,
             client_type: "web",
-          })
+          }))
 
-      await completeAuth(result)
+      completeAuth()
     } catch (err) {
+      setIsLoading(false)
       if (err instanceof ApiError) {
         if (err.error.code === "GOOGLE_REAUTH_REQUIRED") {
           google.refresh()
@@ -329,8 +320,6 @@ function SignInPageContent() {
         }
         setError("Unable to continue with Google")
       }
-    } finally {
-      setIsLoading(false)
     }
   }
 
@@ -656,7 +645,7 @@ function SignInLoadingFallback({
 export default function SignInPage() {
   return (
     <Suspense fallback={<SignInLoadingFallback />}>
-      <SignInPageContent />
+      <GoogleOauthProvider><SignInPageContent /></GoogleOauthProvider>
     </Suspense>
   )
 }

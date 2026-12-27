@@ -6,7 +6,7 @@ import { ApiError, apiClient, GLOBAL_AUTH_ERROR_EVENT } from "@/lib/api/client"
 import { clearTransactionViewStates } from "@/lib/transaction-view-state"
 import { clearStoredUnlockGrace } from "@/lib/privacy/unlock-grace"
 import { applyAccent, clearAccent, DEFAULT_ACCENT, isAccent } from "@/lib/theme/accents"
-import type { AuthMethod, AuthUser, Profile, SetupStatus } from "@/lib/api/types"
+import type { AuthMethod, Profile, SetupStatus } from "@/lib/api/types"
 
 interface AuthContextValue {
   profile: Profile | null
@@ -21,7 +21,6 @@ interface AuthContextValue {
   refreshSetupStatus: () => Promise<void>
   setProfile: (profile: Profile | null) => void
   setSetupStatus: (setupStatus: SetupStatus | null) => void
-  setAuthenticatedUser: (user: AuthUser) => void
   signOut: () => Promise<void>
 }
 
@@ -35,21 +34,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
-
-  const setAuthenticatedUser = useCallback((user: AuthUser) => {
-    setLoadFailed(false)
-    setProfile((current) => ({
-      id: user.id,
-      email: user.email,
-      display_name: user.display_name,
-      avatar_url: user.avatar_url,
-      role: user.role,
-      onboarding_complete: user.onboarding_complete,
-      user_preferences: user.user_preferences,
-      email_verified: current?.email_verified ?? true,
-      created_at: current?.created_at ?? "",
-    }))
-  }, [])
 
   const refreshProfile = useCallback(async () => {
     try {
@@ -184,9 +168,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshSetupStatus,
     setProfile,
     setSetupStatus,
-    setAuthenticatedUser,
     signOut,
-  }), [profile, authMethods, setupStatus, isLoading, loadFailed, retryLoad, refreshProfile, refreshSetupStatus, setAuthenticatedUser, signOut])
+  }), [profile, authMethods, setupStatus, isLoading, loadFailed, retryLoad, refreshProfile, refreshSetupStatus, signOut])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

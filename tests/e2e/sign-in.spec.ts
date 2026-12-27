@@ -38,11 +38,10 @@ async function signIn(page: Page, returnTo?: string) {
   await page.locator("#password").press("Enter")
 }
 
-test("after signing in, the account's sign-in methods are known without a reload", async ({ page }) => {
+test("after signing in, the account's sign-in methods are known", async ({ page }) => {
   test.setTimeout(60000)
   await mockBackend(page)
   await page.setViewportSize({ width: 375, height: 667 })
-  // Client-side navigation only, straight to Settings after signing in: a reload would load the methods anyway.
   await signIn(page, "/settings")
   await expect(page).toHaveURL(/\/settings$/, { timeout: 20000 })
   await page.getByRole("button", { name: /Tester/ }).filter({ visible: true }).first().click()
@@ -62,9 +61,9 @@ test("a sign-in that worked is not reported as failed when a follow-up request d
     }).observe(document, { childList: true, subtree: true, characterData: true })
   })
   await signIn(page)
-  // A new account goes on to setting up its Vault.
-  await expect(page.getByRole("heading", { name: "Only you can see your budget" })).toBeVisible({ timeout: 20000 })
-  await expect(page).toHaveURL(/\/onboarding$/)
+  // The app loads afresh after signing in, and says the account couldn't be loaded, not that signing in failed.
+  await expect(page.getByTestId("auth-load-failed")).toContainText("You’re still signed in.", { timeout: 20000 })
+  await expect(page).not.toHaveURL(/sign-in/)
   expect(await page.evaluate(() => (window as unknown as { sawSignInError?: boolean }).sawSignInError ?? false)).toBe(false)
 })
 

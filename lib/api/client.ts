@@ -14,6 +14,8 @@ type ApiClient = ApiClientCore
   & ReturnType<typeof createDevicesApi>
   & ReturnType<typeof createPrivacyStatusApi>
 
+// These are copied onto `core` itself, so none may reuse one of its method names: it would replace that method,
+// and calling `core` from it would call itself.
 export const apiClient: ApiClient = Object.assign(
   core,
   createAuthApi(core),

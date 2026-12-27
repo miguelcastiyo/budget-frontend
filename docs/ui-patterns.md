@@ -251,4 +251,5 @@ This keeps endpoint ownership clear and reduces churn when one feature area chan
 
 - Do not add financial or user data to persistent browser storage without an explicit privacy/security design.
 - Do not log authentication material, complete API payloads, transaction descriptions/notes, income, Fund names/balances, or Savings Plan data.
+- Google's sign-in script is the only third-party script. It loads only where a Google button shows ([auth.md](auth.md#where-googles-script-loads)); never add one to the layout.
 - Third-party telemetry on authenticated routes must be understood and intentionally approved before it is treated as privacy-safe.

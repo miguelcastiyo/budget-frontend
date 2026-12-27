@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { CredentialResponse, GoogleLogin } from "@react-oauth/google"
+import { GoogleOauthProvider } from "@/components/auth/google-oauth-provider"
 import { Check, Mail } from "lucide-react"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
 import { Button } from "@/components/ui/button"
@@ -386,15 +387,17 @@ export function ProfileEditDialog({ open, onOpenChange }: ProfileEditDialogProps
                 </div>
                 <div className="flex justify-center overflow-hidden rounded-xl">
                   {hasGoogleClientId ? (
-                    <GoogleLogin
-                      onSuccess={(credentialResponse) => void handleConvertToGoogle(credentialResponse)}
-                      onError={() => setError("Google sign-in was canceled or failed.")}
-                      theme="outline"
-                      size="large"
-                      text="continue_with"
-                      shape="pill"
-                      width={`${googleButtonWidth}`}
-                    />
+                    <GoogleOauthProvider>
+                      <GoogleLogin
+                        onSuccess={(credentialResponse) => void handleConvertToGoogle(credentialResponse)}
+                        onError={() => setError("Google sign-in was canceled or failed.")}
+                        theme="outline"
+                        size="large"
+                        text="continue_with"
+                        shape="pill"
+                        width={`${googleButtonWidth}`}
+                      />
+                    </GoogleOauthProvider>
                   ) : (
                     <Button
                       type="button"

@@ -26,7 +26,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
 
     if (pathname === "/sign-in" && isAuthenticated) {
-      router.replace(safeReturnTo(new URLSearchParams(window.location.search).get("returnTo")) ?? "/")
+      // A full page load: the sign-in page has loaded Google's script, which would otherwise stay in memory.
+      window.location.replace(safeReturnTo(new URLSearchParams(window.location.search).get("returnTo")) ?? "/")
     }
   }, [isAuthenticated, isLoading, loadFailed, pathname, publicPath, router])
 

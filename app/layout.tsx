@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next'
 import { AuthGate } from '@/components/auth/auth-gate'
 import { AuthProvider } from '@/components/auth/auth-provider'
 import { GlobalErrorProvider } from '@/components/common/global-error-provider'
-import { GoogleOauthProvider } from '@/components/auth/google-oauth-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 import { FinancialAuthorityProvider } from '@/components/privacy/financial-authority-provider'
 import { EncryptedVaultBoundary } from '@/components/privacy/encrypted-vault-boundary'
@@ -65,13 +64,11 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <ClientUpdateNotice />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <GoogleOauthProvider>
-            <AuthProvider>
-              <GlobalErrorProvider>
-                <HideAmountsProvider><AuthGate><FinancialAuthorityProvider><EncryptedVaultBoundary><SnackbarProvider><TransactionSheetProvider>{children}</TransactionSheetProvider></SnackbarProvider></EncryptedVaultBoundary></FinancialAuthorityProvider></AuthGate></HideAmountsProvider>
-              </GlobalErrorProvider>
-            </AuthProvider>
-          </GoogleOauthProvider>
+          <AuthProvider>
+            <GlobalErrorProvider>
+              <HideAmountsProvider><AuthGate><FinancialAuthorityProvider><EncryptedVaultBoundary><SnackbarProvider><TransactionSheetProvider>{children}</TransactionSheetProvider></SnackbarProvider></EncryptedVaultBoundary></FinancialAuthorityProvider></AuthGate></HideAmountsProvider>
+            </GlobalErrorProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

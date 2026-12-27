@@ -8,10 +8,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog"
+import { GoogleOauthProvider } from "./google-oauth-provider"
 import { useGoogleSessionChallenge } from "./use-google-session-challenge"
 import type { ReauthenticationRequest } from "@/lib/api/types"
 import { base64UrlToBytes } from "@/lib/privacy/encoding"
 import { serializeAssertionCredential } from "@/lib/privacy/quick-unlock"
+
+function passkeysSupported() {
+  return typeof window !== "undefined" && window.isSecureContext && Boolean(navigator.credentials?.get) && typeof PublicKeyCredential !== "undefined"
+}
 
 interface RecentAuthDialogProps {
   open: boolean
@@ -41,15 +46,22 @@ export function RecentAuthDialog({
   const [busy, setBusy] = useState(false)
   const googleClientIdConfigured = !!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
   const useGoogle = authMethods.some((method) => method.type === "google") && googleClientIdConfigured
-  const google = useGoogleSessionChallenge(open && useGoogle, true)
-  const [hasPasskey, setHasPasskey] = useState(false)
+  // null until the account's passkeys are known.
+  const [passkeyFound, setPasskeyFound] = useState<boolean | null>(null)
+  const hasPasskey = passkeyFound === true
+  // Google's script can read the page, and the Vault may be open behind this dialog. So it loads only once
+  // Google is chosen, or straight away when it's the account's only way to confirm.
+  const [googleChosen, setGoogleChosen] = useState(false)
+  const googleOnly = !hasPasswordMethod && (passkeyFound === false || !passkeysSupported())
+  const showGoogle = useGoogle && (googleChosen || googleOnly)
+  const google = useGoogleSessionChallenge(open && showGoogle, true)
 
   useEffect(() => {
-    if (!open || !window.isSecureContext || !navigator.credentials?.get || typeof PublicKeyCredential === "undefined") return
+    if (!open || !passkeysSupported()) return
     let active = true
     void apiClient.listAccountPasskeys().then(
-      (result) => { if (active) setHasPasskey(result.passkeys.length > 0) },
-      () => { if (active) setHasPasskey(false) },
+      (result) => { if (active) setPasskeyFound(result.passkeys.length > 0) },
+      () => { if (active) setPasskeyFound(false) },
     )
     return () => { active = false }
   }, [open])
@@ -59,6 +71,7 @@ export function RecentAuthDialog({
       setPassword("")
       setError(null)
       setBusy(false)
+      setGoogleChosen(false)
     }
   }, [open])
 
@@ -170,11 +183,12 @@ export function RecentAuthDialog({
         )}
         {hasPasskey && <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={confirmWithPasskey}>Use a passkey</Button>}
         {useGoogle ? (
+          !showGoogle ? <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => setGoogleChosen(true)}>Use Google</Button> :
           google.loading ? <p role="status">Preparing Google confirmation…</p> :
             google.error ? <Button type="button" variant="outline" onClick={google.refresh}>Retry Google confirmation</Button> : (
           <div className="space-y-3">
             <div className="flex justify-center">
-              <GoogleLogin
+              <GoogleOauthProvider><GoogleLogin
                 key={google.challenge?.challenge_id ?? "google-confirmation"}
                 nonce={google.challenge?.nonce}
                 auto_select={false}
@@ -190,7 +204,7 @@ export function RecentAuthDialog({
                   // Keeps Google's iframe transparent under the dark theme (see app/sign-in/page.tsx).
                   className: "[color-scheme:light]",
                 }}
-              />
+              /></GoogleOauthProvider>
             </div>
             <p className="text-center text-xs text-muted-foreground">Use the same Google account as this Budget account.</p>
           </div>

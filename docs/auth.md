@@ -32,13 +32,23 @@ Each Google sign-in is tied to a one-time challenge from the backend (`useGoogle
 - If the options route answers 404 (a backend that predates it), sign-in goes ahead without a challenge. Any other failure says "Couldn't prepare Google confirmation. Try again."
 - Google closing without a token says "Google sign-in was canceled or failed."
 
+### Where Google's script loads
+
+The button comes from a Google script (`accounts.google.com/gsi/client`) that can read everything on the page. `GoogleOauthProvider` loads it, so it wraps Google buttons only, never the whole app:
+
+- **The sign-in page.** Leaving it is always a full page load (`window.location.replace`), however the person signed in, and also when someone already signed in opens it (`AuthGate`). In-app navigation would keep the script in memory while the Vault is open.
+- **"Confirm your sign-in"**, once **Use Google** is chosen, or at once when Google is the account's only way to confirm.
+- **Edit profile**, once **Continue with Google** is chosen under Connect Google sign-in.
+
+The last two can happen with the Vault open, and the script then stays in memory until the next full page load.
+
 ### After signing in
 
 Password sign-in (`POST /auth/sessions/password`), Google and invite acceptance all end the same way (`completeAuth`):
 
-1. The account from the answer is signed in at once (`setAuthenticatedUser`), and the CSRF token from the answer is kept.
-2. The rest of the account (profile, setup status, sign-in methods) loads through `refreshProfile`. If that fails, the sign-in still counts; the page never reports a sign-in that worked as failed.
-3. The page goes to `returnTo` (or Overview), or to `/onboarding` for a new account from an invite.
+1. The CSRF token from the answer is kept.
+2. The browser loads `returnTo` (or Overview), or `/onboarding` for a new account from an invite, as a new page.
+3. That page loads the account like any other. If that fails, it says Budget can't be reached and offers **Try again**; a sign-in that worked is never reported as failed.
 
 Sign-in, Google, invite acceptance and both password-reset calls send `X-Budget-Device-ID`: a random id kept in `localStorage` (`budget.device_id`, `lib/auth/device-id.ts`) that tells the backend which browser the session belongs to.
 
@@ -48,6 +58,7 @@ The session cookie is the backend's and is `HttpOnly`. What the client keeps (`l
 
 - **A CSRF token**, from the sign-in answer or from `GET /auth/sessions/current`. It is kept in `localStorage` (`budget.csrf_token`) and shared between tabs through the `storage` event. Every `POST`, `PUT`, `PATCH` and `DELETE` sends it as `X-CSRF-Token`.
 - **One retry for a stale token.** A write refused with a 403 that mentions CSRF fetches a new token and tries once more; if that also fails, the original error stands.
+- **A lost token** (cleared storage) is fetched again when the account loads.
 - **Every request** goes through the Next proxy (`proxy.ts`) with `credentials: "include"`.
 
 `tests/e2e/session-hardening.spec.ts` checks the CSRF token and the recent-sign-in proof against the real backend (skipped unless its `*_E2E` variable is set).
@@ -70,7 +81,7 @@ Some steps ask for a fresh sign-in first. When the backend answers `RECENT_AUTH_
 The dialog offers the account's own methods (`authMethods` from `useAuth()`):
 
 - **Password**, when the account has one.
-- **Google**, when the account has one and Google is configured, with its own challenge (`POST /auth/sessions/reauth/google/options`).
+- **Google**, when the account has one and Google is configured: a **Use Google** button that brings up Google's own (shown at once when it is the only method), with its own challenge (`POST /auth/sessions/reauth/google/options`).
 - **Passkey**, when the account has a passkey and the browser supports passkeys.
 
 Each sends its proof to `POST /auth/sessions/reauth`. A refused proof shows the backend's message in the dialog. Pages that can also go another way pass `onFallback` ("Sign out and sign in again" by default).
@@ -96,4 +107,4 @@ Resetting the password ends the account's sessions on the server, and with them 
 - `components/auth/`: `AuthProvider` (`useAuth`), `AuthGate`, `RecentAuthDialog`, `useGoogleSessionChallenge`, `GoogleOauthProvider`.
 - `lib/auth-routes.ts`: public pages, `returnTo` and `safeReturnTo`.
 - `lib/api/auth.ts` (the auth calls) and `lib/api/core.ts` (CSRF, 401 handling).
-- `tests/e2e/sign-in.spec.ts` (in `test:e2e:ui`): sign-in methods known without a reload, a sign-in that worked never reported as failed, and both password-reset pages. `tests/e2e/invite.spec.ts`: the invite screen. `npm run test:quick-unlock-recent-auth`: confirming a sign-in before Quick Unlock changes.
+- `tests/e2e/sign-in.spec.ts` (in `test:e2e:ui`): sign-in methods known after signing in, a sign-in that worked never reported as failed, and both password-reset pages. `tests/e2e/invite.spec.ts`: the invite screen. `tests/e2e/google-script.spec.ts` (in `test:e2e:vault`): where Google's script loads, and that it is gone after signing in. `npm run test:quick-unlock-recent-auth`: confirming a sign-in before Quick Unlock changes. `npm run test:api-client`: fetching a lost or stale CSRF token.
