@@ -36,6 +36,7 @@ const checks = [
   ["Quick Unlock errors", "test:quick-unlock-errors"],
   ["Unlock grace", "test:unlock-grace"],
   ["Recovery key", "test:recovery-key"],
+  ["Vault passphrase", "test:vault-passphrase"],
   ["Vault key confirmation", "test:vault-key-confirm"],
   ["Onboarding flow", "test:onboarding-flow"],
   ["Backend proxy", "test:backend-proxy"],

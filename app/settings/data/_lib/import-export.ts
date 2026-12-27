@@ -1,3 +1,4 @@
+import Papa from "papaparse"
 import type { Category, CsvImportField, CsvImportMapping, CsvImportTagStrategyEntry, DataRunItem, Tag } from "@/lib/domain/financial/app-types"
 import type { CsvImportPlan, CsvRow } from "@/lib/domain/financial/csv"
 import { normalizeCsvDate } from "@/lib/domain/financial/csv"
@@ -40,21 +41,34 @@ export const CATEGORY_OPTIONS: Array<{ value: Category; label: string }> = [
 
 export interface ParsedCsv { headers: string[]; rows: Record<string, string>[] }
 
-/** RFC 4180-ish: quoted cells may hold commas, quotes ("") and line breaks. Blank lines and unnamed columns are dropped. */
+/** A file whose quotation marks don't add up. Its message is written for the person importing. */
+export class CsvFormatError extends Error {}
+
+/**
+ * Reads a comma-separated file. Quoted cells may hold commas, quotes ("") and line breaks; a quotation mark inside
+ * an unquoted cell (12" PIZZA) is text. Blank lines and unnamed columns are dropped, and a repeated column name gets
+ * a number, so both columns can be chosen. Misplaced or unclosed quotes throw `CsvFormatError`: reading on could
+ * merge rows. The separator isn't guessed: files that use ";" often write 12,50 for 12.50, which amounts read as 1250.
+ */
 export function parseCsvText(text: string): ParsedCsv {
-  const rows: string[][] = []
-  let row: string[] = [], cell = "", quoted = false
-  for (let index = 0; index < text.length; index += 1) {
-    const character = text[index]
-    if (character === '"') {
-      if (quoted && text[index + 1] === '"') { cell += '"'; index += 1 } else quoted = !quoted
-    } else if (character === "," && !quoted) { row.push(cell); cell = "" } else if ((character === "\n" || character === "\r") && !quoted) { if (character === "\r" && text[index + 1] === "\n") index += 1; row.push(cell); if (row.some((value) => value.trim())) rows.push(row); row = []; cell = "" } else cell += character
+  // One kind of line break, so a file that mixes them still splits into rows.
+  const source = text.replace(/\r\n?/g, "\n")
+  const { data, errors } = Papa.parse<string[]>(source, { delimiter: ",", newline: "\n", skipEmptyLines: "greedy" })
+  const quoteError = errors.find((error) => error.type === "Quotes")
+  if (quoteError) {
+    const line = source.slice(0, quoteError.index ?? 0).split("\n").length
+    throw new CsvFormatError(`Line ${line} has a quotation mark that’s missing or out of place. Fix it in the file, then choose it again.`)
   }
-  if (cell || row.length) { row.push(cell); rows.push(row) }
-  const namedColumns = (rows.shift() ?? [])
-    .map((value, index) => ({ header: value.replace(/^﻿/, "").trim(), index }))
-    .filter(({ header }) => header.length > 0)
-  const headers = namedColumns.map(({ header }) => header)
+  const [headerRow = [], ...rows] = data
+  const headers: string[] = []
+  const namedColumns = headerRow.flatMap((value, index) => {
+    const name = value.trim()
+    if (!name) return []
+    let header = name
+    for (let copy = 2; headers.includes(header); copy += 1) header = `${name} (${copy})`
+    headers.push(header)
+    return [{ header, index }]
+  })
   return { headers, rows: rows.map((values) => Object.fromEntries(namedColumns.map(({ header, index }) => [header, unescapeCsvCell(values[index] ?? "")]))) }
 }
 

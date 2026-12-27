@@ -85,5 +85,12 @@ test("a file that isn't a CSV, or has no rows, is turned away on the page", asyn
   await expect(page.getByTestId("data-file-error")).toContainText("That isn’t a CSV file.")
   await page.getByLabel("CSV file").setInputFiles({ name: "empty.csv", mimeType: "text/csv", buffer: Buffer.from("date,expense,amount\n") })
   await expect(page.getByTestId("data-file-error")).toHaveText("This file has column names but no rows.")
+  // Misplaced quotes are refused with the line to fix; the same file, fixed, then opens.
+  await page.getByLabel("CSV file").setInputFiles({ name: "quotes.csv", mimeType: "text/csv", buffer: Buffer.from('date,expense,amount\n2026-01-01,"Shell,40\n2026-01-02,Rent,10\n') })
+  await expect(page.getByTestId("data-file-error")).toHaveText("Line 2 has a quotation mark that’s missing or out of place. Fix it in the file, then choose it again.")
+  await expect(page.getByLabel("CSV file")).toHaveValue("")
   await expect(page.getByRole("dialog", { name: "Import", exact: true })).toHaveCount(0)
+  const dialog = await chooseCsv(page, "quotes.csv", 'date,expense,amount\n2026-01-01,12" PIZZA,40\n2026-01-02,Rent,10\n')
+  await expect(dialog).toContainText("quotes.csv · 2 rows")
+  await expect(dialog.getByTestId("import-first-row")).toContainText('12" PIZZA')
 })

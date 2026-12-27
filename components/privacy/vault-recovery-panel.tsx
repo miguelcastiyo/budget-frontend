@@ -33,12 +33,16 @@ const FORM_ID = "vault-flow-form"
 const FOOTER_BUTTON = "h-12 w-full rounded-full text-base font-semibold"
 const LINK = "block text-sm text-muted-foreground underline underline-offset-4"
 
+/** The stored passphrase settings are outside what this version accepts: retyping the passphrase can't help. */
+const VAULT_KDF_UNSUPPORTED = "This version of Budget can't read the passphrase settings of your Vault. Update and reload the app, or use your recovery key."
+
 function friendlyUnlockError(error: unknown) {
   const code = error instanceof Error ? error.message.split(":")[0] : ""
   if (code === "ENCRYPTED_RECORD_DECRYPT_FAILED") return "We couldn't restore one encrypted record. Your Vault remains locked."
   if (code === "ENCRYPTED_RECORD_REHYDRATION_FAILED") return "We couldn't restore your encrypted records. Your Vault remains locked."
   if (error instanceof Error && (error.message.includes("unsupported_family:") || code === "ENCRYPTED_RECORD_SCHEMA_UNSUPPORTED")) return "This version of Budget cannot read an encrypted record. Update and reload the app; if installed, close and reopen it or open Budget in Safari. Your Vault remains locked."
   if (code === "ENCRYPTED_RECORD_PAYLOAD_INVALID") return "An encrypted record is invalid. Your Vault remains locked."
+  if (code === "VAULT_KDF_UNSUPPORTED") return VAULT_KDF_UNSUPPORTED
   return "We couldn't unlock your Vault. Check your passphrase and try again."
 }
 
@@ -107,6 +111,7 @@ export function VaultFlowDialog({ flow, onOpenChange, onComplete, onFlowChange }
     if (error instanceof Error && error.message === "VAULT_PASSPHRASE_TOO_WEAK") return "Choose a longer, unique Vault passphrase that is not a common word or pattern."
     if (current === "unlock") return friendlyUnlockError(error)
     if (isPassphraseMismatch(error)) return PASSPHRASE_MISMATCH
+    if (error instanceof Error && error.message === "VAULT_KDF_UNSUPPORTED") return VAULT_KDF_UNSUPPORTED
     if (error instanceof Error && error.message === "VAULT_RECOVERY_FAILED") return "That recovery key didn't open your Vault. Check it, or use your newest kit."
     if (isQuickUnlockCancellation(error)) return `${quickName.title} didn't finish. Try again.`
     if (current === "new-kit") return "We couldn't save the new kit. Your current kit still works."

@@ -274,10 +274,11 @@ another through the encrypted sync cursor and change log.
 Signing in or resetting the normal account credential does not unlock the
 Vault. Authentication recovery and Vault recovery are separate; Vault recovery
 uses the user's recovery key and requires a new passphrase. A passphrase
-wrapper uses PBKDF2-HMAC-SHA-256 with 600,000 iterations, but a database copy
-can still be used for offline guesses. New passphrases reject obvious common
-words and repeated patterns, while protection still depends partly on
-passphrase entropy.
+wrapper uses PBKDF2-HMAC-SHA-256. New wrappers use 600,000 iterations; unlock
+uses the count stored with the wrapper and refuses one outside 600,000 to
+5,000,000, the range the backend accepts. A database copy can still be used
+for offline guesses. New passphrases reject obvious common words and repeated
+patterns, while protection still depends partly on passphrase entropy.
 
 Passphrase and recovery key rotation replaces only the selected wrapper around
 the same Vault key. The old credential stops working against the live account,

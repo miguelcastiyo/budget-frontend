@@ -9,7 +9,7 @@ Code: `app/settings/data/page.tsx` (state, import, undo, export, recovery), `_co
 
 ## The page
 
-- **Import a file**: a card with "Choose a CSV file". Choosing a file reads it and opens the import at Columns. A file that isn't a CSV, has no column names or has no rows is turned away with a line on the page. `?start_import=1` (from Overview) focuses this button; a browser only opens a file picker on a tap.
+- **Import a file**: a card with "Choose a CSV file". Choosing a file reads it and opens the import at Columns. A file that isn't a CSV, has no column names, has no rows or has a misplaced quotation mark (the line says where) is turned away with a line on the page. Papa Parse reads the file (`parseCsvText`): columns are separated by commas only, a repeated column name gets a number ("Amount (2)"), and a quotation mark inside an unquoted cell is text. `?start_import=1` (from Overview) focuses this button; a browser only opens a file picker on a tap.
 - **Export**: a row that opens the Export sheet.
 - **Copy for AI**: a row that opens the Copy for AI sheet. Like Export, it is disabled while the Vault is locked.
 - **Past imports** (and past exports, if the history holds any): the newest 20, or "No imports yet" with one line, the same empty card as Tags, Cards and Contexts. Each import reads like "Dec 3 · 412 added · 3 duplicates skipped" (with "· N left out" for blank amounts and rows that couldn't come in). An import that can be undone has **Undo**; one that was undone reads "undone Dec 5 · 412 removed"; one from before Undo existed says so.
@@ -93,6 +93,6 @@ The snapshot never holds record IDs, user IDs or icon keys. Hide amounts doesn't
 
 ## Tests
 
-- `npm run test:import-flow`: reading, column matching, questions, the check's words, past-import rows, Undo states, export ranges, and duplicates matching tags and cards by name.
+- `npm run test:import-flow`: reading (quotes, line breaks, repeated columns, refused files), column matching, questions, the check's words, past-import rows, Undo states, export ranges, and duplicates matching tags and cards by name.
 - `npm run test:assistant-snapshot`: the snapshot's figures match the derived functions, no IDs and (by default) no notes, a context snapshot holds only that context, its transactions import back as duplicates, the code fence, and the sheet's date rules.
 - `npm run test:e2e:data`: `import-export.spec.ts` (a bank file through every step, export ranges, Undo), `csv-category-mapping.spec.ts` (sorting labels, a group column as-is, a bad row, round trip), `data-recovery.spec.ts` (lost responses, reloads and rejections for import and undo), `assistant-snapshot.spec.ts` (Copy for AI: copy, the switches, a fresh start on each opening, a context downloaded as a file).

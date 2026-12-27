@@ -34,6 +34,7 @@ import {
   importRunIdFromDataRun,
   isGroupColumn,
   missingRequired,
+  CsvFormatError,
   parseCsvText,
   pluralize,
   previousImportStep,
@@ -271,7 +272,9 @@ export default function DataSettingsPage() {
       setStep("columns")
       setFlowOpen(true)
     } catch (error) {
-      setFileError(error instanceof ApiError ? error.error.message : "We couldn’t read that file.")
+      setFileError(error instanceof ApiError ? error.error.message : error instanceof CsvFormatError ? error.message : "We couldn’t read that file.")
+      // Cleared so choosing the same file again, once fixed, is noticed.
+      if (fileInputRef.current) fileInputRef.current.value = ""
     } finally {
       setIsReading(false)
     }

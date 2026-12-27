@@ -70,28 +70,22 @@ function requireUnlockPassphrase(passphrase: string) {
   if (passphrase.trim().length < 12) throw new Error("Passphrase must be at least 12 characters")
 }
 
-async function derivePassphraseKey(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
-  const crypto = cryptoApi()
-  const material = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(passphrase),
-    "PBKDF2",
-    false,
-    ["deriveKey"]
-  )
-  return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: VAULT_CRYPTO_PROFILE.passphraseKdfIterations, hash: "SHA-256" },
-    material,
-    wrapAlgorithm,
-    false,
-    ["wrapKey", "unwrapKey"]
-  )
-}
-
-async function derivePassphraseKeyWithIterations(passphrase: string, salt: Uint8Array, iterations: number): Promise<CryptoKey> {
+async function derivePassphraseKey(passphrase: string, salt: Uint8Array, iterations: number): Promise<CryptoKey> {
   const crypto = cryptoApi()
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"])
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations, hash: "SHA-256" }, material, wrapAlgorithm, false, ["wrapKey", "unwrapKey"])
+}
+
+/**
+ * The iteration count a Vault was wrapped with, from its stored metadata. The server supplies it, so it must be in
+ * the range the backend accepts: a low count is refused rather than used, and a huge one can't freeze the browser.
+ */
+function storedIterations(metadata: VaultInitializationPayload): number {
+  const { iterations } = metadata.passphrase_wrap
+  if (!Number.isSafeInteger(iterations) || iterations < VAULT_CRYPTO_PROFILE.passphraseKdfIterations || iterations > VAULT_CRYPTO_PROFILE.passphraseKdfMaxIterations) {
+    throw new Error("VAULT_KDF_UNSUPPORTED")
+  }
+  return iterations
 }
 
 async function unwrapVaultKey(wrapped: Uint8Array, wrappingKey: CryptoKey, extractable: boolean): Promise<CryptoKey> {
@@ -112,7 +106,7 @@ export async function createVault(passphrase: string): Promise<CreatedVault> {
   const salt = crypto.getRandomValues(new Uint8Array(VAULT_CRYPTO_PROFILE.saltBytes))
   const recoveryBytes = crypto.getRandomValues(new Uint8Array(VAULT_CRYPTO_PROFILE.recoverySecretBytes))
   const vaultKey = await crypto.subtle.generateKey(vaultKeyAlgorithm, true, ["encrypt", "decrypt"])
-  const passphraseKey = await derivePassphraseKey(passphrase, salt)
+  const passphraseKey = await derivePassphraseKey(passphrase, salt, VAULT_CRYPTO_PROFILE.passphraseKdfIterations)
   const recoveryKey = await crypto.subtle.importKey("raw", recoveryBytes, wrapAlgorithm, false, ["wrapKey", "unwrapKey"])
   const [passphraseWrapped, recoveryWrapped] = await Promise.all([
     crypto.subtle.wrapKey("raw", vaultKey, passphraseKey, "AES-KW"),
@@ -140,8 +134,9 @@ export async function createVault(passphrase: string): Promise<CreatedVault> {
 
 export async function unlockWithPassphraseKeys(passphrase: string, metadata: VaultInitializationPayload): Promise<VaultUnlockKeys> {
   requireUnlockPassphrase(passphrase)
+  const iterations = storedIterations(metadata)
   try {
-    const key = await derivePassphraseKey(passphrase, base64UrlToBytes(metadata.passphrase_wrap.salt))
+    const key = await derivePassphraseKey(passphrase, base64UrlToBytes(metadata.passphrase_wrap.salt), iterations)
     const wrapped = base64UrlToBytes(metadata.passphrase_wrap.wrapped_vault_key)
     const [runtimeKey, quickUnlockWrapKey] = await Promise.all([
       unwrapVaultKey(wrapped, key, false),
@@ -185,7 +180,7 @@ export async function unlockWithRecoverySecret(recoverySecret: string, metadata:
 export async function createPassphraseWrapper(runtimeKey: CryptoKey, passphrase: string): Promise<VaultInitializationPayload["passphrase_wrap"]> {
   requireNewPassphrase(passphrase)
   const salt = cryptoApi().getRandomValues(new Uint8Array(VAULT_CRYPTO_PROFILE.saltBytes))
-  const wrappingKey = await derivePassphraseKeyWithIterations(passphrase, salt, VAULT_CRYPTO_PROFILE.passphraseKdfIterations)
+  const wrappingKey = await derivePassphraseKey(passphrase, salt, VAULT_CRYPTO_PROFILE.passphraseKdfIterations)
   const wrapped = await cryptoApi().subtle.wrapKey("raw", runtimeKey, wrappingKey, "AES-KW")
   return { kdf: "PBKDF2", kdf_hash: "SHA-256", iterations: VAULT_CRYPTO_PROFILE.passphraseKdfIterations, salt: bytesToBase64Url(salt), wrap_algorithm: "AES-KW", wrapped_vault_key: bytesToBase64Url(new Uint8Array(wrapped)) }
 }

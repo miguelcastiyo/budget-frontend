@@ -14,6 +14,23 @@ assert.equal(parsed.rows[0].Memo, "two\nlines")
 // The export's formula guard comes off again: ' before a leading = + - or @, and nothing else.
 assert.deepEqual(flow.parseCsvText("expense,notes\n'=SUM(A1),'-note\n'quoted,it's\n").rows, [{ expense: "=SUM(A1)", notes: "-note" }, { expense: "'quoted", notes: "it's" }])
 
+// A quotation mark inside an unquoted cell is text, and the rows after it stay rows.
+assert.deepEqual(flow.parseCsvText('date,expense,amount\n1/1,12" PIZZA,5\n1/2,Shell,40\n').rows, [{ date: "1/1", expense: '12" PIZZA', amount: "5" }, { date: "1/2", expense: "Shell", amount: "40" }])
+assert.deepEqual(flow.parseCsvText('expense\n"12"" PIZZA"\n').rows, [{ expense: '12" PIZZA' }])
+// Line breaks: any kind, also mixed in one file.
+assert.deepEqual(flow.parseCsvText('a,b\r\n1,2\n3,4\r5,"6\r\n7"').rows, [{ a: "1", b: "2" }, { a: "3", b: "4" }, { a: "5", b: "6\n7" }])
+// Columns: unnamed ones are dropped, short rows are filled, a repeated name gets a number.
+assert.deepEqual(flow.parseCsvText("date,,amount\n1/1,x\n , , \n"), { headers: ["date", "amount"], rows: [{ date: "1/1", amount: "" }] })
+assert.deepEqual(flow.parseCsvText("Amount,Amount (2),Amount\n1,2,3\n"), { headers: ["Amount", "Amount (2)", "Amount (3)"], rows: [{ Amount: "1", "Amount (2)": "2", "Amount (3)": "3" }] })
+assert.deepEqual(flow.parseCsvText(""), { headers: [], rows: [] })
+assert.deepEqual(flow.parseCsvText("expense\n"), { headers: ["expense"], rows: [] })
+// The separator is never guessed: "12,50" in a ";" file would otherwise come in as 1250.
+assert.deepEqual(flow.parseCsvText("date;amount\n1/1;12,50\n").headers, ["date;amount"])
+// Quotes that don't add up are refused, naming the line in the file (blank lines and line breaks in cells count).
+const refusesLine = (text, line) => assert.throws(() => flow.parseCsvText(text), (error) => error instanceof flow.CsvFormatError && error.message.startsWith(`Line ${line} has a quotation mark`))
+refusesLine('date,expense\n1/1,"Shell\n1/2,Rent\n', 2)
+refusesLine('date,expense\r\n\r\n1/1,"two\r\nlines"\r\n1/2,"Shell" gas\r\n1/3,"Rent"\r\n', 5)
+
 // Matching: bank names, and a Category column read by what it holds.
 const bank = flow.suggestMapping(parsed)
 assert.deepEqual(bank.mapping, { date: "Posting Date", expense: "Description", amount: "Amount", notes: "Memo", tag: "Category" }, "labels in Category become tags")
