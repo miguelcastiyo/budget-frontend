@@ -1,8 +1,7 @@
 import Papa from "papaparse"
 import type { Category, CsvImportField, CsvImportMapping, CsvImportTagStrategyEntry, DataRunItem, Tag } from "@/lib/domain/financial/app-types"
 import type { CsvImportPlan, CsvRow } from "@/lib/domain/financial/csv"
-import { normalizeCsvDate } from "@/lib/domain/financial/csv"
-import { parseMoneyCents } from "@/lib/domain/financial/money"
+import { normalizeCsvDate, parseCsvMoneyCents } from "@/lib/domain/financial/csv"
 
 // Import & export, the pure part: reading the file, matching columns, the questions a file raises,
 // the wording of the check and of past imports, and export ranges. The page and the sheets render these.
@@ -48,7 +47,7 @@ export class CsvFormatError extends Error {}
  * Reads a comma-separated file. Quoted cells may hold commas, quotes ("") and line breaks; a quotation mark inside
  * an unquoted cell (12" PIZZA) is text. Blank lines and unnamed columns are dropped, and a repeated column name gets
  * a number, so both columns can be chosen. Misplaced or unclosed quotes throw `CsvFormatError`: reading on could
- * merge rows. The separator isn't guessed: files that use ";" often write 12,50 for 12.50, which amounts read as 1250.
+ * merge rows. The separator isn't guessed: files that use ";" often write 12,50 for 12.50, which amounts don't accept.
  */
 export function parseCsvText(text: string): ParsedCsv {
   // One kind of line break, so a file that mixes them still splits into rows.
@@ -254,15 +253,18 @@ export function csvRows(parsed: ParsedCsv, choices: ImportChoices): CsvRow[] {
 const usd = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100)
 const shortDate = (iso: string, withYear = false) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}) })
 
+/** Why an amount can't be read, after "the amount". */
+const unreadableAmount = (amount: string) => /^\D*\d[\d.]*,\d{1,2}$/.test(amount.trim()) ? `“${amount}” needs a period for cents, like 12.50` : `“${amount}” isn’t a number`
+
 /** The first row as it will look in Activity, or what keeps it from coming in. */
 export function firstRowPreview(row: CsvRow | undefined, year: number): { expense: string; meta: string; amount: string | null; problem: string | null } | null {
   if (!row) return null
   let date: string | null = null
   try { date = normalizeCsvDate(row.date, year) } catch { date = null }
   let cents: number | null = null
-  try { cents = parseMoneyCents(row.amount.trim().replace(/^\$\s*/, "")) } catch { cents = null }
+  try { cents = parseCsvMoneyCents(row.amount) } catch { cents = null }
   const meta = [date ? shortDate(date) : null, row.tag?.trim() || null, row.card?.trim() || null].filter(Boolean).join(" · ")
-  const problem = !date ? `The date “${row.date}” can’t be read.` : cents === null ? `The amount “${row.amount}” isn’t a number.` : cents <= 0 ? "Amounts need to be more than $0." : null
+  const problem = !date ? `The date “${row.date}” can’t be read.` : cents === null ? `The amount ${unreadableAmount(row.amount)}.` : cents <= 0 ? "Amounts need to be more than $0." : null
   return { expense: row.expense.trim() || "No description", meta, amount: cents !== null && cents > 0 ? usd(cents) : null, problem }
 }
 
@@ -312,7 +314,7 @@ export function checkLine(summary: CheckSummary): string {
 /** One row that can't come in, in plain words: "Row 88, “Venmo Kato”: the amount “TBD” isn’t a number." */
 export function problemLine(error: { row: number; field: string; message: string }, row: CsvRow | undefined): string {
   const name = row?.expense.trim() ? `, “${row.expense.trim()}”` : ""
-  const reason = error.field === "amount" && /decimal/.test(error.message) ? `the amount “${row?.amount ?? ""}” isn’t a number`
+  const reason = error.field === "amount" && /decimal/.test(error.message) ? `the amount ${unreadableAmount(row?.amount ?? "")}`
     : error.field === "amount" && /greater than 0/.test(error.message) ? "the amount needs to be more than $0"
     : error.field === "expense" ? "the description is required"
     : error.field === "date" ? `the date “${row?.date ?? ""}” can’t be read`

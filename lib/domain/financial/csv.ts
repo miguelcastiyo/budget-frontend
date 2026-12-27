@@ -77,7 +77,7 @@ export function planCsvImport(rows: CsvRow[], existing: TransactionRecord[], opt
     }
     let date: string; let amountCents: number; let category: "needs" | "wants" | "savings"
     try { date = normalizeCsvDate(row.date, options.year) } catch { errors.push({ row: row.row, field: "date", message: "must be a valid date" }); continue }
-    try { amountCents = parseMoneyCents(row.amount.trim().replace(/^\$\s*/, "")) } catch { errors.push({ row: row.row, field: "amount", message: "must be a decimal number" }); continue }
+    try { amountCents = parseCsvMoneyCents(row.amount) } catch { errors.push({ row: row.row, field: "amount", message: "must be a decimal number" }); continue }
     try { category = mapCategory(row.externalCategory) } catch { errors.push({ row: row.row, field: "category", message: "Choose a valid Needs, Wants, or Savings category for this value" }); continue }
     if (amountCents <= 0) { errors.push({ row: row.row, field: "amount", message: "must be greater than 0" }); continue }
 
@@ -129,7 +129,16 @@ export function planCsvImport(rows: CsvRow[], existing: TransactionRecord[], opt
   }
 }
 
-const money = (value: string | undefined) => { const text = value?.trim().replace(/^\$\s*/, "") ?? ""; return text ? parseMoneyCents(text) : null }
+const money = (value: string | undefined) => value?.trim() ? parseCsvMoneyCents(value) : null
+
+/**
+ * An amount in a file. Commas only group thousands, so the last one needs three digits after it: "1,250" and
+ * "1,250.00" are read, but "12,50" throws, because dropping its comma would make it 1250.
+ */
+export function parseCsvMoneyCents(value: string): number {
+  if (/,(?!\d{3}(?:\.|$))[^,]*$/.test(value.trim())) throw new Error("VALIDATION_FAILED")
+  return parseMoneyCents(value.trim().replace(/^\$\s*/, ""))
+}
 
 /** A row as a transaction: a split when it has what you paid, with what already came back. Throws on a bad split. */
 function csvTransaction(row: CsvRow, fields: { id: string; userId: string; date: string; amountCents: number; category: "needs" | "wants" | "savings" }): TransactionRecord {

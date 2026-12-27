@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict")
 require("./ts-loader.cjs")
 const flow = require("../app/settings/data/_lib/import-export.ts")
-const { planCsvImport } = require("../lib/domain/financial/csv.ts")
+const { parseCsvMoneyCents, planCsvImport } = require("../lib/domain/financial/csv.ts")
 
 // Reading: quoted commas and line breaks stay in one cell; a byte-order mark and blank lines are dropped.
 const parsed = flow.parseCsvText('﻿Posting Date,Description,Amount,Category,Memo\n11/28,"Trader Joe\'s, #552",64.18,Groceries,"two\nlines"\n\n11/29,Shell,40.00,Gas,\n')
@@ -24,7 +24,7 @@ assert.deepEqual(flow.parseCsvText("date,,amount\n1/1,x\n , , \n"), { headers: [
 assert.deepEqual(flow.parseCsvText("Amount,Amount (2),Amount\n1,2,3\n"), { headers: ["Amount", "Amount (2)", "Amount (3)"], rows: [{ Amount: "1", "Amount (2)": "2", "Amount (3)": "3" }] })
 assert.deepEqual(flow.parseCsvText(""), { headers: [], rows: [] })
 assert.deepEqual(flow.parseCsvText("expense\n"), { headers: ["expense"], rows: [] })
-// The separator is never guessed: "12,50" in a ";" file would otherwise come in as 1250.
+// The separator is never guessed: files that use ";" often write 12,50 for 12.50.
 assert.deepEqual(flow.parseCsvText("date;amount\n1/1;12,50\n").headers, ["date;amount"])
 // Quotes that don't add up are refused, naming the line in the file (blank lines and line breaks in cells count).
 const refusesLine = (text, line) => assert.throws(() => flow.parseCsvText(text), (error) => error instanceof flow.CsvFormatError && error.message.startsWith(`Line ${line} has a quotation mark`))
@@ -82,6 +82,18 @@ assert.equal(preview.problem, null)
 const tbd = flow.firstRowPreview({ ...rows[0], amount: "TBD" }, 2026)
 assert.equal(tbd.amount, null)
 assert.equal(tbd.problem, "The amount “TBD” isn’t a number.")
+
+// Amounts: commas group thousands. "12,50" is refused, never read as 1250.
+for (const [text, cents] of [["12.50", 1250], ["1,250", 125000], [" $1,250.00 ", 125000], ["1,234,567.8", 123456780], ["-1,250.00", -125000]]) assert.equal(parseCsvMoneyCents(text), cents, text)
+for (const text of ["12,50", "$12,50", "12,5", "1,250,00", "1.250,00", "1,2500", "12,", "1,25.00"]) assert.throws(() => parseCsvMoneyCents(text), /VALIDATION_FAILED/, text)
+{
+  const comma = { row: 2, date: "2026-01-02", expense: "Cafe", amount: "12,50", externalCategory: "wants", tag: "Fun" }
+  const plan = planCsvImport([comma, { ...comma, row: 3, amount: "1,250.00" }, { ...comma, row: 4, amount: "10", splitTotal: "20,50" }], [], { year: 2026, userId: "u", batchId: "b" })
+  assert.deepEqual(plan.accepted.map((item) => item.amountCents), [125000])
+  assert.deepEqual(plan.errors.map((error) => [error.row, error.field]), [[2, "amount"], [4, "split_total"]])
+  assert.equal(flow.problemLine(plan.errors[0], comma), "Row 2, “Cafe”: the amount “12,50” needs a period for cents, like 12.50.")
+  assert.equal(flow.firstRowPreview(comma, 2026).problem, "The amount “12,50” needs a period for cents, like 12.50.")
+}
 
 // The check
 const plan = planCsvImport([...rows, { ...rows[1], row: 4, expense: "Venmo Kato", amount: "TBD" }, { ...rows[1], row: 5, amount: "" }], [], { year: 2026, userId: "u", batchId: "b", tagValueMap: tagMap, tags: [{ id: "t1", name: "groceries" }] })
