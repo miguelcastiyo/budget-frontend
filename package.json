@@ -41,6 +41,7 @@
     "test:vault-view": "node scripts/test-vault-view.cjs",
     "test:hide-amounts": "node scripts/test-hide-amounts.cjs",
     "test:recurring": "node scripts/test-recurring.cjs",
+    "test:recurring-links": "node scripts/test-recurring-links.cjs",
     "test:recurring-commands": "node scripts/test-recurring-commands.cjs",
     "test:settings-summary": "node scripts/test-settings-summary.cjs",
     "test:budget-plan": "node scripts/test-budget-plan.cjs",

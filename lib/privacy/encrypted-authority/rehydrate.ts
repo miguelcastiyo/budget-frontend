@@ -41,12 +41,29 @@ function relationshipId(value: unknown): string | null {
   return String(value)
 }
 
-function sameRecordReference(left: unknown, right: unknown): boolean {
-  if (left == null || right == null) return false
-  const first = String(left)
-  const second = String(right)
-  if (first === second) return true
-  return Number.isFinite(Number(first)) && Number.isFinite(Number(second)) && Number(first) === Number(second)
+/**
+ * Finds the first item that refers to an id, without searching the whole list each time. Ids match as text, or as
+ * equal numbers: old server ids can be 12 in one record and "12" in another.
+ */
+function referenceIndex<T>(items: T[], reference: (item: T) => unknown): (id: unknown) => T | undefined {
+  const byText = new Map<string, number>()
+  const byNumber = new Map<number, number>()
+  items.forEach((item, position) => {
+    const value = reference(item)
+    if (value == null) return
+    const text = String(value)
+    if (!byText.has(text)) byText.set(text, position)
+    const number = Number(text)
+    if (Number.isFinite(number) && !byNumber.has(number)) byNumber.set(number, position)
+  })
+  return (id) => {
+    if (id == null) return undefined
+    const text = String(id)
+    // A NaN id finds nothing: only finite numbers were added. Text that matches also matches as a number, so the
+    // number's position is never later.
+    const position = byNumber.get(Number(text)) ?? byText.get(text)
+    return position === undefined ? undefined : items[position]
+  }
 }
 
 function taxonomy(record: DecryptedFinancialRecord): TaxonomyRecord {
@@ -127,8 +144,9 @@ export function rehydrateFinancialState(records: Iterable<DecryptedFinancialReco
   // older transaction rows may not carry a source/recurring ID themselves.
   // Reconcile both legacy numeric IDs and encrypted migration IDs before any
   // derived aggregation (Insights, Overview) runs.
+  const occurrenceFor = referenceIndex(state.recurringOccurrences, (occurrence) => occurrence.transaction_id)
   for (const transaction of state.transactions) {
-    const occurrence = state.recurringOccurrences.find((candidate) => sameRecordReference(candidate.transaction_id, transaction.id))
+    const occurrence = occurrenceFor(transaction.id)
     if (occurrence) {
       transaction.source = "recurring"
       transaction.recurringExpenseId = relationshipId(occurrence.recurring_expense_id)
