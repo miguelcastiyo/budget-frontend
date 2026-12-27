@@ -1,33 +1,25 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { withFrom } from "@/lib/navigation/origin"
 import { useRouter } from "next/navigation"
-import { useTheme } from "next-themes"
-import { ArrowDownUp, ChevronRight, Contrast, CreditCard, Layers, LockKeyhole, LogOut, Palette, Repeat, Tag, Users, Wallet } from "lucide-react"
+import { ArrowDownUp, ChevronRight, CreditCard, Layers, LockKeyhole, LogOut, Palette, Repeat, Tag, Users, Wallet } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { BottomNav } from "@/components/layout/bottom-nav"
 import { ProfileEditDialog } from "@/components/settings/profile-edit-dialog"
-import { AccentPicker } from "@/components/settings/accent-picker"
+import { AppearanceDialog, THEME_OPTIONS } from "@/components/settings/appearance-dialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useFinancialAuthority } from "@/components/privacy/financial-authority-provider"
-import { SegmentedControl } from "@/components/ui/segmented-control"
 import { VaultFlowDialog, type VaultFlow } from "@/components/privacy/vault-recovery-panel"
 import { ApiError, apiClient } from "@/lib/api/client"
 import type { AccentPreference, ThemePreference, UpdateUserPreferencesRequest } from "@/lib/api/types"
-import { DEFAULT_ACCENT, isAccent } from "@/lib/theme/accents"
+import { ACCENTS, DEFAULT_ACCENT, isAccent } from "@/lib/theme/accents"
 import { isQuickUnlockCancellation, quickUnlockErrorMessage } from "@/lib/privacy/quick-unlock-ui"
 import { SettingsGroup, SettingsIcon, SettingsRow, StatusPill } from "./_components/settings-row"
 import { useSettingsSummary } from "./_hooks/use-settings-summary"
-
-const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-]
 
 function VaultLockedBanner() {
   const authority = useFinancialAuthority()
@@ -89,16 +81,11 @@ export default function SettingsPage() {
   const { profile, setProfile, signOut } = useAuth()
   const authority = useFinancialAuthority()
   const summary = useSettingsSummary()
-  const { resolvedTheme } = useTheme()
   const [error, setError] = useState<string | null>(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
-  const [themeReady, setThemeReady] = useState(false)
   const [isUpdatingAppearance, setIsUpdatingAppearance] = useState(false)
   const [showProfileEditor, setShowProfileEditor] = useState(false)
-
-  useEffect(() => {
-    setThemeReady(true)
-  }, [])
+  const [showAppearance, setShowAppearance] = useState(false)
 
   const displayName = profile?.display_name || "Budget User"
   const avatarUrl = profile?.avatar_url || undefined
@@ -171,6 +158,12 @@ export default function SettingsPage() {
     }
   }
 
+  // The message belongs to one visit to the tray. A save that fails after the tray closed shows on the page.
+  const handleAppearanceOpenChange = (open: boolean) => {
+    setError(null)
+    setShowAppearance(open)
+  }
+
   const handleThemeChange = (nextTheme: ThemePreference) => {
     if (nextTheme === storedTheme) return
     void saveAppearance({ theme: nextTheme }, "Unable to update appearance preference")
@@ -190,7 +183,7 @@ export default function SettingsPage() {
       <main className="mx-auto max-w-lg space-y-5 px-4 pb-6 pt-standalone-safe-top sm:px-5 lg:pt-8">
         <h1 className="px-1 text-[28px] font-bold leading-tight tracking-tight">Settings</h1>
 
-        {error && <p role="alert" className="px-1 text-sm text-destructive">{error}</p>}
+        {error && !showAppearance && <p role="alert" className="px-1 text-sm text-destructive">{error}</p>}
 
         <button
           type="button"
@@ -232,34 +225,12 @@ export default function SettingsPage() {
           {isOwner && (
             <SettingsRow icon={<Users />} label="People" href="/settings/invites" />
           )}
-          <div className="px-4 pb-3 pt-2">
-            <div className="flex min-h-10 items-center gap-3">
-              <SettingsIcon><Contrast /></SettingsIcon>
-              <span id="settings-appearance" className="flex-1 text-[15px] font-medium">Appearance</span>
-            </div>
-            <SegmentedControl
-              labelledBy="settings-appearance"
-              className="mt-2"
-              options={THEME_OPTIONS}
-              value={themeReady ? storedTheme : null}
-              disabled={!themeReady || isUpdatingAppearance}
-              onChange={handleThemeChange}
-            />
-          </div>
-          <div className="px-4 pb-2 pt-2">
-            <div className="flex min-h-10 items-center gap-3">
-              <SettingsIcon><Palette /></SettingsIcon>
-              <span id="settings-accent" className="flex-1 text-[15px] font-medium">Color theme</span>
-            </div>
-            <AccentPicker
-              labelledBy="settings-accent"
-              className="mt-1"
-              value={profile ? storedAccent : null}
-              dark={themeReady && resolvedTheme === "dark"}
-              disabled={!profile || isUpdatingAppearance}
-              onChange={handleAccentChange}
-            />
-          </div>
+          <SettingsRow
+            icon={<Palette />}
+            label="Appearance"
+            onClick={() => handleAppearanceOpenChange(true)}
+            value={profile && `${ACCENTS.find((item) => item.id === storedAccent)?.label} · ${THEME_OPTIONS.find((item) => item.value === storedTheme)?.label}`}
+          />
           <button
             type="button"
             onClick={() => void handleSignOut()}
@@ -277,6 +248,16 @@ export default function SettingsPage() {
       </main>
 
       <ProfileEditDialog open={showProfileEditor} onOpenChange={setShowProfileEditor} />
+      <AppearanceDialog
+        open={showAppearance}
+        onOpenChange={handleAppearanceOpenChange}
+        theme={storedTheme}
+        accent={storedAccent}
+        disabled={!profile || isUpdatingAppearance}
+        error={error}
+        onThemeChange={handleThemeChange}
+        onAccentChange={handleAccentChange}
+      />
       <BottomNav />
     </div>
   )

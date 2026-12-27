@@ -1,9 +1,10 @@
 "use client"
 
+import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 /**
- * A small set of choices where exactly one is on: Appearance, an export's range, how long an invite
+ * A small set of choices where exactly one is on: light or dark, an export's range, how long an invite
  * link works. Pressed buttons in a named group; the one that's on is the raised white segment.
  */
 export function SegmentedControl<T extends string | number>({
@@ -18,7 +19,7 @@ export function SegmentedControl<T extends string | number>({
   /** The group's name, when no visible heading names it. */
   label?: string
   labelledBy?: string
-  options: ReadonlyArray<{ value: T; label: string }>
+  options: ReadonlyArray<{ value: T; label: string; icon?: ReactNode }>
   value: T | null
   onChange: (value: T) => void
   disabled?: boolean
@@ -40,7 +41,12 @@ export function SegmentedControl<T extends string | number>({
               selected ? "bg-background font-semibold text-foreground shadow-sm" : "font-medium text-muted-foreground hover:text-foreground",
             )}
           >
-            {option.label}
+            {option.icon ? (
+              <span className="flex items-center justify-center gap-1.5 [&_svg]:size-4 [&_svg]:shrink-0">
+                <span aria-hidden="true">{option.icon}</span>
+                {option.label}
+              </span>
+            ) : option.label}
           </button>
         )
       })}

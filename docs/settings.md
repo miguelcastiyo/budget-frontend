@@ -12,10 +12,10 @@ Last reviewed: 2026-12-22
 - **Planning**: Budget (`/settings/budget`), Recurring (`/recurring`).
 - **Organize**: Tags, Contexts ("Trips, events, and projects"), Cards.
 - **Privacy & data**: Privacy & Vault (`/settings/vault`), Import & export (`/settings/data`).
-- **Account**: People (`/settings/invites`, owners only), Appearance, Color theme, Log out.
+- **Account**: People (`/settings/invites`, owners only), Appearance (opens a tray, see below), Log out.
 - A closing line: "Your financial data is encrypted on this device before it's saved."
 
-Every link row uses `SettingsRow` from `app/settings/_components/settings-row.tsx`: a 52 px row (60 px with a second line) with an icon, label, optional value and a chevron. Groups use `SettingsGroup`, which puts the group's name above a bordered card.
+Every link row uses `SettingsRow` from `app/settings/_components/settings-row.tsx`: a 52 px row (60 px with a second line) with an icon, label, optional value and a chevron. A row that opens a tray instead of a page (Appearance) takes `onClick` in place of `href` and is a button. Groups use `SettingsGroup`, which puts the group's name above a bordered card.
 
 ## Values beside the rows
 
@@ -46,18 +46,24 @@ Nothing shows while the Vault state is loading.
 
 ## Appearance
 
-A System / Light / Dark segmented control (`SegmentedControl`: `aria-pressed` buttons in a group named "Appearance"). Choosing an option updates the profile right away, saves it with `PATCH /me/preferences`, and puts the previous choice back with an error message if the save fails. `AuthProvider` applies the stored theme through `next-themes`.
+One row in Account, with what is on beside it ("Midnight · System"). It reads the profile, so it shows while the Vault is locked too. It opens the Appearance tray (`components/settings/appearance-dialog.tsx`, a compact `ResponsiveDialog`), which holds:
+
+- **Light or dark**: System, Light and Dark, each with an icon (`SegmentedControl`: `aria-pressed` buttons in a group named "Light or dark"). In this tray the control's track and raised segment have their own colours: a tray is in the page colour, like the control's usual pressed segment, which would look sunken.
+- **Color theme**: the four themes (below).
+- **A sample bar** in the current theme's Needs, Wants and Savings colours, hidden from screen readers.
+
+There is no Save button. A choice updates the profile right away, saves it with `PATCH /me/preferences`, and is put back with an error message if the save fails. The message shows in the tray and goes when the tray closes; if the tray was closed before the save failed, it shows at the top of Settings. `AuthProvider` applies the stored light or dark setting through `next-themes`.
 
 ### Color theme
 
-Under Appearance, a Color theme row (`components/settings/accent-picker.tsx`) offers four themes as `aria-pressed` buttons in a group named "Color theme", in one row, or two by two on phones under 360px wide. Each button is a small preview of the theme in the current light or dark mode (its page colour, a card with Needs, Wants and Savings bars, and its primary button), then the name and a mood word. Its accessible name is "Ocean, Cool" and so on. In code and on the profile a theme is still called an accent (`appearance.accent`).
+`components/settings/accent-picker.tsx` offers the four themes as `aria-pressed` buttons in a group named "Color theme", in one row, down to phones 320px wide. Each is a circle in the theme's page colour with its primary colour in the middle, for the current light or dark mode, then the name. In code and on the profile a theme is still called an accent (`appearance.accent`).
 
-| id | Name | Mood | Page (light / dark) | Primary | Needs | Wants | Savings |
-|---|---|---|---|---|---|---|---|
-| `sage` (default) | Sage | Default | warm paper / charcoal | sage | mauve | amber | eucalyptus |
-| `ocean` | Ocean | Cool | cool mist / deep navy | sea blue | periwinkle | apricot | sea green |
-| `plum` | Plum | Dusk | lilac / aubergine | plum | denim | rose | old gold |
-| `ink` | Midnight | Sleek | grouped grey / true black | black / white | blue | orange | green |
+| id | Name | Page (light / dark) | Primary | Needs | Wants | Savings |
+|---|---|---|---|---|---|---|
+| `sage` (default) | Sage | warm paper / charcoal | sage | mauve | amber | eucalyptus |
+| `ocean` | Ocean | cool mist / deep navy | sea blue | periwinkle | apricot | sea green |
+| `plum` | Plum | lilac / aubergine | plum | denim | rose | old gold |
+| `ink` | Midnight | grouped grey / true black | black / white | blue | orange | green |
 
 - **What a theme changes.** The whole palette, in light and in dark mode: the page, cards, popovers, borders, text and secondary text; the primary family (buttons, focus rings, the active tab, the Add button and the accent text tokens); and the Needs, Wants and Savings colours wherever they appear: the Insights bars, the Activity summary, budget and plan cards, category dots, chips and tints. Each theme has its own Needs and Wants colours, and Needs never looks like the theme's buttons. Success, warning and destructive never change, so no primary is red, orange or amber and no category is red. The themes live in `lib/theme/accents.ts`; their colours live in `app/globals.css` (see [ui-patterns.md](ui-patterns.md#color-themes)).
 - **Retired and reused ids.** Teal was dropped: the backend still accepts `teal`, and a profile that holds it shows Sage until the person picks again; choosing Sage then saves `sage`, since the profile holds something else. Midnight reuses the id `ink` (a charcoal theme before), so a profile that chose Ink now shows Midnight.
@@ -69,5 +75,5 @@ Under Appearance, a Color theme row (`components/settings/accent-picker.tsx`) of
 ## Tests
 
 - `npm run test:settings-summary`: the row values.
-- `tests/e2e/settings.spec.ts` (in `test:e2e:ui`): links and values when unlocked, a new card counted, the locked banner and passphrase unlock, Appearance saving and rollback, Color theme saving (page, primary and category colours), restoring on reload, rollback (a failed save and a dropped key), clearing on sign-out, a retired theme showing Sage (and choosing Sage then saving it), the picker on a 320px-wide phone, People for owners only.
+- `tests/e2e/settings.spec.ts` (in `test:e2e:ui`): links and values when unlocked, a new card counted, the locked banner and passphrase unlock, the Appearance row's value, light or dark saving and rollback in the tray, a save that fails after the tray closed, Color theme saving (page, primary and category colours, and the tray's sample bar), restoring on reload, rollback (a failed save and a dropped key), clearing on sign-out, a retired theme showing Sage (and choosing Sage then saving it), the picker in one row on a 320px-wide phone, People for owners only.
 - `npm run test:accents`: every theme sets its base surfaces, the primary family and the Needs, Wants and Savings trio in light and dark, matching the picker's swatches; text reads at 7:1, secondary text at 4.5:1 and error text at 4:1 on its page and card; accent text on the snackbar reads at 4.5:1 in both modes; the boot script's toolbar colour matches each theme's page colour in light and dark and follows changes; button text reads at 4.5:1; each category stands out from the card at 3:1; the three categories stay far apart from each other (also with deuteranopia) and from the overspent red; Savings label text reads at least as well as Sage's; Needs stays far from the primary; no two themes share a page or Wants colour; success, warning and destructive never change; aliases such as `--input` and `--ring` are declared once and no theme sets them; the boot script knows the same ids; and no hard-coded Sage text colour is left.

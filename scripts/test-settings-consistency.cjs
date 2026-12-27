@@ -55,7 +55,7 @@ const checks = [
   ["the profile tray uses the standard margins", !/(header|body|footer)ClassName="px-5/.test(src("components/settings/profile-edit-dialog.tsx"))],
 
   // Choices, empty lists, footnotes
-  ["pick-one choices use the segmented control", ["app/settings/page.tsx", "app/settings/data/_components/data-page.tsx", "app/settings/invites/_components/people-parts.tsx", "app/settings/data/_components/import-flow.tsx"].every((file) => src(file).includes("<SegmentedControl")) && settingsFiles.every((file) => !src(file).includes("border-foreground bg-foreground text-background"))],
+  ["pick-one choices use the segmented control", ["components/settings/appearance-dialog.tsx", "app/settings/data/_components/data-page.tsx", "app/settings/invites/_components/people-parts.tsx", "app/settings/data/_components/import-flow.tsx"].every((file) => src(file).includes("<SegmentedControl")) && settingsFiles.every((file) => !src(file).includes("border-foreground bg-foreground text-background"))],
   ["empty lists use the same card", src("app/settings/_components/taxonomy-page.tsx").includes("<EmptyCard") && src("app/settings/data/_components/data-page.tsx").includes("<EmptyCard title=\"No imports yet\"")],
   ["footnotes are left-aligned", settingsFiles.every((file) => !src(file).includes("px-1 text-center text-xs"))],
 

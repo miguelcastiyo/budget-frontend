@@ -13,10 +13,9 @@ export function SettingsIcon({ children, className }: { children: React.ReactNod
   )
 }
 
-interface SettingsRowProps {
+type SettingsRowProps = {
   icon: React.ReactNode
   label: string
-  href: string
   /** A second line under the label. */
   description?: string
   /** The value at the right, such as a count. */
@@ -25,11 +24,16 @@ interface SettingsRowProps {
   locked?: boolean
   /** Replaces the value, such as a status pill. */
   trailing?: React.ReactNode
-}
+} & (
+  | { href: string; onClick?: never }
+  /** Opens a tray instead of a page. */
+  | { href?: never; onClick: () => void }
+)
 
-export function SettingsRow({ icon, label, href, description, value, locked, trailing }: SettingsRowProps) {
-  return (
-    <Link href={href} className={cn(rowClass, description && "min-h-[60px]")}>
+export function SettingsRow({ icon, label, href, onClick, description, value, locked, trailing }: SettingsRowProps) {
+  const className = cn(rowClass, description && "min-h-[60px]")
+  const content = (
+    <>
       <SettingsIcon>{icon}</SettingsIcon>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-medium leading-tight">{label}</span>
@@ -39,8 +43,11 @@ export function SettingsRow({ icon, label, href, description, value, locked, tra
         ? <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Locked" />
         : value && <span className="shrink-0 text-sm tabular-nums text-muted-foreground" data-testid="settings-row-value"><Amount>{value}</Amount></span>)}
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-    </Link>
+    </>
   )
+  return href === undefined
+    ? <button type="button" aria-haspopup="dialog" onClick={onClick} className={className}>{content}</button>
+    : <Link href={href} className={className}>{content}</Link>
 }
 
 export function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
