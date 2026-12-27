@@ -1,7 +1,7 @@
 # UI Patterns
 
 Status: Current  
-Last reviewed: 2026-12-22
+Last reviewed: 2026-12-27
 
 This document tracks shared frontend patterns that should be reused before adding page-specific UI plumbing.
 
@@ -93,6 +93,17 @@ Checks: `npm run test:navigation` (the origin helpers, and that these pages use 
 `components/common/snackbar.tsx` owns the app's one snackbar: a dark bar above the bottom nav (`data-testid="snackbar"`, a `role="status"` region, so screen readers read it without moving focus). `SnackbarProvider` is mounted once in `app/layout.tsx`, around the shared transaction sheet; `useSnackbar().show({ text, icon?, action? })` shows a message for six seconds, and a new message replaces the last. Amounts in the text go through `Amount`, so Hide amounts hides them. An `action` (such as Undo) keeps the bar up while it runs, and may show the next message itself.
 
 A change made in a tray closes the tray, then says so here: "Added Blue Bottle · $12.50" with Undo, "Budget saved", "Invite sent to …", "Removed Old iPhone", "Imported 12 transactions from bank.csv", "Passphrase changed", "Profile updated". Errors are not snackbars: they stay where the fix is, in the tray or at the top of the page.
+
+## Crash Screens
+
+When something throws while rendering, `CrashScreen` (`components/common/crash-screen.tsx`) takes its place:
+
+- **A page** (`app/error.tsx`): "This page stopped working", with **Reload** and a link to Overview, or to Settings when Overview is what crashed. The layout is still running, so the link keeps the Vault open. The signed-out pages (sign-in, invite, password reset) show only Reload.
+- **The whole app** (`app/global-error.tsx`): "Budget stopped working", with **Reload**. This is for the layout's providers and the shared transaction sheet they hold. It replaces `<html>`, so it puts back the dark class and the accent this device remembers.
+
+Reload is a full page load, not Next's `retry`, which would render again from the same memory. The Vault then reopens from unlock grace if the server still honours it; otherwise the lock screen shows. The screens never show the error's text, which can hold amounts or names; the browser console has it. Nothing is sent anywhere.
+
+They catch only rendering errors. A failed request still goes to the global error dialog or the message beside the action. `tests/e2e/crash-screen.spec.ts` covers both.
 
 ## Settings Pages
 
