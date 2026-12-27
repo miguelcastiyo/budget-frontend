@@ -79,6 +79,79 @@ test("tapping the handle dismisses the context picker and the filters tray", asy
   await expect(filters).toHaveCount(0)
 })
 
+// By keyboard: Safari doesn't focus a button when it is clicked.
+async function pressWithKeyboard(page: Page, button: Locator) {
+  await button.focus()
+  await page.keyboard.press("Enter")
+}
+
+test("closing a tray gives focus back to the button that opened it", async ({ page }) => {
+  test.setTimeout(90000)
+  await setupEncryptedFixture(page, false)
+  await page.setViewportSize(phone)
+  await openActivity(page)
+
+  const filtersButton = page.getByRole("button", { name: /^Filters/ }).filter({ visible: true }).first()
+  const filters = page.getByRole("dialog", { name: "Filters" })
+  for (const close of [
+    () => filters.getByRole("button", { name: "Close" }).click(),
+    () => page.keyboard.press("Escape"),
+    () => handleOf(filters).click(),
+  ]) {
+    await pressWithKeyboard(page, filtersButton)
+    await expect(filters).toBeVisible()
+    await close()
+    await expect(filters).toHaveCount(0)
+    await expect(filtersButton).toBeFocused()
+  }
+
+  // A tray over a tray: back to the button in the first one, then to the button on the page.
+  const log = primaryNav(page).getByRole("button", { name: "Log transaction" })
+  await pressWithKeyboard(page, log)
+  const editor = page.getByRole("dialog", { name: "New transaction" })
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel("Amount", { exact: true })).toBeFocused() // it takes focus a moment after opening
+  const contextButton = editor.getByRole("button", { name: /^Context/ })
+  await pressWithKeyboard(page, contextButton)
+  const picker = page.getByRole("dialog", { name: "Context" })
+  await expect(picker).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(picker).toHaveCount(0)
+  await expect(contextButton).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(editor).toHaveCount(0)
+  await expect(log).toBeFocused()
+})
+
+test("a tray that replaced another gives focus back to the page, and a deleted row leaves it alone", async ({ page }) => {
+  test.setTimeout(90000)
+  await setupEncryptedFixture(page, false)
+  await page.setViewportSize(phone)
+  await openActivity(page)
+  await createTransaction(page, "Bakery", "4.20")
+
+  const bakery = page.getByRole("main").getByRole("button", { name: /Bakery/ })
+  const detail = page.getByRole("dialog", { name: "Bakery" })
+  await pressWithKeyboard(page, bakery)
+  await expect(detail).toBeVisible()
+  await pressWithKeyboard(page, detail.getByRole("button", { name: "Edit" }))
+  const editor = page.getByRole("dialog", { name: "Edit transaction" })
+  await expect(editor).toBeVisible()
+  await expect(detail).toHaveCount(0)
+  await editor.getByRole("button", { name: "Close" }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(bakery).toBeFocused()
+
+  await page.keyboard.press("Enter")
+  await detail.getByRole("button", { name: "Delete", exact: true }).click()
+  await detail.getByRole("button", { name: "Delete transaction" }).click()
+  await expect(detail).toHaveCount(0)
+  await expect(bakery).toHaveCount(0)
+  // Nothing is left blocking the page.
+  await pressWithKeyboard(page, primaryNav(page).getByRole("button", { name: "Log transaction" }))
+  await expect(page.getByRole("dialog", { name: "New transaction" })).toBeVisible()
+})
+
 test.describe("touch drag", () => {
   test.use({ hasTouch: true })
 
@@ -124,5 +197,6 @@ test.describe("touch drag", () => {
     const longDrag = await touchDrag(page, handleOf(editor), 240, { steps: 8, stepDelayMs: 0 })
     await longDrag.release()
     await expect(editor).toHaveCount(0)
+    await expect(primaryNav(page).getByRole("button", { name: "Log transaction" })).toBeFocused()
   })
 })

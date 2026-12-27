@@ -121,7 +121,7 @@ To run only the specs for one area, in Chromium (add `PW_REUSE=1` to reuse the s
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`:
 
 - `validate`: lint, the fast checks and the build.
-- `browser (chromium)` and `browser (webkit)`: the browser suite on Linux with the mocked backend, two retries per test. A test that passes only on a retry is listed as flaky at the end of the log and doesn't fail the run. When a job fails, its screenshots and traces are attached to the run for 7 days as `browser-failures-<browser>`; open a trace with `npx playwright show-trace trace.zip`. The repository is public, so anyone signed in to GitHub can download them: specs use made-up data only.
+- `browser (chromium)` and `browser (webkit)`: the browser suite with the mocked backend, two retries per test. Chromium runs on Linux; WebKit runs on macOS, the build closest to Safari (the Quick Unlock tests can't run in Linux WebKit). A test that passes only on a retry is listed as flaky at the end of the log and doesn't fail the run. When a job fails, its screenshots and traces are attached to the run for 7 days as `browser-failures-<browser>`; open a trace with `npx playwright show-trace trace.zip`. The repository is public, so anyone signed in to GitHub can download them: specs use made-up data only.
 
 CI doesn't hold back the Vercel deploy. `.github/dependabot.yml` opens pull requests for security fixes only, and only while "Dependabot security updates" is on in the repository's settings; routine upgrades are done by hand.
 

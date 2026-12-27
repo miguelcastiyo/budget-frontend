@@ -135,26 +135,31 @@ test("a finished month is closed from Overview and then shows how it closed", as
   await expect(page.getByRole("region", { name: "To do" })).toHaveCount(0)
 })
 
-test("on a phone, a long transaction description does not widen the page", async ({ page }) => {
-  test.setTimeout(120000)
-  await page.setViewportSize({ width: 402, height: 874 })
-  await page.clock.setFixedTime(DEC_11)
-  await setupEncryptedFixture(page, true)
-  await openSettings(page)
-  await openOverview(page)
-  await setBudget(page, "1000")
-  // Recent truncates this; it must not stretch the single mobile column (and every card in it).
-  await addNeedsTransaction(page, "Costco wholesale membership renewal and household restock", "100.00")
-  await openOverview(page)
-  await expect(page.getByRole("main").getByText(/Costco wholesale/).first()).toBeVisible()
+test.describe("on a phone", () => {
+  // isMobile gives a phone's overlay scrollbars. It also lets a page that is too wide widen the viewport, so
+  // the check compares with the screen's own width.
+  test.use({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true })
 
-  const layout = await page.evaluate(() => {
-    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
-    return { viewport: window.innerWidth, scrollWidth: document.documentElement.scrollWidth, summary: box('[aria-label="Month summary"]') }
+  test("a long transaction description does not widen the page", async ({ page }) => {
+    test.setTimeout(120000)
+    await page.clock.setFixedTime(DEC_11)
+    await setupEncryptedFixture(page, true)
+    await openSettings(page)
+    await openOverview(page)
+    await setBudget(page, "1000")
+    // Recent truncates this; it must not stretch the single mobile column (and every card in it).
+    await addNeedsTransaction(page, "Costco wholesale membership renewal and household restock", "100.00")
+    await openOverview(page)
+    await expect(page.getByRole("main").getByText(/Costco wholesale/).first()).toBeVisible()
+
+    const layout = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+      return { scrollWidth: document.documentElement.scrollWidth, summary: box('[aria-label="Month summary"]') }
+    })
+    expect(layout.scrollWidth).toBe(402)
+    expect(Math.round(layout.summary.left)).toBe(16)
+    expect(Math.round(402 - layout.summary.right)).toBe(16)
   })
-  expect(layout.scrollWidth).toBe(layout.viewport)
-  expect(Math.round(layout.summary.left)).toBe(16)
-  expect(Math.round(layout.viewport - layout.summary.right)).toBe(16)
 })
 
 test("a closed month that changes afterwards asks for a review, and keeping it clears the warning", async ({ page }) => {

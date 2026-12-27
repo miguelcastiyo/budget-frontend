@@ -31,6 +31,7 @@ const checks = [
   ["drag handles come from ResponsiveDialogHandle, so every handle can be dragged", filesMatching(/data-swipe-handle=/, { exclude: ["hooks/use-swipe-dismiss.ts"] }).join() === frameFile],
   ["screens build trays on the frame, not on DialogContent, SheetContent or AlertDialogContent", filesMatching(/<(DialogContent|SheetContent|AlertDialogContent)\b/).filter(outsideUi).filter((file) => !directDialogAllowlist.includes(file)).length === 0],
   ["the frame keeps the drag transform when a tray passes its own style", frame.includes("{ ...style, ...swipeStyle }")],
+  ["the frame gives focus back to the button that opened the tray", /<DialogContent[\s\S]*?ref=\{contentRef\}[\s\S]*?onCloseAutoFocus=\{onCloseAutoFocus\}/.test(frame) && filesMatching(/useReturnFocus\(/, { exclude: ["hooks/use-return-focus.ts"] }).join() === frameFile],
   ["the frame blocks swipe dismissal while dismissal is disabled", frame.includes("open: open && !dismissDisabled")],
   ["ResponsiveDialog and ResponsiveConfirmDialog block swipe while closing is disabled", (frame.match(/dismissDisabled=\{closeDisabled\}/g) || []).length === 1 && read("components/ui/responsive-confirm-dialog.tsx").includes("dismissDisabled={closeDisabled}")],
   ["tray heights use dvh, never vh, so they fit the iOS visible viewport", filesMatching(/\[[^\]\s]*\b\d+vh\b[^\]\s]*\]/).length === 0],

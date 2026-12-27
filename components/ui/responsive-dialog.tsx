@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useReturnFocus } from "@/hooks/use-return-focus"
 import { useSwipeDismiss } from "@/hooks/use-swipe-dismiss"
 import { mobileDrawerDialogClassName, mobileDrawerHandleClassName } from "@/lib/mobile-drawer"
 import { cn } from "@/lib/utils"
@@ -52,6 +53,7 @@ interface ResponsiveDialogFrameProps {
 
 /**
  * The shared tray frame: a bottom tray with swipe-to-dismiss on mobile and a centered modal on desktop.
+ * Closing it gives focus back to the button that opened it.
  * Every tray in the app is built on this so iOS fixes land in one place. Prefer `ResponsiveDialog` or
  * `ResponsiveConfirmDialog`; use the frame directly only when the header/body/footer layout does not fit.
  * Put a `ResponsiveDialogHandle` at the top of the content so the tray can be dragged.
@@ -67,6 +69,7 @@ export function ResponsiveDialogFrame({
   onOpenAutoFocus,
 }: ResponsiveDialogFrameProps) {
   const fallbackScrollRef = useRef<HTMLElement>(null)
+  const { contentRef, onCloseAutoFocus } = useReturnFocus(open)
   const { style: swipeStyle, ...swipeHandlers } = useSwipeDismiss({
     open: open && !dismissDisabled,
     onDismiss: () => onOpenChange(false),
@@ -77,8 +80,10 @@ export function ResponsiveDialogFrame({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         {...swipeHandlers}
+        ref={contentRef}
         data-responsive-tray="true"
         onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
         showCloseButton={false}
         style={swipeStyle ? { ...style, ...swipeStyle } : style}
         className={cn(

@@ -129,6 +129,16 @@ test("Settings: Appearance saves System, Light or Dark and rolls back when the s
   await expect(appearanceRow(page)).toContainText("Sage · System")
 })
 
+test("Settings: closing the Appearance tray goes back to its row", async ({ page }) => {
+  await start(page)
+  await appearanceRow(page).focus()
+  await page.keyboard.press("Enter")
+  await expect(appearanceTray(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(appearanceTray(page)).toHaveCount(0)
+  await expect(appearanceRow(page)).toBeFocused()
+})
+
 test("Settings: an appearance save that fails after the tray closed says so on the page", async ({ page }) => {
   await start(page)
   let answer = () => {}

@@ -47,13 +47,18 @@ jobs:
   # The browser suite with a mocked backend. Specs that need the real PHP backend skip themselves.
   browser:
     name: browser (${{ matrix.browser }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       # One browser failing shouldn't hide what the other finds.
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        include:
+          - browser: chromium
+            os: ubuntu-latest
+          # WebKit's Mac build is the one closest to Safari; on Linux the Quick Unlock tests can't run.
+          - browser: webkit
+            os: macos-latest
 
     steps:
       - name: Check out code
@@ -75,7 +80,7 @@ jobs:
       - name: Browser tests
         env:
           PLAYWRIGHT_OUTPUT_DIR: test-results
-        run: npx playwright test --project=${{ matrix.browser }}
+        run: npx playwright test --project=${{ matrix.browser }} --workers=2
 
       # Screenshots, and a trace of each retry: `npx playwright show-trace trace.zip`.
       - name: Keep the failures

@@ -13,6 +13,7 @@ Every tray in the app (a bottom tray on mobile, a centered modal on desktop) is 
 - swipe-to-dismiss through `useSwipeDismiss`, with the drag transform merged into any `style` the tray passes
 - `dismissDisabled`, which blocks swipe and handle-tap dismissal while an action is pending
 - `scrollRef`: swiping down only dismisses while that element is scrolled to the top
+- focus after closing, through `useReturnFocus` (`hooks/use-return-focus.ts`): however the tray closes, focus goes back to the button that opened it. If that button was in a tray that has closed too (Edit in the transaction detail), it goes to the button that opened that tray. A text field never gets focus back, so the phone keyboard stays down, and nothing happens when the button is gone or something else already has focus
 
 Put a `ResponsiveDialogHandle` at the top of the tray so it can be dragged; tapping the handle also dismisses. Size trays with `dvh`, never `vh`, so they fit the visible viewport in iOS Home Screen mode.
 
@@ -22,7 +23,7 @@ Prefer `ResponsiveDialog` or `ResponsiveConfirmDialog`, which are built on the f
 - the transaction context picker, which has a back button (`TrayHeader`'s `leading`) in place of a close button
 - the Activity transaction detail tray, which has a custom header
 
-Screens never render `DialogContent`, `SheetContent` or `AlertDialogContent` themselves; the global error dialog is the only exception. `npm run test:responsive-trays` enforces this, along with the shared swipe and handle wiring and `dvh` sizing.
+Screens never render `DialogContent`, `SheetContent` or `AlertDialogContent` themselves; the global error dialog is the only exception. `npm run test:responsive-trays` enforces this, along with the shared swipe, handle and focus wiring and `dvh` sizing. `tests/e2e/responsive-trays.spec.ts` checks where focus lands.
 
 ## Tray Header
 

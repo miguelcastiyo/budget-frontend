@@ -200,6 +200,9 @@ test.describe("on a touch screen", () => {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
     for (const step of [0.1, 0.25, 0.5, 0.75, 1]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx * step, y: y + 2 }] })
+    // Hold still before letting go: after a flick, Chromium on Linux takes the next tap as "stop scrolling".
+    await page.waitForTimeout(100)
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx, y: y + 3 }] })
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     await cdp.detach()
   }

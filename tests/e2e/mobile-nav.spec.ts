@@ -1,13 +1,12 @@
 import { expect, test } from "@playwright/test"
 import { openSettings, setupEncryptedFixture } from "./encrypted-fixture"
 
-test.use({ actionTimeout: 12000 })
-
 const phone = { width: 390, height: 844 }
+// isMobile gives a phone's overlay scrollbars; a desktop page on Linux loses 15px to its scrollbar.
+test.use({ actionTimeout: 12000, viewport: phone, isMobile: true, hasTouch: true })
 
 test("the mobile tab bar is docked flush to the bottom edge and never covers the page", async ({ page }) => {
   test.setTimeout(90000)
-  await page.setViewportSize(phone)
   await setupEncryptedFixture(page, false)
 
   const nav = page.getByRole("navigation", { name: "Primary", exact: true })
