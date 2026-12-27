@@ -99,7 +99,10 @@ test("purchases in a context paid from a fund leave the month's budget, and edit
   await expect(statement).toHaveAttribute("aria-invalid", "true")
   await expect(sheet).toContainText("Enter an amount like 25 or 25.50.")
   await expect(sheet.getByRole("button", { name: "Pick the purchases" })).toBeDisabled()
-  // $ and commas are fine.
+  await statement.fill("380,00")
+  await expect(statement).toHaveAttribute("aria-invalid", "true")
+  await expect(sheet.getByRole("button", { name: "Pick the purchases" })).toBeDisabled()
+  // $ is fine.
   await statement.fill("$380.00")
   await expect(statement).toHaveAttribute("aria-invalid", "false")
   await sheet.getByRole("button", { name: "Pick the purchases" }).click()

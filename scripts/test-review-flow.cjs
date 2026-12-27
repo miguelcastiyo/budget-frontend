@@ -60,6 +60,15 @@ const pasted = r.editDraft(amountless, { amount: "$1,250.5" })
 assert.ok(!r.missingFields(pasted, tags).includes("amount"), "a pasted $1,250.5 is an amount")
 assert.equal(r.draftInput(pasted).amount, "1250.50", "saved without the $ and comma")
 assert.ok(r.missingFields(r.editDraft(amountless, { amount: "12.345" }), tags).includes("amount"), "three decimals is not an amount")
+// "12,50" isn't one either, and saving that draft is refused rather than stored as 1250.
+const commaDraft = r.editDraft(amountless, { amount: "12,50" })
+assert.ok(r.missingFields(commaDraft, tags).includes("amount"), "a decimal comma is not an amount")
+{
+  const { createPendingTransaction } = require("../lib/domain/financial/pending-transactions.ts")
+  assert.throws(() => createPendingTransaction("p1", r.draftInput(commaDraft)), /validation failed/i)
+  assert.equal(createPendingTransaction("p1", r.draftInput(pasted)).amountCents, 125050)
+  assert.equal(createPendingTransaction("p1", { amount: "1,250.00" }).amountCents, 125000)
+}
 assert.deepEqual(r.missingFields(r.editDraft(amountless, { amount: "abc" }), tags)[0], "amount")
 assert.deepEqual(r.missingFields(r.draftFromPending(pending({ description: null })), tags)[0], "description")
 assert.ok(r.missingFields(r.editDraft(draft, { category: "needs", tagId: "t-deleted" }), tags).includes("tag"), "a deleted tag must be replaced")

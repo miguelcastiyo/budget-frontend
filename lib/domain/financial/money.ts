@@ -25,13 +25,23 @@ export function centsOrZero(value: string | number | null | undefined): MoneyCen
 }
 
 /**
+ * Whether the last comma isn't followed by exactly three digits. Commas only group thousands ("1,250", "1,250.00"),
+ * so "12,50" must be refused: dropping its comma would make it 1250.
+ */
+export function hasMisplacedComma(value: string): boolean {
+  return /,(?!\d{3}(?:\.|$))[^,]*$/.test(value)
+}
+
+/**
  * Money a person typed into a plain text field: "$1,250.50", " 12 ", "12.5", ".5", "12.". `$`, commas and
- * spaces are ignored; at most two decimals; no sign. Empty or anything else ("12.345", "1.2.3", "-5",
- * "abc") is null, so the field can say the amount isn't valid instead of reading it as $0. Use it for
+ * spaces are ignored; at most two decimals; no sign. Empty or anything else ("12.345", "12,50", "1.2.3",
+ * "-5", "abc") is null, so the field can say the amount isn't valid instead of reading it as $0. Use it for
  * every typed amount; `AmountInput` only ever produces text this accepts.
  */
 export function parseTypedMoneyCents(value: string | null | undefined): MoneyCents | null {
-  const text = String(value ?? "").replace(/[$,\s]/g, "")
+  const compact = String(value ?? "").replace(/[$\s]/g, "")
+  if (hasMisplacedComma(compact)) return null
+  const text = compact.replace(/,/g, "")
   if (!/^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(text)) return null
   return tryParseMoneyCents(text.startsWith(".") ? `0${text}` : text.replace(/\.$/, ""))
 }

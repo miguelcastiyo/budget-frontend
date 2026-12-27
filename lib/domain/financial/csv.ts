@@ -1,6 +1,6 @@
 import { dateOnly } from "./clock"
 import { duplicateFingerprint, createTransaction } from "./transactions"
-import { formatMoneyCents, parseMoneyCents } from "./money"
+import { formatMoneyCents, hasMisplacedComma, parseMoneyCents } from "./money"
 import { markPaidBack } from "./split"
 import { FinancialDomainError } from "./errors"
 import type { TransactionRecord } from "./types"
@@ -131,12 +131,9 @@ export function planCsvImport(rows: CsvRow[], existing: TransactionRecord[], opt
 
 const money = (value: string | undefined) => value?.trim() ? parseCsvMoneyCents(value) : null
 
-/**
- * An amount in a file. Commas only group thousands, so the last one needs three digits after it: "1,250" and
- * "1,250.00" are read, but "12,50" throws, because dropping its comma would make it 1250.
- */
+/** An amount in a file. Throws on "12,50" (see `hasMisplacedComma`). */
 export function parseCsvMoneyCents(value: string): number {
-  if (/,(?!\d{3}(?:\.|$))[^,]*$/.test(value.trim())) throw new Error("VALIDATION_FAILED")
+  if (hasMisplacedComma(value.trim())) throw new Error("VALIDATION_FAILED")
   return parseMoneyCents(value.trim().replace(/^\$\s*/, ""))
 }
 

@@ -19,4 +19,6 @@ assert(months.monthInYear("2026-03", "2026-12") === "March" && months.monthInYea
 assert(months.dayShort("2026-12-03") === "Dec 3" && months.ordinal(1) === "1st" && months.ordinal(12) === "12th" && months.ordinal(23) === "23rd", "day words")
 assert(snapshots.equalCanonicalSnapshots({ amount: snapshots.canonicalMoney("12.50"), id: snapshots.canonicalNullableId("") }, { amount: snapshots.canonicalMoney(12.5), id: null }), "canonical snapshots normalize equivalent values")
 assert(!snapshots.equalCanonicalSnapshots({ enabled: true }, { enabled: false }), "canonical snapshots detect boolean changes")
+assert(typed("1,250") === 125000 && typed("$1,234,567.8") === 123456780 && typed("1,250.") === 125000 && typed("$ 1, 250") === 125000, "commas in typed money group thousands")
+assert(["12,50", "$12,50", "12,5", "12,", "1,250,00", "1.250,00", "1,2500", "1,25.00"].every((text) => typed(text) === null), "typed money refuses a decimal comma, instead of reading 12,50 as 1250")
 console.log("Money, date, and canonical snapshot helper tests passed")

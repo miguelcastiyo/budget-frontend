@@ -85,6 +85,10 @@ test("a new account is sent to setup, saves its kit, sets a passphrase and its i
   await expect(income.getByText("Enter an amount like 25 or 25.50.")).toBeVisible()
   await expect(income.getByRole("button", { name: "Finish setup" })).toBeDisabled()
   await expect(plan.getByRole("listitem").filter({ hasText: "Needs" })).toContainText("$0")
+  // A decimal comma is refused too: "42,50" is not $4,250.
+  await takeHome.fill("42,50")
+  await expect(takeHome).toHaveAttribute("aria-invalid", "true")
+  await expect(income.getByRole("button", { name: "Finish setup" })).toBeDisabled()
   await takeHome.fill("4,200")
   await expect(takeHome).toHaveAttribute("aria-invalid", "false")
   await expect(plan).toContainText("50 / 30 / 20")

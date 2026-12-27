@@ -2,7 +2,7 @@ import { getLocalDateKey } from "../../date-filters"
 import type { SplitInput } from "./split"
 import { dateOnly } from "./clock"
 import { FinancialDomainError } from "./errors"
-import { formatMoneyCents, parseMoneyCents } from "./money"
+import { formatMoneyCents, hasMisplacedComma, parseMoneyCents } from "./money"
 import type { FinancialCategory } from "./types"
 
 export interface PendingTransaction {
@@ -44,6 +44,8 @@ export function createPendingTransaction(id: string, input: PendingTransactionIn
   try { dateOnly(date) } catch { invalid("date", "must be a valid date") }
   let amountCents: number | null = null
   if (input.amount != null && !(typeof input.amount === "string" && input.amount.trim() === "")) {
+    // Review saves an amount it couldn't read as it was typed, so "12,50" can arrive here.
+    if (typeof input.amount === "string" && hasMisplacedComma(input.amount.trim())) invalid("amount", "must be a valid amount")
     try { amountCents = parseMoneyCents(input.amount) } catch { invalid("amount", "must be a valid amount") }
     if (amountCents <= 0) invalid("amount", "must be greater than 0")
   }
