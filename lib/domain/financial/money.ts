@@ -19,6 +19,24 @@ export function tryParseMoneyCents(value: string | number | null | undefined): M
   try { return parseMoneyCents(value) } catch { return null }
 }
 
+/**
+ * An amount from a stored record, in cents, or null when there is none that can be read. The app writes whole
+ * cents (`amount_cents`); records copied from the old server hold dollars instead (`amount: "12.50"`). Pass both
+ * fields: cents are only ever read as cents and dollars as dollars, and dollars count when cents are missing.
+ */
+export function storedMoneyCents(cents: unknown, dollars?: unknown): MoneyCents | null {
+  const stored = typeof cents === "number" || (typeof cents === "string" && cents.trim() !== "") ? Math.round(Number(cents)) : NaN
+  if (Number.isSafeInteger(stored)) return stored
+  if (typeof dollars !== "number" && typeof dollars !== "string") return null
+  const parsed = tryParseMoneyCents(dollars)
+  if (parsed !== null) return parsed
+  // More than two decimals ("12.3450"): rounded to the nearest cent.
+  const long = /^(-?)(\d+)\.(\d{2})(\d)\d*$/.exec(String(dollars).trim())
+  if (!long) return null
+  const size = Number(long[2]) * 100 + Number(long[3]) + (Number(long[4]) >= 5 ? 1 : 0)
+  return Number.isSafeInteger(size) ? (long[1] ? -size : size) : null
+}
+
 /** A stored amount in cents, or 0 when it is missing or unreadable: for totals and comparisons, not for forms. */
 export function centsOrZero(value: string | number | null | undefined): MoneyCents {
   return tryParseMoneyCents(value) ?? 0

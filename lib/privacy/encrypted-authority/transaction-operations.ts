@@ -1,6 +1,6 @@
 import type { CreateTransactionRequest, Transaction, TransactionSuggestionsResponse, UpdateTransactionRequest } from "@/lib/domain/financial/app-types"
 import { createTransaction, updateTransaction } from "@/lib/domain/financial/transactions"
-import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
+import { formatMoneyCents, parseMoneyCents, storedMoneyCents } from "@/lib/domain/financial/money"
 import { transactionFundDiff, transactionFundState, type SourceMutationDiff } from "@/lib/domain/financial/transaction-fund-diff"
 import { createEncryptedRecordId } from "../encrypted-records/crypto"
 import { transactionData, resolveTransactionRecord, requireEncryptedAuthority, uiTransaction, type EncryptedOperationDependencies } from "./authority-adapters"
@@ -17,9 +17,11 @@ function splitInput(split: SplitRequest | null | undefined): SplitInput | null |
   return { totalCents: parseMoneyCents(split.total), settle: split.settle }
 }
 
+const recordAmount = (data: Record<string, unknown>) => storedMoneyCents(data.amount_cents, data.amount) ?? 0
+
 /** The money that moved for a record: what you paid when it is split. */
 function recordCash(data: Record<string, unknown>): number {
-  return cashCents({ amountCents: Number(data.amount_cents ?? 0), splitTotalCents: splitValues(data).splitTotalCents })
+  return cashCents({ amountCents: recordAmount(data), splitTotalCents: splitValues(data).splitTotalCents })
 }
 
 function currentTransactionRecord(current: Transaction, deps: EncryptedOperationDependencies) {
@@ -48,7 +50,7 @@ function linkedEntryChange(authority: ReturnType<typeof requireEncryptedAuthorit
     // A split compares what you paid, not your share: money still owed to you hasn't come back yet.
     const oldCents = recordCash(record.data)
     const newCents = recordCash(nextData)
-    let paid = Number(entry.data.amount_cents ?? 0)
+    let paid = recordAmount(entry.data)
     if (amountChangeQuestion(paid, oldCents, newCents)) {
       if (!fundChange) throw new Error("FUND_CHANGE_REQUIRED")
       paid = withdrawalAfterChange(paid, oldCents, newCents, fundChange)
@@ -57,7 +59,7 @@ function linkedEntryChange(authority: ReturnType<typeof requireEncryptedAuthorit
     return { previous, next: { ...previous, data: { ...entry.data, entry_date: nextData.date, amount_cents: paid, note } } }
   }
   if (nextData.category !== "savings") throw new Error("A transaction linked to a fund must remain in Savings.")
-  return { previous, next: { ...previous, data: { ...entry.data, entry_date: nextData.date, amount_cents: nextData.amount_cents, note } } }
+  return { previous, next: { ...previous, data: { ...entry.data, entry_date: nextData.date, amount_cents: recordAmount(nextData), note } } }
 }
 
 export function activeFundRecord(authority: ReturnType<typeof requireEncryptedAuthority>, fundId: string) {
@@ -67,7 +69,7 @@ export function activeFundRecord(authority: ReturnType<typeof requireEncryptedAu
 }
 
 export function contributionEntry(fundId: string, transactionId: string, data: Record<string, unknown>, id = createEncryptedRecordId()) {
-  return { id, family: "fund_ledger_entry", data: { id, fund_id: fundId, entry_date: data.date, entry_type: "contribution", direction: "in", amount_cents: data.amount_cents, source_type: "transaction", source_transaction_id: transactionId, source_closeout_id: null, note: data.notes ?? null, is_voided: false, is_deleted: false } }
+  return { id, family: "fund_ledger_entry", data: { id, fund_id: fundId, entry_date: data.date, entry_type: "contribution", direction: "in", amount_cents: recordAmount(data), source_type: "transaction", source_transaction_id: transactionId, source_closeout_id: null, note: data.notes ?? null, is_voided: false, is_deleted: false } }
 }
 
 /**
@@ -187,7 +189,7 @@ function paidBackDiff(authority: ReturnType<typeof requireEncryptedAuthority>, c
   const record = resolveTransactionRecord(authority, current)
   if (!record) throw new Error("ENCRYPTED_RECORD_NOT_FOUND")
   const cents = parseMoneyCents(input.amount)
-  const split = markPaidBack({ amountCents: Number(record.data.amount_cents ?? 0), isSplit: true, ...splitValues(record.data) }, cents, input.date)
+  const split = markPaidBack({ amountCents: recordAmount(record.data), isSplit: true, ...splitValues(record.data) }, cents, input.date)
   // Records written by transactionData also carry the camelCase copies; keep them in step.
   const nextData = { ...record.data, splitPaidBackCents: split.splitPaidBackCents, splitPaidBackOn: split.splitPaidBackOn, split_paid_back_cents: split.splitPaidBackCents, split_paid_back_on: split.splitPaidBackOn }
   const entry = linkedFundEntry(authority, record)
@@ -196,7 +198,7 @@ function paidBackDiff(authority: ReturnType<typeof requireEncryptedAuthority>, c
     if (!input.fund_change) throw new Error("FUND_CHANGE_REQUIRED")
     const previous = { id: entry.envelope.record_id, family: entry.family, data: entry.data }
     // Back into the fund: the fund paid that much less. Kept: the fund still paid it all, as the bank shows.
-    const paid = input.fund_change === "fund" ? Math.max(Number(entry.data.amount_cents ?? 0) - cents, 0) : Number(entry.data.amount_cents ?? 0)
+    const paid = input.fund_change === "fund" ? Math.max(recordAmount(entry.data) - cents, 0) : recordAmount(entry.data)
     linked = { previous, next: paid <= 0 ? { ...previous, data: { ...entry.data, is_voided: true, void_reason: "returned_to_fund" } } : { ...previous, data: { ...entry.data, amount_cents: paid } } }
   }
   const recordId = record.envelope.record_id

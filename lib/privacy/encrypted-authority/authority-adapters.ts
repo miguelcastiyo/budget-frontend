@@ -1,7 +1,7 @@
 import { fundPaidView } from "@/lib/domain/financial/fund-paid"
 import { splitView } from "@/lib/domain/financial/split"
 import type { FundEntry, Transaction } from "@/lib/domain/financial/app-types"
-import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
+import { formatMoneyCents, storedMoneyCents } from "@/lib/domain/financial/money"
 import { EncryptedFinancialAuthority } from "./authority"
 import type { DecryptedFinancialRecord } from "./record-store"
 
@@ -68,7 +68,7 @@ export function uiTransaction(authority: EncryptedFinancialAuthority, record: { 
     id: record.sourceId,
     date: String(record.data.date ?? record.data.transaction_date ?? ""),
     expense: String(record.data.expense ?? ""),
-    amount: formatMoneyCents(Number(record.data.amount_cents ?? 0)),
+    amount: formatMoneyCents(storedMoneyCents(record.data.amount_cents, record.data.amount) ?? 0),
     category: String(record.data.category ?? "needs") as Transaction["category"],
     is_split: record.data.is_split === true,
     notes: record.data.notes == null ? null : String(record.data.notes),
@@ -95,7 +95,7 @@ export function fundEntryFromData(data: Record<string, unknown>, id: string, fun
     entry_date: String(data.entry_date ?? ""),
     entry_type: String(data.entry_type ?? "contribution") as FundEntry["entry_type"],
     direction: String(data.direction ?? "in") as FundEntry["direction"],
-    amount: formatMoneyCents(data.amount_cents == null ? parseMoneyCents(String(data.amount ?? "0")) : Number(data.amount_cents)),
+    amount: formatMoneyCents(storedMoneyCents(data.amount_cents, data.amount) ?? 0),
     source_type: String(data.source_type ?? "manual") as FundEntry["source_type"],
     source_month: null,
     source_transaction_id: data.source_transaction_id == null ? null : String(data.source_transaction_id),

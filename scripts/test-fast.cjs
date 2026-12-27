@@ -8,6 +8,7 @@ const checks = [
   ["Typecheck", "typecheck"],
   ["Budget helpers", "test:budget-helpers"],
   ["Value helpers", "test:value-helpers"],
+  ["Stored amounts", "test:stored-amounts"],
   ["Financial domain", "test:financial-domain"],
   ["Overview", "test:overview"],
   ["Insights", "test:insights"],

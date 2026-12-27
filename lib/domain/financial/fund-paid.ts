@@ -2,6 +2,7 @@
 // linked to it; the month's budget counts only the part the fund didn't pay. The money still shows as
 // spending in Activity and Insights. Pure; money in cents.
 import { formatCurrencyCents } from "@/lib/formatters"
+import { storedMoneyCents } from "./money"
 import { owedCents, type SplitFields } from "./split"
 
 export interface FundPaidAmounts extends Partial<Omit<SplitFields, "amountCents">> { amountCents: number; fundPaidCents?: number }
@@ -53,9 +54,8 @@ export function applyFundWithdrawals<T extends { category: string; fundPaidCents
     if (entry.direction !== "out" || entry.source_type !== "transaction" || entry.is_voided === true || entry.is_deleted === true || entry.source_transaction_id == null) continue
     const item = resolve(String(entry.source_transaction_id))
     if (!item || item.category === "savings") continue
-    const raw = entry.amount_cents ?? entry.amount
-    const cents = entry.amount_cents != null ? Number(raw) : Math.round(Number(String(raw ?? "0").replace(/,/g, "")) * 100)
-    if (!Number.isFinite(cents)) continue
+    const cents = storedMoneyCents(entry.amount_cents, entry.amount)
+    if (cents === null) continue
     item.fundPaidCents = (item.fundPaidCents ?? 0) + cents
     item.fundPaidFundId = entry.fund_id == null ? null : String(entry.fund_id)
   }

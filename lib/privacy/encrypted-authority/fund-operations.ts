@@ -1,5 +1,5 @@
 import type { CreateFundEntryRequest, CreateFundRequest, FundDetail, FundEntriesPage, FundEntry, FundListItem, FundsListResponse, Transaction, UpdateFundEntryRequest, UpdateFundRequest } from "@/lib/domain/financial/app-types"
-import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
+import { formatMoneyCents, parseMoneyCents, storedMoneyCents } from "@/lib/domain/financial/money"
 import { formatCurrencyCents } from "@/lib/formatters"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
 import { fundVMFromState, transactionsPageFromState } from "@/lib/domain/financial/view-models"
@@ -152,7 +152,7 @@ function ledgerEntriesFromState(deps: EncryptedOperationDependencies): FundLedge
     fundId: String(raw.fund_id ?? ""),
     entryType: String(raw.entry_type ?? "contribution"),
     direction: String(raw.direction ?? "in") as FundLedgerEntry["direction"],
-    amountCents: raw.amount_cents == null ? parseMoneyCents(String(raw.amount ?? "0")) : Number(raw.amount_cents),
+    amountCents: storedMoneyCents(raw.amount_cents, raw.amount) ?? 0,
     sourceType: String(raw.source_type ?? "manual") as FundLedgerEntry["sourceType"],
     sourceTransactionId: raw.source_transaction_id == null ? null : String(raw.source_transaction_id),
     sourceCloseoutId: raw.source_closeout_id == null ? null : String(raw.source_closeout_id),
@@ -232,7 +232,7 @@ export async function getEncryptedFunds(deps: EncryptedOperationDependencies, fi
   const authority = requireEncryptedAuthority(deps)
   const state = authority.getState()
   const entries = ledgerEntriesFromState(deps)
-  const funds: Fund[] = state.funds.map((item) => ({ id: String(item.id ?? ""), name: String(item.name ?? ""), fundType: String(item.fund_type ?? "other"), goalAmountCents: item.goal_amount_cents == null ? (item.goal_amount == null ? null : parseMoneyCents(String(item.goal_amount))) : Number(item.goal_amount_cents), status: String(item.status ?? "active") as Fund["status"], sortOrder: Number(item.sort_order ?? 0) }))
+  const funds: Fund[] = state.funds.map((item) => ({ id: String(item.id ?? ""), name: String(item.name ?? ""), fundType: String(item.fund_type ?? "other"), goalAmountCents: storedMoneyCents(item.goal_amount_cents, item.goal_amount), status: String(item.status ?? "active") as Fund["status"], sortOrder: Number(item.sort_order ?? 0) }))
   const items: FundListItem[] = funds.filter((fund) => !filters?.status || filters.status === "all" || fund.status === filters.status).map((fund) => {
     const view = fundVMFromState(fund, entries)
     const breakdown = sourceBreakdown(entries, fund.id)
@@ -399,7 +399,7 @@ export async function setEncryptedFundPayments(deps: EncryptedOperationDependenc
     if (link && (String(link.data.fund_id ?? "") !== fundId || link.data.direction !== "out")) throw new Error(`${String(record.data.expense ?? "A purchase")} is already linked to another fund.`)
     totalCents += cents
     if (link) {
-      if (Number(link.data.amount_cents ?? 0) !== cents) updates.push({ id: link.envelope.record_id, family: link.family, data: { ...link.data, amount_cents: cents } })
+      if (storedMoneyCents(link.data.amount_cents, link.data.amount) !== cents) updates.push({ id: link.envelope.record_id, family: link.family, data: { ...link.data, amount_cents: cents } })
       continue
     }
     const entryId = createEncryptedRecordId()

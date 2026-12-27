@@ -1,7 +1,6 @@
 import { createPendingTransaction, type PendingTransaction } from "../../domain/financial/pending-transactions"
-import { formatMoneyCents } from "../../domain/financial/money"
+import { formatMoneyCents, storedMoneyCents } from "../../domain/financial/money"
 import type { FinancialState, BudgetSettingsRecord, TaxonomyRecord, TransactionRecord } from "../../domain/financial/types"
-import { parseMoneyCents } from "../../domain/financial/money"
 import type { DecryptedFinancialRecord } from "./record-store"
 import type { RecordDataByFamily } from "../encrypted-records/record-types"
 import { canonicalRecordFamily } from "../encrypted-records/adapters"
@@ -30,11 +29,10 @@ function hundredths(value: unknown): number | null {
 function percentageHundredths(value: unknown): number | null {
   return hundredths(value)
 }
-function moneyCents(value: unknown, centsKey: boolean): number {
-  if (value === null || value === undefined || value === "") return 0
-  if (centsKey && typeof value === "number") return value
-  try { return parseMoneyCents(typeof value === "number" ? value.toFixed(2) : String(value)) } catch { return numberValue(value) }
-}
+/** A record's amount in cents. One that can't be read counts as 0, as every unreadable number here does. */
+function moneyCents(cents: unknown, dollars: unknown): number { return storedMoneyCents(cents, dollars) ?? 0 }
+/** The same for a field that can be empty. */
+function nullableMoneyCents(cents: unknown, dollars: unknown): number | null { return cents == null && dollars == null ? null : moneyCents(cents, dollars) }
 /** True as stored: `true`, or `1` / `"1"` in records copied from the old server. */
 export function boolValue(value: unknown): boolean { return value === true || value === 1 || value === "1" }
 function relationshipId(value: unknown): string | null {
@@ -60,7 +58,7 @@ function transaction(record: DecryptedFinancialRecord): TransactionRecord {
   const d = record.data
   const recurringExpenseId = relationshipId(d.recurring_expense_id ?? d.recurringExpenseId)
   const source = stringValue(d.source, "manual")
-  return { id: record.sourceId, userId: stringValue(d.user_id), date: stringValue(d.date ?? d.transaction_date), expense: stringValue(d.expense), amountCents: d.amount_cents !== undefined ? moneyCents(d.amount_cents, true) : moneyCents(d.amount, false), category: stringValue(d.category) as TransactionRecord["category"], isSplit: boolValue(d.is_split), notes: nullableString(d.notes), source: (source === "recurring" || recurringExpenseId !== null ? "recurring" : source === "import" ? "import" : "manual"), recurringExpenseId, importFingerprint: nullableString(d.import_fingerprint ?? d.importFingerprint), tagId: relationshipId(d.tag_id ?? d.tagId ?? d.tag), contextId: relationshipId(d.context_id ?? d.contextId ?? d.context), cardId: relationshipId(d.card_id ?? d.cardId ?? d.card), isDeleted: boolValue(d.is_deleted) || d.deleted_at != null, createdSequence: numberValue(d.created_sequence ?? d.id), ...splitValues(d) }
+  return { id: record.sourceId, userId: stringValue(d.user_id), date: stringValue(d.date ?? d.transaction_date), expense: stringValue(d.expense), amountCents: moneyCents(d.amount_cents, d.amount), category: stringValue(d.category) as TransactionRecord["category"], isSplit: boolValue(d.is_split), notes: nullableString(d.notes), source: (source === "recurring" || recurringExpenseId !== null ? "recurring" : source === "import" ? "import" : "manual"), recurringExpenseId, importFingerprint: nullableString(d.import_fingerprint ?? d.importFingerprint), tagId: relationshipId(d.tag_id ?? d.tagId ?? d.tag), contextId: relationshipId(d.context_id ?? d.contextId ?? d.context), cardId: relationshipId(d.card_id ?? d.cardId ?? d.card), isDeleted: boolValue(d.is_deleted) || d.deleted_at != null, createdSequence: numberValue(d.created_sequence ?? d.id), ...splitValues(d) }
 }
 
 /** A split purchase's fields; a record without a valid total is not split (or split from before shares). */
@@ -74,16 +72,12 @@ export function splitValues(d: Record<string, unknown>): Pick<TransactionRecord,
 function budget(record: DecryptedFinancialRecord): BudgetSettingsRecord {
   const d = record.data
   const effectiveMonth = stringValue(d.effective_month ?? d.created_at).slice(0, 7)
-  const primaryMonthly = d.primary_monthly_income_cents ?? d.primary_monthly_income
-  const primaryHourly = d.primary_hourly_rate_cents ?? d.primary_hourly_rate
-  const sideMonthly = d.side_monthly_income_cents ?? d.side_monthly_income
-  const sideHourly = d.side_hourly_rate_cents ?? d.side_hourly_rate
   const primaryHours = d.primary_weekly_hours_hundredths !== undefined ? numberValue(d.primary_weekly_hours_hundredths) : hundredths(d.primary_weekly_hours)
   const sideHours = d.side_weekly_hours_hundredths !== undefined ? numberValue(d.side_weekly_hours_hundredths) : hundredths(d.side_weekly_hours)
   const needsPercent = d.needs_percent_hundredths !== undefined ? numberValue(d.needs_percent_hundredths) : percentageHundredths(d.needs_percent)
   const wantsPercent = d.wants_percent_hundredths !== undefined ? numberValue(d.wants_percent_hundredths) : percentageHundredths(d.wants_percent)
   const savingsPercent = d.savings_percent_hundredths !== undefined ? numberValue(d.savings_percent_hundredths) : percentageHundredths(d.savings_percent)
-  return { id: record.sourceId, userId: stringValue(d.user_id), effectiveMonth, monthlyIncomeCents: d.monthly_income_cents !== undefined ? moneyCents(d.monthly_income_cents, true) : moneyCents(d.monthly_income, false), incomeSourceType: stringValue(d.income_source_type, "monthly") as BudgetSettingsRecord["incomeSourceType"], primaryMonthlyIncomeCents: primaryMonthly == null ? null : moneyCents(primaryMonthly, d.primary_monthly_income_cents !== undefined), primaryHourlyRateCents: primaryHourly == null ? null : moneyCents(primaryHourly, d.primary_hourly_rate_cents !== undefined), primaryWeeklyHoursHundredths: primaryHours, sideIncomeType: stringValue(d.side_income_type, "none") as BudgetSettingsRecord["sideIncomeType"], sideMonthlyIncomeCents: sideMonthly == null ? null : moneyCents(sideMonthly, d.side_monthly_income_cents !== undefined), sideHourlyRateCents: sideHourly == null ? null : moneyCents(sideHourly, d.side_hourly_rate_cents !== undefined), sideWeeklyHoursHundredths: sideHours, allocationMode: stringValue(d.allocation_mode, "percent") as BudgetSettingsRecord["allocationMode"], needsPercentHundredths: needsPercent, wantsPercentHundredths: wantsPercent, savingsPercentHundredths: savingsPercent, needsAmountCents: d.needs_amount_cents == null && d.needs_amount == null ? null : moneyCents(d.needs_amount_cents ?? d.needs_amount, d.needs_amount_cents !== undefined), wantsAmountCents: d.wants_amount_cents == null && d.wants_amount == null ? null : moneyCents(d.wants_amount_cents ?? d.wants_amount, d.wants_amount_cents !== undefined), savingsAmountCents: d.savings_amount_cents == null && d.savings_amount == null ? null : moneyCents(d.savings_amount_cents ?? d.savings_amount, d.savings_amount_cents !== undefined) }
+  return { id: record.sourceId, userId: stringValue(d.user_id), effectiveMonth, monthlyIncomeCents: moneyCents(d.monthly_income_cents, d.monthly_income), incomeSourceType: stringValue(d.income_source_type, "monthly") as BudgetSettingsRecord["incomeSourceType"], primaryMonthlyIncomeCents: nullableMoneyCents(d.primary_monthly_income_cents, d.primary_monthly_income), primaryHourlyRateCents: nullableMoneyCents(d.primary_hourly_rate_cents, d.primary_hourly_rate), primaryWeeklyHoursHundredths: primaryHours, sideIncomeType: stringValue(d.side_income_type, "none") as BudgetSettingsRecord["sideIncomeType"], sideMonthlyIncomeCents: nullableMoneyCents(d.side_monthly_income_cents, d.side_monthly_income), sideHourlyRateCents: nullableMoneyCents(d.side_hourly_rate_cents, d.side_hourly_rate), sideWeeklyHoursHundredths: sideHours, allocationMode: stringValue(d.allocation_mode, "percent") as BudgetSettingsRecord["allocationMode"], needsPercentHundredths: needsPercent, wantsPercentHundredths: wantsPercent, savingsPercentHundredths: savingsPercent, needsAmountCents: nullableMoneyCents(d.needs_amount_cents, d.needs_amount), wantsAmountCents: nullableMoneyCents(d.wants_amount_cents, d.wants_amount), savingsAmountCents: nullableMoneyCents(d.savings_amount_cents, d.savings_amount) }
 }
 
 export function rehydrateFinancialState(records: Iterable<DecryptedFinancialRecord>): RehydratedFinancialState {
@@ -140,7 +134,7 @@ export function rehydrateFinancialState(records: Iterable<DecryptedFinancialReco
       transaction.recurringExpenseId = relationshipId(occurrence.recurring_expense_id)
     }
   }
-  const recurringAmounts = new Map(state.recurringRules.map((raw) => [String(raw.id ?? ""), raw.amount_cents == null ? moneyCents(raw.amount, false) : moneyCents(raw.amount_cents, true)]))
+  const recurringAmounts = new Map(state.recurringRules.map((raw) => [String(raw.id ?? ""), moneyCents(raw.amount_cents, raw.amount)]))
   for (const item of state.transactions) {
     if (item.amountCents <= 0 && item.source === "recurring" && item.recurringExpenseId) {
       const amountCents = recurringAmounts.get(item.recurringExpenseId) ?? 0

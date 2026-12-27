@@ -15,6 +15,7 @@
     "typecheck": "next typegen && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsbuildinfo",
     "test:budget-helpers": "node scripts/smoke-budget-helpers.cjs",
     "test:fast": "node scripts/test-fast.cjs",
+    "test:stored-amounts": "node scripts/test-stored-amounts.cjs",
     "test:value-helpers": "node scripts/test-value-helpers.cjs",
     "e2e:serve": "mkdir -p node_modules/.cache && touch node_modules/.cache/e2e-build-started && NEXT_PUBLIC_GOOGLE_CLIENT_ID=e2e.apps.googleusercontent.com NEXT_DIST_DIR=.next-playwright npm run build && NEXT_DIST_DIR=.next-playwright npm run start -- --hostname 127.0.0.1 --port 3100",
     "test:e2e:quick": "playwright test --project=chromium",

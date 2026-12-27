@@ -1,5 +1,5 @@
 import { daysInMonth, monthKey } from "./clock"
-import { parseMoneyCents } from "./money"
+import { storedMoneyCents } from "./money"
 import type { TransactionRecord } from "./types"
 
 export interface RecurringRule {
@@ -42,12 +42,11 @@ function rawMonth(value: unknown, fallback: string): string {
 export function recurringRuleFromRaw(raw: Record<string, unknown>, fallbackMonth: string): RecurringRule {
   const starts = raw.starts_month ?? raw.startsMonth
   const ends = raw.ends_month ?? raw.endsMonth
-  const amount = raw.amount_cents ?? raw.amountCents
   return {
     id: rawString(raw.id ?? raw.source_id ?? raw.sourceId),
     seriesId: rawString(raw.series_id ?? raw.seriesId ?? raw.id ?? raw.source_id ?? raw.sourceId),
     expense: rawString(raw.expense),
-    amountCents: amount === null || amount === undefined ? parseMoneyCents(rawString(raw.amount ?? "0")) : Number(amount),
+    amountCents: storedMoneyCents(raw.amount_cents ?? raw.amountCents, raw.amount) ?? 0,
     category: rawString(raw.category, "needs") as RecurringRule["category"],
     billingType: rawString(raw.billing_type ?? raw.billingType, "day_of_month") as RecurringRule["billingType"],
     billingDay: raw.billing_day == null && raw.billingDay == null ? null : Number(raw.billing_day ?? raw.billingDay),

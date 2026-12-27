@@ -9,7 +9,7 @@ import { budgetCents } from "@/lib/domain/financial/fund-paid"
 import { splitView } from "@/lib/domain/financial/split"
 import { detectSubscriptions, groupSpending, monthsFrom, spendingByMonth, tagDetail, TAG_MONTHS_SHOWN } from "@/lib/domain/financial/insights-history"
 import { resolveRules, dueDate, generatedTransaction, recurringRuleFromRaw, type RecurringOccurrence } from "@/lib/domain/financial/recurring"
-import { formatMoneyCents, parseMoneyCents } from "@/lib/domain/financial/money"
+import { formatMoneyCents, parseMoneyCents, storedMoneyCents } from "@/lib/domain/financial/money"
 import { fundFlows, isFundSpent, ledgerBalance, type Fund, type FundLedgerEntry } from "@/lib/domain/financial/funds"
 import { planSummary, type SavingsPlan } from "@/lib/domain/financial/savings"
 import { getCurrentMonthKey, getLocalDateKey } from "@/lib/date-filters"
@@ -22,8 +22,8 @@ const cents = (value: unknown) => value == null ? 0 : value === Number(value) ? 
 const percent = (partCents: number, wholeCents: number) => wholeCents === 0 ? "0.00" : formatMoneyCents(Math.round((partCents * 10000) / wholeCents))
 const sameReferenceId = (left: string, right: string) => left.trim() === right.trim() || (Number.isFinite(Number(left)) && Number.isFinite(Number(right)) && Number(left) === Number(right))
 const fundState = (state: RehydratedFinancialState) => ({
-  funds: state.funds.map((raw): Fund => ({ id: String(raw.id ?? ""), name: String(raw.name ?? ""), fundType: String(raw.fund_type ?? "other"), goalAmountCents: raw.goal_amount_cents == null ? (raw.goal_amount == null ? null : cents(raw.goal_amount)) : Number(raw.goal_amount_cents), status: String(raw.status ?? "active") as Fund["status"], sortOrder: Number(raw.sort_order ?? 0) })),
-  entries: state.fundLedgerEntries.map((raw): FundLedgerEntry => ({ id: String(raw.id ?? ""), fundId: String(raw.fund_id ?? ""), entryType: String(raw.entry_type ?? "contribution"), direction: String(raw.direction ?? "in") as FundLedgerEntry["direction"], amountCents: raw.amount_cents == null ? cents(raw.amount) : Number(raw.amount_cents), sourceType: String(raw.source_type ?? "manual") as FundLedgerEntry["sourceType"], sourceTransactionId: raw.source_transaction_id == null ? null : String(raw.source_transaction_id), sourceCloseoutId: raw.source_closeout_id == null ? null : String(raw.source_closeout_id), entryDate: String(raw.entry_date ?? ""), isVoided: raw.is_voided === true, isDeleted: raw.is_deleted === true })),
+  funds: state.funds.map((raw): Fund => ({ id: String(raw.id ?? ""), name: String(raw.name ?? ""), fundType: String(raw.fund_type ?? "other"), goalAmountCents: storedMoneyCents(raw.goal_amount_cents, raw.goal_amount), status: String(raw.status ?? "active") as Fund["status"], sortOrder: Number(raw.sort_order ?? 0) })),
+  entries: state.fundLedgerEntries.map((raw): FundLedgerEntry => ({ id: String(raw.id ?? ""), fundId: String(raw.fund_id ?? ""), entryType: String(raw.entry_type ?? "contribution"), direction: String(raw.direction ?? "in") as FundLedgerEntry["direction"], amountCents: storedMoneyCents(raw.amount_cents, raw.amount) ?? 0, sourceType: String(raw.source_type ?? "manual") as FundLedgerEntry["sourceType"], sourceTransactionId: raw.source_transaction_id == null ? null : String(raw.source_transaction_id), sourceCloseoutId: raw.source_closeout_id == null ? null : String(raw.source_closeout_id), entryDate: String(raw.entry_date ?? ""), isVoided: raw.is_voided === true, isDeleted: raw.is_deleted === true })),
 })
 function monthsBetween(from: string, to: string): string[] {
   const result: string[] = []
@@ -98,7 +98,7 @@ export function rolloverInCents(state: RehydratedFinancialState, month: string):
     if (String(item.target_month ?? "").slice(0, 7) !== month) continue
     const sourceMonth = closedMonthById.get(String(item.closeout_id ?? ""))
     if (!sourceMonth) continue
-    result[item.category] += item.amount_cents == null ? cents(item.amount) : Number(item.amount_cents)
+    result[item.category] += storedMoneyCents(item.amount_cents, item.amount) ?? 0
     if (fromMonth == null || sourceMonth > fromMonth) fromMonth = sourceMonth
   }
   return { cents: result, totalCents: result.needs + result.wants + result.savings, fromMonth }
@@ -181,7 +181,7 @@ function keptMonth(state: RehydratedFinancialState, month: string, incomeCents: 
     ...allocations.map((item) => {
       const fund = item.fund_id == null ? undefined : funds.find((candidate) => sameReferenceId(candidate.id, String(item.fund_id)))
       const label = item.label == null ? "" : String(item.label).trim()
-      return { name: fund?.name || label || getAllocationTypeLabel(allocationType(item.allocation_type)), amount: formatMoneyCents(item.amount_cents == null ? cents(item.amount) : Number(item.amount_cents)) }
+      return { name: fund?.name || label || getAllocationTypeLabel(allocationType(item.allocation_type)), amount: formatMoneyCents(storedMoneyCents(item.amount_cents, item.amount) ?? 0) }
     }),
   ]
   return { month, income: formatMoneyCents(incomeCents), spend: formatMoneyCents(spentCents), kept: formatMoneyCents(incomeCents - spentCents), closed, destinations }
@@ -268,7 +268,7 @@ export function encryptedSavingsPlan(state: RehydratedFinancialState, month: str
   const rawPlan = rawPlans[rawPlans.length - 1]
   const allocations = state.savingsPlans
     .filter((item) => String(item.month ?? "").slice(0, 7) === month && item.fund_id != null && (item.plan_id == null || rawPlan?.id == null || sameReferenceId(String(item.plan_id), String(rawPlan.id))))
-    .map((item) => ({ fundId: String(item.fund_id), month, plannedAmountCents: Number(item.planned_amount_cents ?? cents(item.planned_amount ?? 0)) }))
+    .map((item) => ({ fundId: String(item.fund_id), month, plannedAmountCents: storedMoneyCents(item.planned_amount_cents, item.planned_amount) ?? 0 }))
   const savedTransactions = state.transactions.filter((item) => !item.isDeleted && item.category === "savings" && item.date.startsWith(month))
   const savedAmountCents = savedTransactions.reduce((sum, item) => sum + item.amountCents, 0)
   const transactionIds = savedTransactions.map((item) => item.id)
@@ -368,7 +368,7 @@ export function encryptedCloseout(state: RehydratedFinancialState, month: string
   const saved = state.closeouts.find((item) => String(item.month ?? "").slice(0, 7) === month && item.is_deleted !== true && item.deleted_at == null)
   const allocations = state.closeoutAllocations.filter((item) => String(item.month ?? item.closeout_month ?? "") === month && item.is_deleted !== true).map((item) => {
     const fund = item.fund_id == null ? undefined : state.funds.find((candidate) => sameReferenceId(String(candidate.id ?? ""), String(item.fund_id)))
-    return { id: String(item.id ?? ""), fund_id: item.fund_id == null ? null : String(item.fund_id), fund_name: fund?.name == null ? null : String(fund.name), label: item.label == null ? null : String(item.label), amount: formatMoneyCents(item.amount_cents == null ? cents(item.amount) : Number(item.amount_cents)), allocation_type: allocationType(item.allocation_type), target_month: item.target_month == null ? null : String(item.target_month), category: isBudgetCategory(item.category) ? item.category : null, notes: item.notes == null ? null : String(item.notes) }
+    return { id: String(item.id ?? ""), fund_id: item.fund_id == null ? null : String(item.fund_id), fund_name: fund?.name == null ? null : String(fund.name), label: item.label == null ? null : String(item.label), amount: formatMoneyCents(storedMoneyCents(item.amount_cents, item.amount) ?? 0), allocation_type: allocationType(item.allocation_type), target_month: item.target_month == null ? null : String(item.target_month), category: isBudgetCategory(item.category) ? item.category : null, notes: item.notes == null ? null : String(item.notes) }
   })
   let budget: ReturnType<typeof resolvedBudget> | null = null
   try { budget = resolvedBudget(state.budgets, month) } catch { budget = null }
